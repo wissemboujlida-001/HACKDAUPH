@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nutq — exemple d'intégration frontend</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; }
+  label { margin-right: 12px; } input, select { font-size: 15px; padding: 4px 6px; }
+  pre { background: #f4f4f4; padding: 10px; border-radius: 8px; max-height: 360px; overflow: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Nutq — exemple d'intégration</h1>
+<p>Page de démonstration pour l'équipe frontend : elle utilise <code>nutq-enregistreur.js</code> et l'API, exactement
+comme le ferait votre application. Le code est en bas de la page (afficher le code source).</p>
+<p>
+  <label>Patient (pseudonyme) <input id="patient" value="enfant_demo"></label>
+  <label>Langue <select id="langue"><option value="fr">Français</option><option value="ar">العربية</option></select></label>
+  <label>Mot(s) <input id="mots" value="chat"></label>
+  <label><input type="checkbox" id="filmer" checked> filmer la bouche</label>
+  <button id="commencer">Commencer une séance</button>
+</p>
+<div id="zone"></div>
+<h3>Réponse de l'API</h3>
+<pre id="reponse">—</pre>
+<script src="nutq-enregistreur.js"></script>
+<script>
+  const API = new URL("../../", location.href).href;       // ex. http://localhost:8000/
+  let seance = null, rec = null;
+  const $ = (id) => document.getElementById(id), afficher = (x) => { $("reponse").textContent = JSON.stringify(x, null, 2); };
+
+  $("commencer").onclick = async () => {
+    const patient = $("patient").value;
+    const r = await fetch(`${API}patients/${patient}/seances`, { method: "POST" });
+    seance = (await r.json()).seance;
+    afficher({ seance });
+    if (rec) rec.fermer();
+    rec = NutqEnregistreur.creer($("zone"), {
+      langue: $("langue").value, maxSecondes: 8, filmer: $("filmer").checked,
+      onEnregistrement: async ({ audio, video }) => {
+        const form = new FormData();
+        form.append("audio", audio, "voix.wav");
+        if (video) form.append("video", video, "bouche.webm");
+        form.append("langue", $("langue").value);
+        form.append("mots", JSON.stringify($("mots").value.trim().split(/\s+/)));
+        const rep = await fetch(`${API}patients/${patient}/seances/${seance}/essais`, { method: "POST", body: form });
+        afficher(await rep.json());
+      },
+    });
+  };
+</script>
+</body>
+</html>

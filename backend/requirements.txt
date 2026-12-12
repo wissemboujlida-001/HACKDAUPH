@@ -1,0 +1,14 @@
+# Python 3.10, 3.11 ou 3.12 recommandé (torch)
+numpy
+torch
+transformers>=4.40
+huggingface_hub
+librosa
+soundfile
+streamlit>=1.68
+pytest
+edge-tts
+fastapi
+uvicorn[standard]
+python-multipart
+av

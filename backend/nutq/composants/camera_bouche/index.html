@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font-family: "Source Sans Pro", system-ui, sans-serif; color: #fafafa; background: transparent; }
+  #boite { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  #ecran { position: relative; width: 360px; height: 270px; border-radius: 12px; overflow: hidden; background: #222; }
+  #miroir { position: absolute; inset: 0; transform: scaleX(-1); }      /* comme un miroir pour l'enfant */
+  #miroir video { width: 100%; height: 100%; object-fit: fill; }
+  #cadre { position: absolute; border: 3px solid #2ecc71; border-radius: 18px; display: none;
+           box-shadow: 0 0 0 999px rgba(0,0,0,.30); transition: all .08s linear; }
+  #point { position: absolute; top: 8px; left: 10px; display: none; font-weight: 700; color: #ff4b4b; }
+  #cote { display: flex; flex-direction: column; gap: 8px; min-width: 200px; }
+  button { font-size: 17px; padding: 10px 16px; border-radius: 10px; border: 0; cursor: pointer; color: #fff;
+           background: #ff4b4b; }
+  button:disabled { background: #666; cursor: default; }
+  #aide { font-size: 14px; opacity: .85; }
+  #etat { font-size: 14px; margin-top: 6px; }
+  #gauche { display: flex; flex-direction: column; }
+  #apercu { width: 200px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<div id="boite">
+  <div id="gauche"><div id="ecran"><div id="miroir"><video id="camera" autoplay muted playsinline></video><div id="cadre"></div></div><div id="point">● REC</div></div>
+    <div id="etat"></div></div>
+  <div id="cote">
+    <button id="bouton" disabled>…</button>
+    <div id="aide"></div>
+    <video id="apercu" controls playsinline></video>
+  </div>
+</div>
+<canvas id="bouche" width="320" height="180" style="display:none"></canvas>
+<script src="face_mesh.js"></script>
+<script>
+// ---- Protocole des composants Streamlit (sans bibliothèque) -------------------------------
+function envoyer(type, donnees) { window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, donnees), "*"); }
+function hauteur() { envoyer("streamlit:setFrameHeight", { height: document.body.scrollHeight + 8 }); }
+
+const TEXTES = {
+  fr: { pret: "🎥 Appuie et parle", stop: "⏹️ J'ai fini", aide: "Regarde la caméra : le cadre vert suit ta bouche. Appuie et dis le mot.",
+        trouvee: "✅ Bouche trouvée : seule cette zone est filmée.", cherche: "🔍 Je cherche ta bouche : mets ton visage face à la caméra.",
+        fixe: "Détection indisponible : mets ta bouche dans le cadre vert.",
+        attente: "Ouverture de la caméra…", refus: "Caméra ou micro refusés : autorise-les dans le navigateur (icône à gauche de l'adresse).",
+        envoi: "Envoi…", coupe: "✂️ Je garde seulement le moment où tu parles…" },
+  ar: { pret: "🎥 اِضْغَطْ وَتَكَلَّمْ", stop: "⏹️ اِنْتَهَيْتُ", aide: "اُنْظُرْ إِلَى الْكَامِيرَا: الْإِطَارُ الْأَخْضَرُ يَتْبَعُ فَمَكَ. اِضْغَطْ وَقُلِ الْكَلِمَةَ.",
+        trouvee: "✅ وَجَدْتُ فَمَكَ: هَذَا الْجُزْءُ فَقَطْ يُصَوَّرُ.", cherche: "🔍 أَبْحَثُ عَنْ فَمِكَ: ضَعْ وَجْهَكَ أَمَامَ الْكَامِيرَا.",
+        fixe: "ضَعْ فَمَكَ فِي الْإِطَارِ الْأَخْضَرِ.",
+        attente: "…", refus: "اِسْمَحْ لِلْمُتَصَفِّحِ بِاسْتِعْمَالِ الْكَامِيرَا وَالْمِيكْرُوفُونِ.", envoi: "…", coupe: "✂️ …" },
+};
+let T = TEXTES.fr, maxSecondes = 8, pret = false, ouverture = false;   // la caméra et le modèle ne s'ouvrent qu'une fois
+const camera = document.getElementById("camera"), bouton = document.getElementById("bouton"),
+      aide = document.getElementById("aide"), point = document.getElementById("point"),
+      ecran = document.getElementById("ecran"), cadre = document.getElementById("cadre"), etat = document.getElementById("etat"),
+      toile = document.getElementById("bouche"), apercu = document.getElementById("apercu");
+let flux = null, contexte = null, morceaux = [], enregistreur = null, videoMorceaux = [], enCours = false, minuteur = null, dessin = null;
+// Images de la bouche pendant l'essai (JPEG, avec leur instant) : pour remonter la vidéo sur le seul moment où l'enfant parle
+let images = [], debutAudio = null, derniereImage = 0;
+const MARGE_AVANT = 0.20, MARGE_APRES = 0.25;     // secondes gardées avant et après la voix (la bouche se prépare, puis se referme)
+
+// ---- La bouche est trouvée automatiquement (MediaPipe Face Mesh, dans le navigateur, sans internet) ----------
+// Seule la zone autour des lèvres (du dessous du nez au menton) est filmée ; les points du visage ne sont pas gardés.
+const LEVRES = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+const FIXE = { x: 0.30, y: 0.55, l: 0.40, h: 0.30 };       // si la détection n'est pas disponible
+let boite = null, detecteur = null, modeFixe = false, vuA = 0;
+
+function zoneFixe() { const W = camera.videoWidth, H = camera.videoHeight; return { x: FIXE.x * W, y: FIXE.y * H, l: FIXE.l * W, h: FIXE.h * H }; }
+
+function placerCadre() {
+  const W = camera.videoWidth, H = camera.videoHeight, b = boite || (modeFixe ? zoneFixe() : null);
+  if (!W || !b) { cadre.style.display = "none"; return; }
+  Object.assign(cadre.style, { display: "block", left: 100 * b.x / W + "%", top: 100 * b.y / H + "%",
+                               width: 100 * b.l / W + "%", height: 100 * b.h / H + "%" });
+}
+
+function surResultats(res) {
+  const pts = res.multiFaceLandmarks && res.multiFaceLandmarks[0];
+  const W = camera.videoWidth, H = camera.videoHeight;
+  if (!pts || !W) {
+    if (performance.now() - vuA > 1000 && !enCours) etat.textContent = T.cherche;
+    return;
+  }
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+  for (const i of LEVRES) { const p = pts[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  const visage = Math.abs(pts[454].x - pts[234].x) * W;              // largeur du visage : taille stable du cadre
+  let l = Math.max((x1 - x0) * W * 2.0, visage * 0.85), h = l * 9 / 16;      // lèvres, langue et mâchoire
+  if (h < (y1 - y0) * H * 1.8) { h = (y1 - y0) * H * 1.8; l = h * 16 / 9; }   // bouche grande ouverte
+  l = Math.min(l, W); h = Math.min(h, H);
+  const cible = { x: Math.min(Math.max((x0 + x1) / 2 * W - l / 2, 0), W - l),
+                  y: Math.min(Math.max((y0 + y1) / 2 * H - h / 2, 0), H - h), l: l, h: h };
+  const k = boite ? 0.35 : 1;                                        // lissage : le cadre ne tremble pas
+  boite = boite ? { x: boite.x + k * (cible.x - boite.x), y: boite.y + k * (cible.y - boite.y),
+                    l: boite.l + k * (cible.l - boite.l), h: boite.h + k * (cible.h - boite.h) } : cible;
+  vuA = performance.now();
+  if (!enCours) etat.textContent = T.trouvee;
+  placerCadre();
+}
+
+async function lancerDetection() {
+  try {
+    detecteur = new FaceMesh({ locateFile: (f) => f });
+    detecteur.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    detecteur.onResults(surResultats);
+    await detecteur.initialize();
+  } catch (e) {
+    console.error("Nutq détection de la bouche indisponible :", e && (e.stack || e.message || e));
+    modeFixe = true; etat.textContent = T.fixe; placerCadre(); return;
+  }
+  etat.textContent = T.cherche;
+  for (;;) {                                                         // environ 10 fois par seconde
+    if (camera.readyState >= 2) { try { await detecteur.send({ image: camera }); } catch (e) {} }
+    await new Promise((ok) => setTimeout(ok, 90));
+  }
+}
+
+camera.addEventListener("loadedmetadata", () => {
+  ecran.style.height = Math.round(360 * camera.videoHeight / camera.videoWidth) + "px";   // même forme que la caméra
+  placerCadre(); hauteur();
+});
+
+async function ouvrir() {
+  aide.textContent = T.attente;
+  try {
+    flux = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },   // bouche nette une fois recadrée
+      // voix brute : sans réduction de bruit (elle déforme les « s » et les « ch »)
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
+  } catch (e) {
+    try { flux = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); }
+    catch (e2) { aide.textContent = T.refus; hauteur(); return; }
+  }
+  camera.srcObject = flux;
+  bouton.disabled = false; bouton.textContent = T.pret; aide.textContent = T.aide; pret = true; hauteur();
+  lancerDetection();
+}
+
+function dessinerBouche() {
+  const g = toile.getContext("2d"), W = camera.videoWidth, H = camera.videoHeight, b = boite || zoneFixe();
+  if (W && H) g.drawImage(camera, b.x, b.y, b.l, b.h, 0, 0, toile.width, toile.height);
+  const t = contexte.currentTime;
+  if (enCours && W && t - derniereImage >= 0.038) {                 // environ 25 images par seconde
+    derniereImage = t;
+    toile.toBlob((blob) => { if (blob) images.push({ t: t, blob: blob }); }, "image/jpeg", 0.88);
+  }
+  dessin = requestAnimationFrame(dessinerBouche);
+}
+
+// Capture du micro sur le fil audio (AudioWorklet) : aucun morceau perdu même si la page est occupée
+// (détection du visage). Chaque paquet porte son instant (horloge audio) pour synchroniser image et voix.
+const CODE_CAPTEUR = `class NutqCapteur extends AudioWorkletProcessor {
+  constructor() { super(); this.paquet = []; this.taille = 0; this.debut = 0; }
+  process(entrees) {
+    const c = entrees[0] && entrees[0][0];
+    if (c) {
+      if (!this.taille) this.debut = currentTime;
+      this.paquet.push(c.slice(0)); this.taille += c.length;
+      if (this.taille >= 2048) {
+        const tout = new Float32Array(this.taille); let k = 0;
+        for (const p of this.paquet) { tout.set(p, k); k += p.length; }
+        this.port.postMessage({ t: this.debut, d: tout }, [tout.buffer]); this.paquet = []; this.taille = 0;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("nutq-capteur", NutqCapteur);`;
+async function brancherMicro(contexte, flux, surPaquet) {
+  const source = contexte.createMediaStreamSource(flux), muet = contexte.createGain();
+  muet.gain.value = 0; muet.connect(contexte.destination);
+  try {
+    if (!contexte.nutqCapteur) {
+      await contexte.audioWorklet.addModule(URL.createObjectURL(new Blob([CODE_CAPTEUR], { type: "application/javascript" })));
+      contexte.nutqCapteur = true;
+    }
+    const noeud = new AudioWorkletNode(contexte, "nutq-capteur");
+    noeud.port.onmessage = (ev) => surPaquet(ev.data.t, ev.data.d);
+    source.connect(noeud); noeud.connect(muet);
+    return [source, noeud, muet];
+  } catch (e) {                                       // ancien navigateur : ScriptProcessor
+    const capteur = contexte.createScriptProcessor(4096, 1, 1);
+    capteur.onaudioprocess = (ev) => surPaquet(ev.playbackTime - ev.inputBuffer.duration, new Float32Array(ev.inputBuffer.getChannelData(0)));
+    source.connect(capteur); capteur.connect(muet);
+    return [source, capteur, muet];
+  }
+}
+
+function wav(echantillons, frequence) {
+  const n = echantillons.length, tampon = new ArrayBuffer(44 + n * 2), v = new DataView(tampon);
+  const ecrire = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ecrire(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); ecrire(8, "WAVE"); ecrire(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, frequence, true);
+  v.setUint32(28, frequence * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ecrire(36, "data");
+  v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, echantillons[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return new Uint8Array(tampon);
+}
+
+function enBase64(octets) {
+  let s = ""; const pas = 0x8000;
+  for (let i = 0; i < octets.length; i += pas) s += String.fromCharCode.apply(null, octets.subarray(i, i + pas));
+  return btoa(s);
+}
+
+function blobEnBase64(blob) {
+  // « data:video/webm;codecs=vp8,opus;base64,XXXX » : le type contient lui-même une virgule
+  return new Promise((ok) => { const r = new FileReader(); r.onloadend = () => { const t = String(r.result || ""), i = t.indexOf("base64,"); ok(i < 0 ? "" : t.slice(i + 7)); }; r.readAsDataURL(blob); });
+}
+
+async function demarrer() {
+  enCours = true; morceaux = []; videoMorceaux = []; images = []; debutAudio = null; derniereImage = 0;
+  contexte = contexte || new AudioContext();
+  await contexte.resume();
+  demarrer.noeuds = await brancherMicro(contexte, flux, (t, paquet) => {
+    if (!enCours) return;
+    if (debutAudio === null) debutAudio = t;                     // instant du 1er échantillon
+    morceaux.push(paquet);
+  });
+
+  dessinerBouche();
+  const fluxBouche = toile.captureStream(25);
+  flux.getAudioTracks().forEach((p) => fluxBouche.addTrack(p));
+  const types = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"];
+  const type = types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+  enregistreur = new MediaRecorder(fluxBouche, type ? { mimeType: type } : undefined);
+  enregistreur.ondataavailable = (ev) => { if (ev.data.size) videoMorceaux.push(ev.data); };
+  enregistreur.start(250);
+
+  bouton.textContent = T.stop; point.style.display = "block";
+  minuteur = setTimeout(arreter, maxSecondes * 1000);
+}
+
+// ---- Où l'enfant parle-t-il ? Énergie de la voix par tranches de 20 ms ---------------------------------------
+function momentDeParole(son, frequence) {
+  const pas = Math.round(frequence * 0.02), n = Math.floor(son.length / pas);
+  if (n < 5) return null;
+  const energie = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let e = 0; for (let j = i * pas; j < (i + 1) * pas; j++) e += son[j] * son[j];
+    energie[i] = Math.sqrt(e / pas);
+  }
+  const triee = Array.from(energie).sort((a, b) => a - b), bruit = triee[Math.floor(0.2 * n)], pic = triee[n - 1];
+  if (pic < 0.01) return null;                                       // rien d'audible : on garde tout
+  const seuil = Math.max(bruit * 3, pic * 0.1);
+  // voix = au moins 3 tranches sur 5 au-dessus du seuil (un clic de souris ne dure pas 60 ms)
+  const voix = (i) => { let k = 0; for (let j = i; j < Math.min(n, i + 5); j++) k += energie[j] > seuil; return k >= 3; };
+  let debut = -1, fin = -1;
+  for (let i = 0; i < n; i++) if (energie[i] > seuil && voix(i)) { debut = i; break; }
+  for (let i = n - 1; i >= 0; i--) if (energie[i] > seuil && voix(Math.max(0, i - 4))) { fin = i + 1; break; }
+  if (debut < 0 || fin <= debut) return null;
+  return { debut: Math.max(0, debut * 0.02 - MARGE_AVANT), fin: Math.min(son.length / frequence, fin * 0.02 + MARGE_APRES) };
+}
+
+// ---- Remonte la vidéo : seulement [debut, fin], images et voix synchronisées (prend la durée du passage) ------
+async function monter(son, frequence, debut, fin, type) {
+  const choisies = images.filter((im) => im.t - debutAudio >= debut - 0.05 && im.t - debutAudio <= fin + 0.05);
+  if (choisies.length < 3) return null;
+  const dessins = await Promise.all(choisies.map((im) => createImageBitmap(im.blob)));
+  const temps = choisies.map((im) => im.t - debutAudio - debut);
+  const extrait = son.subarray(Math.floor(debut * frequence), Math.floor(fin * frequence));
+  const tampon = contexte.createBuffer(1, extrait.length, frequence);
+  tampon.copyToChannel(extrait, 0);
+  const lecteur = contexte.createBufferSource(), sortieSon = contexte.createMediaStreamDestination();
+  lecteur.buffer = tampon; lecteur.connect(sortieSon);
+  const g = toile.getContext("2d");
+  g.drawImage(dessins[0], 0, 0, toile.width, toile.height);
+  const sortie = toile.captureStream(25);
+  sortieSon.stream.getAudioTracks().forEach((p) => sortie.addTrack(p));
+  const morceauxCoupes = [], rec = new MediaRecorder(sortie, type ? { mimeType: type } : undefined);
+  rec.ondataavailable = (ev) => { if (ev.data.size) morceauxCoupes.push(ev.data); };
+  const fini = new Promise((ok) => { rec.onstop = ok; });
+  rec.start(100);
+  const t0 = contexte.currentTime + 0.05, duree = fin - debut;
+  lecteur.start(t0);
+  await new Promise((ok) => {
+    const image = () => {
+      const t = contexte.currentTime - t0;
+      let k = 0; while (k + 1 < temps.length && temps[k + 1] <= t) k++;
+      g.drawImage(dessins[k], 0, 0, toile.width, toile.height);
+      if (t >= duree) ok(); else requestAnimationFrame(image);
+    };
+    requestAnimationFrame(image);
+  });
+  rec.stop(); await fini;
+  dessins.forEach((d) => d.close());
+  return new Blob(morceauxCoupes, { type: rec.mimeType || "video/webm" });
+}
+
+async function arreter() {
+  if (!enCours) return;
+  enCours = false; clearTimeout(minuteur); point.style.display = "none";
+  bouton.disabled = true; bouton.textContent = T.envoi;
+  const fini = new Promise((ok) => { enregistreur.onstop = ok; });
+  enregistreur.stop(); await fini;
+  cancelAnimationFrame(dessin);
+  demarrer.noeuds.forEach((n) => n.disconnect());
+
+  const total = morceaux.reduce((s, m) => s + m.length, 0), tout = new Float32Array(total);
+  let k = 0; for (const m of morceaux) { tout.set(m, k); k += m.length; }
+  const frequence = contexte.sampleRate, type = enregistreur.mimeType || "video/webm";
+  // Vidéo : seulement le moment où l'enfant parle. Si ce n'est pas possible, l'essai entier.
+  let blob = new Blob(videoMorceaux, { type: type }), moment = null;
+  try {
+    moment = momentDeParole(tout, frequence);
+    if (moment && debutAudio !== null) {
+      etat.textContent = T.coupe;
+      const coupe = await monter(tout, frequence, moment.debut, moment.fin, type);
+      if (coupe && coupe.size) blob = coupe; else moment = null;
+    }
+  } catch (e) { console.error("Nutq découpage de la vidéo :", e); moment = null; }
+  etat.textContent = boite ? T.trouvee : "";
+  apercu.src = URL.createObjectURL(blob); apercu.style.display = "block";
+  envoyer("streamlit:setComponentValue", { dataType: "json", value: {
+    id: Date.now(), wav: enBase64(wav(tout, frequence)), video: await blobEnBase64(blob),   // son COMPLET pour l'analyse
+    mime: type.split(";")[0], secondes: total / frequence,
+    video_debut: moment ? moment.debut : 0, video_fin: moment ? moment.fin : total / frequence } });
+  bouton.disabled = false; bouton.textContent = T.pret; hauteur();
+}
+
+bouton.addEventListener("click", () => (enCours ? arreter() : demarrer()));
+apercu.addEventListener("loadedmetadata", hauteur);
+
+window.addEventListener("message", (ev) => {
+  if (!ev.data || ev.data.type !== "streamlit:render") return;
+  const args = ev.data.args || {};
+  T = TEXTES[args.langue] || TEXTES.fr; maxSecondes = args.max_secondes || 8;
+  document.body.dir = args.langue === "ar" ? "rtl" : "ltr";
+  if (ev.data.theme && ev.data.theme.textColor) document.body.style.color = ev.data.theme.textColor;   // thème clair ou sombre
+  if (!ouverture) { ouverture = true; ouvrir(); } else if (pret && !enCours) { bouton.textContent = T.pret; aide.textContent = T.aide; }
+  hauteur();
+});
+new ResizeObserver(hauteur).observe(document.body);          // la zone s'adapte quand le texte ou l'aperçu change
+envoyer("streamlit:componentReady", { apiVersion: 1 });
+</script>
+</body>
+</html>
