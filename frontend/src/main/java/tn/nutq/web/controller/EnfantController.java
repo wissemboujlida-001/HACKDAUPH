@@ -29,6 +29,7 @@ import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.Programme;
 import tn.nutq.web.model.ResultatAnalyse;
 import tn.nutq.web.model.Seance;
+import tn.nutq.web.moteur.EssaisAnalyses;
 import tn.nutq.web.moteur.Parcours;
 import tn.nutq.web.securite.AccesEspaces;
 import tn.nutq.web.securite.AppareilEnfant;
@@ -66,13 +67,14 @@ public class EnfantController {
     private final AppareilEnfant appareil;
     private final AccordsVideo accords;
     private final VideosBouche videos;
+    private final EssaisAnalyses essais;
     /** Présent quand le moteur IA est branché (nutq.moteur.actif=true). */
     private final ObjectProvider<Parcours> parcours;
 
     public EnfantController(ProgrammeService programmes, AnalyseVocaleService analyse, SuiviService suivi,
                             ProgressionService progressions, PatientService patients,
                             AppareilEnfant appareil, AccordsVideo accords, VideosBouche videos,
-                            ObjectProvider<Parcours> parcours) {
+                            EssaisAnalyses essais, ObjectProvider<Parcours> parcours) {
         this.programmes = programmes;
         this.analyse = analyse;
         this.suivi = suivi;
@@ -81,6 +83,7 @@ public class EnfantController {
         this.appareil = appareil;
         this.accords = accords;
         this.videos = videos;
+        this.essais = essais;
         this.parcours = parcours;
     }
 
@@ -240,6 +243,9 @@ public class EnfantController {
         }
         if (resultat.confiance() >= CONFIANCE_MINIMALE) {
             seance.enregistrer(etape, reussis, aRevoir);
+            // Détail lettre par lettre, pour les statistiques de l'orthophoniste (vide en démonstration)
+            essais.ajouter(joueur.id(), new EssaisAnalyses.Essai(seance.getId(), seance.getDebut(), seance.getLangue(), etape,
+                resultat.details()));
             // Comme l'avis de l'IA, la vidéo gardée est celle du dernier essai analysé
             if (video != null && !video.isEmpty() && filmer(joueur)) {
                 try {

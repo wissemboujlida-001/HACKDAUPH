@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(|Bilan de ${patient.prenom}|)}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('orthophoniste', 'patients')}"></header>
+
+    <main class="page">
+        <p class="print:hidden"><a th:href="@{/orthophoniste/patients/{id}(id=${patient.id})}" class="lien">← Fiche de <bdi th:text="${patient.prenom}">Lina</bdi></a></p>
+
+        <div class="tete-page">
+            <div>
+                <h1>Bilan de <bdi th:text="|${patient.prenom} ${patient.nom}|">Prénom Nom</bdi></h1>
+                <p class="mt-1">
+                    <span th:text="|${patient.age} ans|">7 ans</span> ·
+                    <span th:text="|${avancement.seances} ${avancement.seances > 1 ? 'séances' : 'séance'}|">3 séances</span> ·
+                    établi le <span th:text="${#temporals.format(aujourdhui, 'dd/MM/yyyy')}">12/12/2026</span>
+                    par <bdi th:text="${compte.nom}">Dr. Amel Ben Ali</bdi>
+                </p>
+            </div>
+            <button type="button" onclick="window.print()" class="btn second print:hidden">Imprimer ou enregistrer en PDF</button>
+        </div>
+
+        <p class="avis-msg attention text-sm"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
+            <span>Les chiffres viennent des analyses de l'IA, que vous pouvez vérifier séance par séance. L'IA ne pose pas de diagnostic :
+                les conclusions de ce bilan sont les vôtres.</span></p>
+
+        <section id="progres" class="bloc">
+            <h2>Progrès</h2>
+            <div th:replace="~{fragments/adulte :: progres(${avancement}, ${progression}, false)}"></div>
+        </section>
+
+        <section id="fautes" class="bloc">
+            <h2>Statistiques des fautes</h2>
+            <th:block th:if="${stats != null}"><div th:replace="~{fragments/statistiques :: fautes(${stats}, true)}"></div></th:block>
+            <p th:if="${stats == null and !moteurActif}" class="discret">Les statistiques lettre par lettre viennent du moteur IA.
+                Elles s'affichent ici quand le site est lancé avec le moteur (nutq.moteur.actif=true).</p>
+            <p th:if="${stats == null and moteurActif and statsIndisponibles == null}" class="discret">Pas encore d'essai analysé par le moteur IA.</p>
+            <p th:if="${statsIndisponibles != null}" role="alert" class="erreur">Le moteur IA ne répond pas : rechargez la page dans un instant.</p>
+        </section>
+
+        <section id="seances" class="bloc">
+            <h2>Séances</h2>
+            <p th:if="${#lists.isEmpty(feedbacks)}" class="discret">Pas encore de séance terminée.</p>
+            <div th:unless="${#lists.isEmpty(feedbacks)}" class="overflow-x-auto">
+                <table class="tableau">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Son</th>
+                            <th scope="col">Mots réussis</th>
+                            <th scope="col">Mots à revoir</th>
+                            <th scope="col">Vérifiée</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="f : ${feedbacks}">
+                            <td th:text="${#temporals.format(f.date, 'dd/MM/yyyy HH:mm')}">12/12/2026 10:00</td>
+                            <td><bdi th:text="${f.son}">ch</bdi></td>
+                            <td th:text="${f.motsLus == 0} ? 'aucun mot analysé' : |${f.motsReussis} sur ${f.motsLus} (${f.pourcentage} %)|">8 sur 10</td>
+                            <td><span class="etiqs" th:lang="${f.langue}"><th:block th:each="l : ${f.lignes}"><span th:each="m : ${l.motsARevoir}" class="mot" th:text="${m}">mot</span></th:block></span></td>
+                            <td>
+                                <span th:if="${f.verifiee}" class="etiq verifie">Oui</span>
+                                <a th:if="${!f.verifiee and f.verifiable}" th:href="@{/orthophoniste/patients/{id}/seances/{s}(id=${patient.id}, s=${f.id})}" class="lien print:hidden">Vérifier</a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="videos" class="bloc print:hidden">
+            <h2>Vidéos de prononciation</h2>
+            <div th:replace="~{fragments/statistiques :: videos(${patient}, ${videosBouche}, 0)}"></div>
+        </section>
+
+        <!-- Les observations sont lues par les parents, dans « Observations et conseils » -->
+        <section id="observations" class="bloc scroll-mt-4">
+            <h2>Observations et conseils pour les parents</h2>
+            <p class="discret print:hidden">Ce que vous écrivez ici apparaît aussitôt dans l'espace parents. Écrivez simplement, sans jargon.</p>
+            <p th:if="${observationAjoutee}" role="status" class="ok">C'est ajouté au bilan et visible dans l'espace parents.</p>
+
+            <p th:if="${#lists.isEmpty(observations)}" class="discret mt-3">Aucune observation pour l'instant.</p>
+            <div class="divide-y mt-3">
+                <article th:each="o, st : ${observations}" class="py-4 space-y-2" style="border-color: var(--ligne)">
+                    <div class="tete">
+                        <h3 dir="auto" th:text="${o.son}">Son « ch »</h3>
+                        <span class="etiq" th:classappend="${o.statut == 'acquis'} ? 'verifie'" th:text="${o.badge}">En progrès</span>
+                    </div>
+                    <p dir="auto" class="max-w-prose" th:text="${o.explication}">Observation</p>
+                    <p th:unless="${#strings.isEmpty(o.conseilMaison)}" dir="auto" class="avis-msg attention"><span><strong>À la maison :</strong>
+                        <span th:text="${o.conseilMaison}">Conseil</span></span></p>
+                    <form th:action="@{/orthophoniste/patients/{id}/bilan/observations/{i}/retrait(id=${patient.id}, i=${st.index})}" method="post" class="print:hidden">
+                        <button type="submit" class="lien text-sm">Retirer cette observation</button>
+                    </form>
+                </article>
+            </div>
+
+            <form th:action="@{/orthophoniste/patients/{id}/bilan/observations(id=${patient.id})}" method="post" class="champs mt-5 print:hidden">
+                <h3>Ajouter une observation</h3>
+                <div>
+                    <label for="son" class="nom">Son ou thème</label>
+                    <input id="son" name="son" required maxlength="80" dir="auto" class="champ" placeholder="Son « ch », lecture des syllabes…"
+                           th:value="${saisieSon != null} ? ${saisieSon} : (${stats != null and !#lists.isEmpty(stats.lettresDifficiles.?[difficile])} ? |Son « ${stats.lettresDifficiles.?[difficile][0].lettre} »| : '')">
+                </div>
+                <div>
+                    <label for="statut" class="nom">Où en est l'enfant</label>
+                    <select id="statut" name="statut" class="champ">
+                        <option th:each="s : ${statuts}" th:value="${s.key}" th:text="${s.value}" th:selected="${s.key == 'en-progres'}">En progrès</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="explication" class="nom">Votre observation</label>
+                    <textarea id="explication" name="explication" rows="4" required maxlength="1000" dir="auto" class="champ"
+                              th:text="${saisieExplication}"></textarea>
+                </div>
+                <div>
+                    <label for="conseil" class="nom">Conseil pour la maison (facultatif)</label>
+                    <textarea id="conseil" name="conseil" rows="2" maxlength="1000" dir="auto" class="champ" th:text="${saisieConseil}"
+                              placeholder="Un petit jeu d'une minute à faire ensemble"></textarea>
+                </div>
+                <p th:if="${observationErreur}" role="alert" class="erreur" th:text="${observationErreur}">Erreur</p>
+                <div class="actions">
+                    <button type="submit" class="btn">Ajouter au bilan</button>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

@@ -198,12 +198,27 @@ dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux aut
 - L'orthophoniste la regarde sur « Vérifier la séance » (`GET /orthophoniste/patients/{id}/seances/{seance}/videos/{n}`).
 - À faire par le back-end : conserver l'accord (date et texte), limiter la durée de conservation des vidéos.
 
+### Suivi par l'orthophoniste : fautes, vidéos et bilan
+
+- **Statistiques des fautes** (fiche du patient et page Bilan) : chaque essai analysé par le moteur garde son détail
+  lettre par lettre (`EssaisAnalyses`, jamais envoyé au navigateur de l'enfant). La page demande au moteur
+  `POST /bilan`, qui calcule les lettres difficiles, les mots difficiles et les fautes fréquentes sans rien garder.
+- **Vidéos de prononciation** : les dernières sur la fiche, toutes dans le bilan, chacune reliée à « Vérifier la séance ».
+- **Bilan** (`/orthophoniste/patients/{id}/bilan`) : progrès, statistiques, séances, vidéos, et observations pour les
+  parents. L'orthophoniste écrit une observation (son ou thème, statut, texte, conseil pour la maison) : elle apparaît
+  aussitôt dans « Observations et conseils » de l'espace parents. Le bilan s'imprime ou s'enregistre en PDF.
+- **Contrat :** `SuiviService` a deux méthodes de plus, `ajouterBilanParent` et `retirerBilanParent`
+  (méthodes par défaut : un back-end qui ne les fournit pas compile toujours, mais refuse l'ajout).
+  `EssaisAnalyses` est gardé en mémoire : le back-end devra le conserver avec les séances.
+
 ## Appels faits par les pages
 
 | Adresse | Paramètres | Réponse |
 |---|---|---|
 | `POST /api/analyser-audio` | `audio` (fichier), `etape`, `video` (facultatif : la bouche, Nutq Plus avec accord) | JSON ci-dessus, plus `messagesFautes` et `videoConseil` |
 | `POST /parents/enfants/{id}/video-bouche` | `accord` (`true` ou `false`) | Retour à la page (Nutq Plus) |
+| `POST /orthophoniste/patients/{id}/bilan/observations` | `son`, `statut` (`a-travailler`, `en-progres`, `acquis`), `explication`, `conseil` | Retour au bilan |
+| `POST /orthophoniste/patients/{id}/bilan/observations/{n}/retrait` | aucun | Retour au bilan |
 | `POST /orthophoniste/propositions` | `langue`, `son`, `type` (`mots` ou `phrases`) | Liste JSON de lignes |
 | `POST /connexion` | `identifiant`, `motDePasse`, `espace` | Ouvre l'espace du compte, ou retour avec une erreur |
 | `POST /inscription` | `nom`, `identifiant`, `motDePasse`, `espace` (`parent` ou `orthophoniste`) | Inscription de l'enfant ou profil, ou retour avec une erreur |

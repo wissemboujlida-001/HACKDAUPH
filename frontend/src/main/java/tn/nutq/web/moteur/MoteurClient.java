@@ -14,6 +14,8 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import tn.nutq.web.model.DetailMot;
+import tn.nutq.web.model.StatistiquesFautes;
 import tn.nutq.web.model.VideoConseil;
 
 import java.time.Duration;
@@ -31,7 +33,15 @@ public class MoteurClient {
     /** Ce que le moteur renvoie pour un essai (les autres champs sont ignorés). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Analyse(double confiance, List<String> motsStatuts, String feedbackMessage, String astuceTactile,
-                          boolean erreurDetectee, List<String> messagesFautes, VideoConseil videoConseil) {
+                          boolean erreurDetectee, List<String> messagesFautes, VideoConseil videoConseil,
+                          List<DetailMot> details) {
+    }
+
+    /** Un essai gardé, tel que POST /bilan l'attend. seance : trié comme du texte, il doit suivre l'ordre des séances. */
+    public record EssaiPourBilan(String langue, String seance, List<DetailMot> details) {
+    }
+
+    private record DemandeBilan(List<EssaiPourBilan> essais) {
     }
 
     /** Une séance du parcours : un exercice par ligne, au format de LecteurProgramme. */
@@ -121,6 +131,16 @@ public class MoteurClient {
                 .uri(u -> u.path("/parcours").queryParam("langue", langue).queryParam("son", son)
                     .queryParam("niveau", niveau).queryParam("graine", graine).build())
                 .retrieve().body(SeanceDuParcours.class);
+        } catch (RestClientException e) {
+            throw new Indisponible("moteur injoignable", e);
+        }
+    }
+
+    /** Statistiques des fautes (lettres, mots, fautes fréquentes) calculées par le moteur, qui ne garde rien. */
+    public StatistiquesFautes bilan(List<EssaiPourBilan> essais) {
+        try {
+            return client.post().uri("/bilan").contentType(MediaType.APPLICATION_JSON).body(new DemandeBilan(essais))
+                .retrieve().body(StatistiquesFautes.class);
         } catch (RestClientException e) {
             throw new Indisponible("moteur injoignable", e);
         }

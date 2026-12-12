@@ -24,6 +24,7 @@ public class Seance implements Serializable {
 
     /** Devient l'id du feedback envoyé à la fin : relie les vidéos de la bouche à la séance que vérifie l'orthophoniste. */
     private final String id = UUID.randomUUID().toString();
+    private final LocalDateTime debut = LocalDateTime.now();
     private final Programme programme;
     private final Map<Integer, Integer> essaisParEtape = new HashMap<>();
     private final Map<Integer, List<String>> aRevoirParEtape = new HashMap<>();
@@ -135,6 +136,7 @@ public class Seance implements Serializable {
     public synchronized Recompense getRecompense() { return recompense; }
     public synchronized void setRecompense(Recompense recompense) { this.recompense = recompense; }
     public String getId() { return id; }
+    public LocalDateTime getDebut() { return debut; }
     public Programme getProgramme() { return programme; }
     public String getLangue() { return programme.langue(); }
 }

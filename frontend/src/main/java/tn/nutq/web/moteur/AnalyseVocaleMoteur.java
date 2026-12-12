@@ -62,7 +62,8 @@ public class AnalyseVocaleMoteur implements AnalyseVocaleService {
         MoteurClient.Analyse a = reponse.get();
         ResultatAnalyse resultat = new ResultatAnalyse(a.confiance(), unStatutParMot(a.motsStatuts(), mots.size()),
             a.feedbackMessage(), a.astuceTactile(), a.erreurDetectee(),
-            a.messagesFautes() == null ? List.of() : a.messagesFautes(), a.videoConseil());
+            a.messagesFautes() == null ? List.of() : a.messagesFautes(), a.videoConseil(),
+            a.details() == null ? List.of() : a.details());
         return plus ? resultat : resultat.sansVideo();
     }
 

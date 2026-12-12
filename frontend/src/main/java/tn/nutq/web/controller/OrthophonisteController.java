@@ -1,5 +1,6 @@
 package tn.nutq.web.controller;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -18,12 +19,16 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import tn.nutq.web.bouche.VideosBouche;
 import tn.nutq.web.model.Avancement;
+import tn.nutq.web.model.BilanParent;
 import tn.nutq.web.model.Compte;
 import tn.nutq.web.model.FeedbackSeance;
 import tn.nutq.web.model.InfosParents;
 import tn.nutq.web.model.Orthophoniste;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.Reputation;
+import tn.nutq.web.model.StatistiquesFautes;
+import tn.nutq.web.moteur.EssaisAnalyses;
+import tn.nutq.web.moteur.MoteurClient;
 import tn.nutq.web.saisie.LecteurInscription;
 import tn.nutq.web.saisie.LecteurProgramme;
 import tn.nutq.web.securite.AccesEspaces;
@@ -34,6 +39,7 @@ import tn.nutq.web.service.ProgressionService;
 import tn.nutq.web.service.PropositionService;
 import tn.nutq.web.service.SuiviService;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -57,10 +63,29 @@ public class OrthophonisteController {
     private final ProgressionService progressions;
     private final AvisService avis;
     private final VideosBouche videos;
+    private final EssaisAnalyses essais;
+    /** Présent quand le moteur IA est branché : il calcule les statistiques des fautes. */
+    private final ObjectProvider<MoteurClient> moteur;
+
+    /** Statut d'une observation de bilan, et le badge vu par les parents. */
+    private static final Map<String, String> STATUTS = statuts();
+
+    private static Map<String, String> statuts() {
+        Map<String, String> s = new java.util.LinkedHashMap<>();
+        s.put("a-travailler", "À travailler");
+        s.put("en-progres", "En progrès");
+        s.put("acquis", "Acquis");
+        return java.util.Collections.unmodifiableMap(s);
+    }
+
+    /** Une vidéo de la bouche : la séance, le numéro de l'exercice et son texte. */
+    public record VideoExercice(FeedbackSeance seance, int etape, String exercice) {
+    }
 
     public OrthophonisteController(PatientService patients, SuiviService suivi, ProgrammeService programmes,
                                    PropositionService propositions, ProgressionService progressions,
-                                   AvisService avis, VideosBouche videos) {
+                                   AvisService avis, VideosBouche videos, EssaisAnalyses essais,
+                                   ObjectProvider<MoteurClient> moteur) {
         this.patients = patients;
         this.suivi = suivi;
         this.programmes = programmes;
@@ -68,6 +93,8 @@ public class OrthophonisteController {
         this.progressions = progressions;
         this.avis = avis;
         this.videos = videos;
+        this.essais = essais;
+        this.moteur = moteur;
     }
 
     /** Une ligne de la liste. derniere vaut null si l'enfant n'a pas encore joué. attendParent : code pas encore utilisé. */
@@ -147,7 +174,84 @@ public class OrthophonisteController {
         model.addAttribute("progression", progressions.progression(id));
         model.addAttribute("infos", suivi.infosParents(id));
         model.addAttribute("programmes", List.of(programmes.programme(id, "fr"), programmes.programme(id, "ar")));
+        ajouterSuiviDesFautes(patient, feedbacks, model);
         return "orthophoniste/fiche";
+    }
+
+    /**
+     * Bilan du patient, à consulter et à imprimer : progrès, statistiques des fautes, vidéos de la bouche,
+     * et les observations que l'orthophoniste écrit pour les parents.
+     */
+    @GetMapping("/patients/{id}/bilan")
+    public String bilan(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
+        Patient patient = patientDe(compte, id);
+        List<FeedbackSeance> feedbacks = suivi.feedbacks(id);
+        model.addAttribute("patient", patient);
+        model.addAttribute("compte", compte);
+        model.addAttribute("aujourdhui", LocalDateTime.now());
+        model.addAttribute("feedbacks", feedbacks);
+        model.addAttribute("avancement", Avancement.de(feedbacks));
+        model.addAttribute("progression", progressions.progression(id));
+        model.addAttribute("infos", suivi.infosParents(id));
+        model.addAttribute("observations", suivi.bilansParents(id));
+        model.addAttribute("statuts", STATUTS);
+        ajouterSuiviDesFautes(patient, feedbacks, model);
+        return "orthophoniste/bilan";
+    }
+
+    /** Observation de bilan écrite par l'orthophoniste : elle apparaît dans l'espace parents. */
+    @PostMapping("/patients/{id}/bilan/observations")
+    public String ajouterObservation(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
+                                     @RequestParam("son") String son, @RequestParam("statut") String statut,
+                                     @RequestParam("explication") String explication,
+                                     @RequestParam(name = "conseil", defaultValue = "") String conseil,
+                                     RedirectAttributes messages) {
+        Patient patient = patientDe(compte, id);
+        if (son.isBlank() || explication.isBlank() || !STATUTS.containsKey(statut)
+                || son.length() > 80 || explication.length() > 1000 || conseil.length() > 1000) {
+            messages.addFlashAttribute("observationErreur", "Indiquez le son ou le thème (80 caractères au plus), le statut et votre observation (1000 caractères au plus).");
+            messages.addFlashAttribute("saisieSon", son);
+            messages.addFlashAttribute("saisieExplication", explication);
+            messages.addFlashAttribute("saisieConseil", conseil);
+        } else {
+            suivi.ajouterBilanParent(patient.id(), new BilanParent(son.strip(), STATUTS.get(statut), statut,
+                explication.strip(), conseil.strip()));
+            messages.addFlashAttribute("observationAjoutee", true);
+        }
+        return "redirect:/orthophoniste/patients/" + patient.id() + "/bilan#observations";
+    }
+
+    @PostMapping("/patients/{id}/bilan/observations/{index}/retrait")
+    public String retirerObservation(@PathVariable("id") String id, @PathVariable("index") int index,
+                                     @SessionAttribute(AccesEspaces.COMPTE) Compte compte) {
+        Patient patient = patientDe(compte, id);
+        suivi.retirerBilanParent(patient.id(), index);
+        return "redirect:/orthophoniste/patients/" + patient.id() + "/bilan#observations";
+    }
+
+    /** Statistiques des fautes (moteur IA) et vidéos de la bouche, pour la fiche et le bilan. */
+    private void ajouterSuiviDesFautes(Patient patient, List<FeedbackSeance> feedbacks, Model model) {
+        MoteurClient m = moteur.getIfAvailable();
+        List<MoteurClient.EssaiPourBilan> analyses = essais.pourLeBilan(patient.id());
+        StatistiquesFautes stats = null;
+        if (m != null && !analyses.isEmpty()) {
+            try {
+                stats = m.bilan(analyses);
+            } catch (MoteurClient.Indisponible e) {
+                model.addAttribute("statsIndisponibles", true);
+            }
+        }
+        model.addAttribute("moteurActif", m != null);
+        model.addAttribute("stats", stats);
+        List<VideoExercice> liste = new ArrayList<>();
+        for (FeedbackSeance f : feedbacks) {
+            for (int etape : videos.etapes(patient.id(), f.id())) {
+                if (etape <= f.lignes().size()) {
+                    liste.add(new VideoExercice(f, etape, f.lignes().get(etape - 1).exercice()));
+                }
+            }
+        }
+        model.addAttribute("videosBouche", liste);
     }
 
     @PostMapping("/patients/{id}/suivi")

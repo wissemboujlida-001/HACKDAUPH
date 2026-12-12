@@ -26,6 +26,7 @@ public class SuiviDemo implements SuiviService {
         private final LinkedList<FeedbackSeance> feedbacks = new LinkedList<>();
         private int nonLus;
         private InfosParents infos = new InfosParents("", "");
+        private final LinkedList<BilanParent> bilans = new LinkedList<>();
     }
 
     private final Map<String, Dossier> dossiers = new HashMap<>();
@@ -39,6 +40,16 @@ public class SuiviDemo implements SuiviService {
         envoyerFeedback(lina, seanceDeLina(3, List.of(), List.of("rat"), List.of("roue"), List.of("gros", "robot")));
         marquerLus(lina);
         envoyerFeedback(lina, seanceDeLina(1, List.of(), List.of(), List.of("roue"), List.of("robot")));
+        dossier(PatientDemo.YOUSSEF.id()).bilans.addAll(List.of(
+            new BilanParent("Son « ch » (chat / شَمْسٌ)", "Bonne nouvelle • Bilinguisme", "acquis",
+                "Youssef prononce parfaitement ce son en arabe. En français, il confond parfois visuellement les lettres « c+h » avec « s ». Ce n'est pas un trouble moteur.",
+                "Jeu du train (1 min) : Faites le bruit du train « ch-ch-ch » ensemble en arrondissant bien les lèvres comme un bisou."),
+            new BilanParent("Découpage des syllabes longues", "En progrès • Lecture", "en-progres",
+                "L'activation des couleurs par syllabe a réduit ses hésitations de moitié sur les mots de 3 syllabes.",
+                "Tapez dans les mains à chaque syllabe des prénoms de la famille (ex: You - ssef).")));
+        dossier(lina).bilans.add(new BilanParent("Son « r »", "En progrès", "en-progres",
+            "Lina réussit maintenant le « r » dans « rouge » et « rat ». Il reste difficile dans « roue » et « robot ».",
+            "Cherchez ensemble trois objets rouges à la maison et dites leur couleur à voix haute."));
     }
 
     /** Les quatre listes donnent les mots à revoir de chaque exercice. */
@@ -95,22 +106,22 @@ public class SuiviDemo implements SuiviService {
     }
 
     @Override
-    public List<BilanParent> bilansParents(String patientId) {
-        if (patientId.equals(PatientDemo.YOUSSEF.id())) {
-            return List.of(
-                new BilanParent("Son « ch » (chat / شَمْسٌ)", "Bonne nouvelle • Bilinguisme", "acquis",
-                    "Youssef prononce parfaitement ce son en arabe. En français, il confond parfois visuellement les lettres « c+h » avec « s ». Ce n'est pas un trouble moteur.",
-                    "Jeu du train (1 min) : Faites le bruit du train « ch-ch-ch » ensemble en arrondissant bien les lèvres comme un bisou."),
-                new BilanParent("Découpage des syllabes longues", "En progrès • Lecture", "en-progres",
-                    "L'activation des couleurs par syllabe a réduit ses hésitations de moitié sur les mots de 3 syllabes.",
-                    "Tapez dans les mains à chaque syllabe des prénoms de la famille (ex: You - ssef)."));
+    public synchronized List<BilanParent> bilansParents(String patientId) {
+        return new ArrayList<>(dossier(patientId).bilans);
+    }
+
+    @Override
+    public synchronized void ajouterBilanParent(String patientId, BilanParent b) {
+        dossier(patientId).bilans.addFirst(new BilanParent(nettoyer(b.son(), 80), nettoyer(b.badge(), 60), b.statut(),
+            nettoyer(b.explication(), 1000), nettoyer(b.conseilMaison(), 1000)));
+    }
+
+    @Override
+    public synchronized void retirerBilanParent(String patientId, int index) {
+        LinkedList<BilanParent> bilans = dossier(patientId).bilans;
+        if (index >= 0 && index < bilans.size()) {
+            bilans.remove(index);
         }
-        if (patientId.equals(PatientDemo.LINA.id())) {
-            return List.of(new BilanParent("Son « r »", "En progrès", "en-progres",
-                "Lina réussit maintenant le « r » dans « rouge » et « rat ». Il reste difficile dans « roue » et « robot ».",
-                "Cherchez ensemble trois objets rouges à la maison et dites leur couleur à voix haute."));
-        }
-        return List.of();
     }
 
     private static String nettoyer(String texte, int max) {

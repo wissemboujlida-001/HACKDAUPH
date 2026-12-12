@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Statistiques des fautes calculées par le moteur IA à partir des essais de l'enfant.
+  complet : false sur la fiche (les 6 premières lignes), true dans le bilan (tout).
+-->
+<div th:fragment="fautes(stats, complet)" class="space-y-6">
+    <p class="discret" th:text="|Calculé sur ${stats.nbEssais} ${stats.nbEssais > 1 ? 'essais analysés' : 'essai analysé'}, en ${stats.nbSeances} ${stats.nbSeances > 1 ? 'séances' : 'séance'}. L'IA ne pose pas de diagnostic : ce sont des indices à vérifier.|">Calculé sur 12 essais.</p>
+
+    <div>
+        <h3 class="mb-2">Lettres difficiles</h3>
+        <p th:if="${#lists.isEmpty(stats.lettresDifficiles.?[difficile])}" class="ok">Aucune lettre ratée pour l'instant.</p>
+        <div th:unless="${#lists.isEmpty(stats.lettresDifficiles.?[difficile])}" class="overflow-x-auto">
+            <table class="tableau">
+                <thead>
+                    <tr>
+                        <th scope="col">Lettre</th>
+                        <th scope="col">Réussite</th>
+                        <th scope="col">Dite à la place</th>
+                        <th scope="col">Évolution</th>
+                        <th scope="col">Dans les mots</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="l, st : ${stats.lettresDifficiles.?[difficile]}" th:if="${complet or st.index < 6}">
+                        <td><strong class="text-lg"><bdi th:lang="${l.langue}" th:text="${l.lettre}">ch</bdi></strong>
+                            <span class="discret" th:text="${l.langue == 'ar'} ? 'arabe' : 'français'">français</span></td>
+                        <td><strong th:text="|${l.reussite} %|">40 %</strong>
+                            <span class="discret block" th:text="|${l.fausse} ${l.fausse > 1 ? 'fautes' : 'faute'} sur ${l.dite}|">3 fautes sur 5</span></td>
+                        <td>
+                            <span class="etiqs">
+                                <span th:each="r : ${l.aLaPlace}" class="mot" th:lang="${l.langue}" th:text="|${r.lettre} ×${r.fois}|">s ×3</span>
+                                <span th:if="${l.oubliee > 0}" class="mot calme" th:text="|oubliée ×${l.oubliee}|">oubliée ×1</span>
+                            </span>
+                        </td>
+                        <td th:text="${l.nbSeances > 1} ? |${l.debut} % → ${l.fin} %| : '1 séance'">20 % → 60 %</td>
+                        <td><bdi th:lang="${l.langue}" th:text="${#strings.listJoin(l.mots.size() > 4 ? l.mots.subList(0, 4) : l.mots, ', ')}">chat, chou</bdi></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div>
+        <h3 class="mb-2">Mots difficiles</h3>
+        <p th:if="${#lists.isEmpty(stats.motsDifficiles.?[rate > 0])}" class="ok">Aucun mot raté pour l'instant.</p>
+        <div th:unless="${#lists.isEmpty(stats.motsDifficiles.?[rate > 0])}" class="overflow-x-auto">
+            <table class="tableau">
+                <thead>
+                    <tr>
+                        <th scope="col">Mot</th>
+                        <th scope="col">Lu</th>
+                        <th scope="col">Raté</th>
+                        <th scope="col">Fautes dans ce mot</th>
+                        <th scope="col">Évolution</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="m, st : ${stats.motsDifficiles.?[rate > 0]}" th:if="${complet or st.index < 6}">
+                        <td><strong><bdi th:lang="${m.langue}" th:text="${m.mot}">chat</bdi></strong></td>
+                        <td th:text="|${m.dit} fois|">5 fois</td>
+                        <td><span th:text="|${m.rate} fois|">3 fois</span><span th:if="${m.saute > 0}" class="discret block" th:text="|dont ${m.saute} sauté|">dont 1 sauté</span></td>
+                        <td>
+                            <span class="etiqs" th:lang="${m.langue}">
+                                <span th:each="f : ${m.fautes}" class="mot"
+                                      th:text="${f.lettreDite == null} ? |${f.lettre} oublié ×${f.fois}| : (${f.lettre == null} ? |+${f.lettreDite} ×${f.fois}| : |${f.lettre} → ${f.lettreDite} ×${f.fois}|)">ch → s ×3</span>
+                            </span>
+                        </td>
+                        <td th:text="${m.nbSeances > 1} ? |${m.debut} % → ${m.fin} %| : '1 séance'">0 % → 50 %</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:unless="${#lists.isEmpty(stats.fautesFrequentes)}">
+        <h3 class="mb-2">Fautes les plus fréquentes</h3>
+        <ul class="space-y-2">
+            <li th:each="f, st : ${stats.fautesFrequentes}" th:if="${complet or st.index < 5}" th:lang="${f.langue}">
+                <strong th:text="${f.lettreDite == null} ? |« ${f.lettre} » oublié| : (${f.lettre == null} ? |« ${f.lettreDite} » ajouté| : |« ${f.lettre} » dit « ${f.lettreDite} »|)">« ch » dit « s »</strong>
+                <span th:text="| : ${f.fois} fois|"> : 5 fois</span>
+                <span class="discret" th:text="|(${#strings.listJoin(f.mots.size() > 4 ? f.mots.subList(0, 4) : f.mots, ', ')})|">(chat, chou)</span>
+                <span th:unless="${#strings.isEmpty(f.typeErreur)}" class="discret block" th:text="${f.typeErreur}">langue trop en avant</span>
+            </li>
+        </ul>
+    </div>
+</div>
+
+<!--
+  Vidéos de la bouche (Nutq Plus, avec l'accord du parent). limite : 0 pour tout montrer.
+-->
+<div th:fragment="videos(patient, liste, limite)">
+    <p th:if="${#lists.isEmpty(liste)}" class="discret">Aucune vidéo pour l'instant. Elles arrivent avec Nutq Plus, quand le parent
+        a donné son accord sur sa page et que l'enfant lit un exercice.</p>
+    <div th:unless="${#lists.isEmpty(liste)}" class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr))">
+        <figure th:each="v, st : ${liste}" th:if="${limite == 0 or st.index < limite}" style="margin: 0">
+            <video controls preload="metadata" playsinline style="width: 100%; border-radius: .75rem; background: #111"
+                   th:src="@{/orthophoniste/patients/{id}/seances/{s}/videos/{n}(id=${patient.id}, s=${v.seance.id}, n=${v.etape})}"
+                   th:aria-label="|Vidéo de la bouche : ${v.exercice}|"></video>
+            <figcaption class="discret mt-1">
+                <span th:text="${#temporals.format(v.seance.date, 'dd/MM HH:mm')}">12/12 10:00</span> ·
+                <bdi th:lang="${v.seance.langue}" th:text="${v.exercice}">chat</bdi> ·
+                <a th:href="@{/orthophoniste/patients/{id}/seances/{s}(id=${patient.id}, s=${v.seance.id})}" class="lien">Vérifier la séance</a>
+            </figcaption>
+        </figure>
+    </div>
+</div>
+
+</body>
+</html>

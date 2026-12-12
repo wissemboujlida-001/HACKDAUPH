@@ -62,6 +62,7 @@ class MoteurTest {
     /** Ce que le site a envoyé au faux moteur lors de la dernière analyse. */
     private static final AtomicReference<String> derniereOffre = new AtomicReference<>();
     private static final AtomicReference<String> derniersMots = new AtomicReference<>();
+    private static final AtomicReference<String> dernierBilan = new AtomicReference<>("");
 
     @Autowired
     private MockMvc mvc;
@@ -87,6 +88,18 @@ class MoteurTest {
         moteur.createContext("/parcours", MoteurTest::parcours);
         moteur.createContext("/propositions", e -> repondre(e, 200, "[\"chapeau\",\"cheval\"]"));
         moteur.createContext("/analyser", MoteurTest::analyser);
+        moteur.createContext("/bilan", e -> {
+            dernierBilan.set(new String(e.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            repondre(e, 200, """
+                {"nbSeances":1,"nbEssais":2,
+                 "lettresDifficiles":[{"langue":"fr","son":"ʃ","lettre":"ch","dite":3,"fausse":2,"reussite":33,
+                   "aLaPlace":[{"son":"s","lettre":"s","fois":2}],"oubliee":0,"mots":["chat"],"debut":33,"fin":33,"nbSeances":1}],
+                 "motsDifficiles":[{"langue":"fr","mot":"chat","dit":3,"rate":2,"saute":0,"reussite":33,
+                   "fautes":[{"lettre":"ch","lettreDite":"s","son":"ʃ","sonDit":"s","operation":"substitution","fois":2}],
+                   "debut":33,"fin":33,"nbSeances":1}],
+                 "fautesFrequentes":[{"langue":"fr","son":"ʃ","lettre":"ch","sonDit":"s","lettreDite":"s","operation":"substitution",
+                   "typeErreur":"ch → s (langue trop en avant)","fois":2,"mots":["chat"]}]}""");
+        });
         moteur.start();
         videos = Files.createTempDirectory("nutq-videos");
         proprietes.add("nutq.ai.engine.url", () -> "http://127.0.0.1:" + moteur.getAddress().getPort());
@@ -134,10 +147,15 @@ class MoteurTest {
               + "\"urlIntegration\":\"https://www.youtube-nocookie.com/embed/nUu2udV0PKU\",\"titre\":\"Le son ch\","
               + "\"son\":\"ʃ\",\"sonDit\":\"s\",\"precise\":true,\"choisieParOrthophoniste\":false}"
             : "null";
+        String details = faute
+            ? "[{\"mot\":\"chat\",\"statut\":\"erreur\",\"motSaute\":false,\"sonsAttendus\":[\"ʃ\",\"a\"],\"entendu\":[\"s\",\"a\"],"
+              + "\"fautes\":[{\"son\":\"ʃ\",\"lettre\":\"ch\",\"sonDit\":\"s\",\"lettreDite\":\"s\",\"operation\":\"substitution\","
+              + "\"typeErreur\":\"ch → s\",\"position\":0,\"message\":\"Dans « chat », tu as dit « s » au lieu de « ch ».\"}]}]"
+            : "[]";
         repondre(e, 200, """
             {"offre":"%s","confiance":0.95,"motsStatuts":[%s],"feedbackMessage":"%s","astuceTactile":"Astuce",
-             "erreurDetectee":%s,"details":[],"messagesFautes":[%s],"videoConseil":%s}"""
-            .formatted(offre, statuts, faute ? "Presque !" : "Bravo !", faute,
+             "erreurDetectee":%s,"details":%s,"messagesFautes":[%s],"videoConseil":%s}"""
+            .formatted(offre, statuts, faute ? "Presque !" : "Bravo !", faute, details,
                 faute ? "\"Dans « chat », tu as dit « s » au lieu de « ch ».\"" : "", video));
     }
 
@@ -304,6 +322,51 @@ class MoteurTest {
         mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(enfant));
         mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(not(containsString("sur 3 :"))));
         mvc.perform(get("/exercice").session(enfant)).andExpect(content().string(containsString("data-mot=\"rouge\"")));
+    }
+
+    @Test
+    void lOrthophonisteVoitLesFautesLesVideosEtFaitLeBilan() throws Exception {
+        MockHttpSession lina = new MockHttpSession();
+        entrer(lina, "lina-5308");
+        mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(lina));
+        analyser(lina, 1, "FAUTE").andExpect(jsonPath("$.details").doesNotExist()); // le détail reste sur le serveur
+        mvc.perform(post("/bilan").session(lina));
+
+        // Fiche : statistiques calculées par le moteur à partir des essais gardés
+        connecter(ortho, "orthophoniste", motDePasseOrtho);
+        mvc.perform(get("/orthophoniste/patients/p2").session(ortho))
+            .andExpect(content().string(containsString("Statistiques des fautes")))
+            .andExpect(content().string(containsString("Lettres difficiles")))
+            .andExpect(content().string(containsString("s ×2")))
+            .andExpect(content().string(containsString("ch → s ×2")))
+            .andExpect(content().string(containsString("Vidéos de prononciation")))
+            .andExpect(content().string(containsString("Faire le bilan")));
+        assertTrue(dernierBilan.get().contains("\"mot\":\"chat\""), dernierBilan.get());
+        assertTrue(dernierBilan.get().contains("|"), "clé de séance datée");
+
+        // Bilan : tout voir, puis écrire une observation lue par les parents
+        String bilan = "/orthophoniste/patients/p2/bilan";
+        mvc.perform(get(bilan).session(ortho))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Bilan de")))
+            .andExpect(content().string(containsString("« ch » dit « s »")))
+            .andExpect(content().string(containsString("value=\"Son « ch »\"")))
+            .andExpect(content().string(containsString("Imprimer ou enregistrer en PDF")));
+        mvc.perform(post(bilan + "/observations").session(ortho).param("son", "Son « ch »").param("statut", "a-travailler")
+                .param("explication", "Lina dit souvent « s » à la place de « ch » dans chat.").param("conseil", "Le jeu du train."))
+            .andExpect(redirectedUrl(bilan + "#observations"));
+        mvc.perform(post(bilan + "/observations").session(ortho).param("son", " ").param("statut", "inconnu").param("explication", ""))
+            .andExpect(redirectedUrl(bilan + "#observations"));
+        mvc.perform(get(bilan).session(ortho)).andExpect(content().string(containsString("Lina dit souvent")));
+
+        MockHttpSession parent2 = new MockHttpSession();
+        connecter(parent2, "parent2", "exemple-parent2");
+        mvc.perform(get("/parents?enfant=p2").session(parent2))
+            .andExpect(content().string(containsString("Lina dit souvent « s » à la place de « ch » dans chat.")))
+            .andExpect(content().string(containsString("À travailler")));
+        mvc.perform(post(bilan + "/observations/0/retrait").session(ortho));
+        mvc.perform(get("/parents?enfant=p2").session(parent2)).andExpect(content().string(not(containsString("Lina dit souvent"))));
+        mvc.perform(get("/orthophoniste/patients/p4/bilan").session(ortho)).andExpect(status().isNotFound()); // patient d'un autre
     }
 
     private void connecter(MockHttpSession session, String identifiant, String motDePasse) throws Exception {
