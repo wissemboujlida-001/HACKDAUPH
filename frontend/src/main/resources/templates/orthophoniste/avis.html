@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Avis des parents')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('orthophoniste', 'avis')}"></header>
+
+    <main class="page moyenne">
+        <div>
+            <h1>Avis des parents</h1>
+            <p class="mt-1">Votre réponse est visible par tous les parents. N'y donnez aucune information sur un patient.</p>
+        </div>
+
+        <p th:if="${message}" role="status" class="avis-msg succes" th:text="${message}">Enregistré</p>
+        <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+
+        <div class="bloc"><section th:replace="~{fragments/avis :: resume(${reputation})}"></section></div>
+
+        <ul class="space-y-4">
+            <li th:each="a : ${reputation.avis}" class="bloc">
+                <div th:replace="~{fragments/avis :: avis(${a})}"></div>
+                <div th:unless="${#strings.isEmpty(a.reponse)}" class="citation mt-3">
+                    <strong>Votre réponse</strong>
+                    <p dir="auto" class="whitespace-pre-line" th:text="${a.reponse}">Réponse</p>
+                </div>
+                <details class="plus-info mt-3">
+                    <summary th:text="${#strings.isEmpty(a.reponse)} ? 'Répondre' : 'Modifier la réponse'">Répondre</summary>
+                    <form th:action="@{/orthophoniste/avis/{id}(id=${a.id})}" method="post" class="champs mt-2">
+                        <div>
+                            <label th:for="|reponse-${a.id}|" class="nom">Votre réponse</label>
+                            <textarea th:id="|reponse-${a.id}|" name="reponse" rows="3" maxlength="500" dir="auto" th:text="${a.reponse}" class="champ"></textarea>
+                        </div>
+                        <button type="submit" class="btn petit justify-self-start">Publier la réponse</button>
+                    </form>
+                </details>
+            </li>
+        </ul>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

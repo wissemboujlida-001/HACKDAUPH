@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fiche patient')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('orthophoniste', 'patients')}"></header>
+
+    <main class="page">
+        <p class="print:hidden"><a th:href="@{/orthophoniste}" class="lien">← Mes patients</a></p>
+        <div class="tete-page">
+            <div class="flex items-center gap-4">
+                <span class="initiale grande" aria-hidden="true" th:text="${#strings.substring(patient.prenom, 0, 1)}">L</span>
+                <div>
+                    <h1><bdi th:text="|${patient.prenom} ${patient.nom}|">Prénom Nom</bdi></h1>
+                    <p><span th:text="|${patient.age} ans|">7 ans</span> · Rendez-vous : <span th:text="${#strings.isEmpty(infos.prochaineSeance)} ? 'à fixer' : ${infos.prochaineSeance}">à fixer</span></p>
+                </div>
+            </div>
+            <div th:unless="${attendParent}"><p th:replace="~{fragments/layout :: identifiant(${patient})}"></p></div>
+        </div>
+
+        <div th:if="${attendParent}" class="avis-msg attention print:hidden flex-wrap items-center">
+            <p class="flex-1" style="min-width: 16rem"><strong class="block">En attente du parent</strong>
+                Vous pouvez déjà préparer les mots. <bdi th:text="${patient.prenom}">Lina</bdi> pourra jouer quand son parent aura utilisé le code et donné son accord.</p>
+            <a th:href="@{/orthophoniste/patients/{id}/invitation(id=${patient.id})}" class="btn second petit">Voir le code du parent</a>
+        </div>
+
+        <div class="colonnes inverse">
+            <nav aria-label="Sections" class="sommaire print:hidden">
+                <a href="#bilan">Bilan</a>
+                <a href="#feedback">Séances<span th:if="${nonLus > 0}" class="etiq nouveau" th:text="${nonLus}">1</span></a>
+                <a href="#mots">Mots</a>
+                <a href="#parents">Parents</a>
+            </nav>
+
+            <div class="pile">
+                <p class="avis-msg attention text-sm"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
+                    <span><strong>Démonstration :</strong> l'analyse de la voix et les propositions de l'IA sont simulées. Ces résultats ne doivent pas servir à évaluer un enfant.</span></p>
+
+                <section id="bilan" class="bloc">
+                    <h2>Bilan</h2>
+                    <div th:replace="~{fragments/adulte :: progres(${avancement}, ${progression}, true)}"></div>
+                </section>
+
+                <!-- Un feedback arrive ici à chaque séance terminée -->
+                <section id="feedback" class="bloc">
+                    <div class="tete">
+                        <h2 class="flex items-center gap-3">Feedback des séances
+                            <span th:if="${nonLus > 0}" th:text="|${nonLus} ${nonLus > 1 ? 'nouveaux' : 'nouveau'}|" class="etiq nouveau">1 nouveau</span>
+                        </h2>
+                        <form th:if="${nonLus > 0}" th:action="@{/orthophoniste/patients/{id}/feedbacks-lus(id=${patient.id})}" method="post">
+                            <button type="submit" class="lien text-sm">Marquer comme lu</button>
+                        </form>
+                    </div>
+                    <p th:if="${#lists.isEmpty(feedbacks)}">Aucun feedback pour le moment. Vous en recevrez un ici à chaque séance terminée par l'enfant.</p>
+                    <div th:unless="${#lists.isEmpty(feedbacks)}">
+                        <details th:each="f, st : ${feedbacks}" th:open="${seanceVerifiee != null ? f.id == seanceVerifiee : st.first}" class="seance">
+                            <summary>
+                                <strong th:text="${#temporals.format(f.date, 'dd/MM HH:mm')}">12/12 10:00</strong>
+                                <span>son <bdi class="font-semibold" th:text="${f.son}">ch</bdi></span>
+                                <span class="discret" th:text="${f.motsLus == 0} ? 'aucun mot analysé' : |${f.motsReussis} mots réussis sur ${f.motsLus}|">8 sur 10</span>
+                                <span th:if="${st.index < nonLus}" class="etiq nouveau">Nouveau</span>
+                                <span th:if="${f.verifiee}" class="etiq verifie"><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Vérifiée</span>
+                            </summary>
+                            <div class="seance-corps">
+                                <p th:if="${f.id == seanceVerifiee}" role="status" class="ok mb-3">C'est enregistré. Le bilan et l'espace parents sont à jour.</p>
+                                <div class="overflow-x-auto">
+                                    <table class="tableau">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Exercice</th>
+                                                <th scope="col">Essais</th>
+                                                <th scope="col">À revoir après le dernier essai</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr th:each="l : ${f.lignes}">
+                                                <td><bdi th:lang="${f.langue}" th:text="${l.exercice}">Exercice</bdi></td>
+                                                <td th:text="${l.essais}">1</td>
+                                                <td>
+                                                    <span th:if="${l.essais == 0}" class="discret">Non lu</span>
+                                                    <span th:if="${l.analysee and #lists.isEmpty(l.motsARevoir)}" class="ok">Rien à revoir</span>
+                                                    <span th:if="${l.essais > 0 and !l.analysee}" class="discret">Voix pas assez claire</span>
+                                                    <span class="etiqs"><span th:each="m : ${l.motsARevoir}" th:lang="${f.langue}" th:text="${m}" class="mot">mot</span></span>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div th:if="${f.verifiable}" class="actions mt-4">
+                                    <a th:href="@{/orthophoniste/patients/{id}/seances/{seance}(id=${patient.id}, seance=${f.id})}"
+                                       th:text="${f.verifiee} ? 'Modifier la vérification' : 'Vérifier l\'avis de l\'IA'" class="btn second petit">Vérifier l'avis de l'IA</a>
+                                    <p th:if="${f.verifiee}" class="discret"
+                                       th:text="${f.corrections == 0} ? 'Vous étiez d\'accord avec l\'IA sur tous les mots.' : |Vous avez corrigé l'IA sur ${f.corrections} ${f.corrections > 1 ? 'mots' : 'mot'}.|">Aucune correction</p>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+                </section>
+
+                <!-- Mots donnés à l'enfant -->
+                <section id="mots" class="bloc">
+                    <h2>Mots donnés à <bdi th:text="${patient.prenom}">l'enfant</bdi></h2>
+                    <div class="max-w-prose">
+                        <p>Écrivez un exercice par ligne : un mot, plusieurs mots ou une phrase. Les changements s'appliquent à la prochaine séance.</p>
+                        <details class="plus-info mt-1">
+                            <summary>Colorer les syllabes et griser les lettres muettes</summary>
+                            <p class="aide">« / » sépare les syllabes à colorer et les parenthèses grisent une lettre muette finale, comme dans <strong class="whitespace-nowrap">cher/ch(e)</strong>. C'est facultatif.</p>
+                        </details>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
+                        <form th:each="p : ${programmes}" th:id="|mots-${p.langue}|" th:action="@{/orthophoniste/patients/{id}/programme(id=${patient.id})}" method="post"
+                              th:with="retour=${programmeLangue == p.langue}, erreur=${programmeLangue == p.langue and programmeErreur != null}"
+                              class="programme champs content-start min-w-0">
+                            <h3 th:text="${p.langue == 'ar'} ? 'Arabe' : 'Français'">Français</h3>
+                            <input type="hidden" name="langue" th:value="${p.langue}">
+                            <div>
+                                <label th:for="|son-${p.langue}|" class="nom">Son travaillé</label>
+                                <input th:id="|son-${p.langue}|" name="son" required maxlength="20" dir="auto" th:value="${erreur} ? ${saisieSon} : ${p.son}" class="champ">
+                            </div>
+
+                            <div>
+                                <label th:for="|exercices-${p.langue}|" class="nom">Mots et phrases</label>
+                                <textarea th:id="|exercices-${p.langue}|" name="exercices" rows="6" required maxlength="3000"
+                                          th:lang="${p.langue}" th:dir="${p.langue == 'ar'} ? 'rtl' : 'ltr'"
+                                          th:text="${erreur} ? ${saisieExercices} : ${p.texte}" class="champ leading-loose"></textarea>
+                            </div>
+
+                            <!-- L'IA propose, l'orthophoniste choisit -->
+                            <div>
+                                <p class="nom-champ flex items-center gap-2"><svg th:replace="~{fragments/adulte :: ico('ia')}"></svg>Propositions de l'IA pour ce son</p>
+                                <div class="actions">
+                                    <button type="button" data-type="mots" class="btn-ia btn second petit">Proposer des mots</button>
+                                    <button type="button" data-type="phrases" class="btn-ia btn second petit">Proposer des phrases</button>
+                                </div>
+                                <p class="ia-message text-sm mt-3 hidden" role="status"></p>
+                                <div class="ia-liste flex flex-wrap gap-2 mt-3" th:lang="${p.langue}" th:dir="${p.langue == 'ar'} ? 'rtl' : 'ltr'"></div>
+                            </div>
+
+                            <div>
+                                <p class="nom-champ">Ce que verra l'enfant</p>
+                                <ol class="apercu" th:lang="${p.langue}" th:dir="${p.langue == 'ar'} ? 'rtl' : 'ltr'"></ol>
+                            </div>
+                            <p th:if="${erreur}" role="alert" class="erreur" th:text="${programmeErreur}">Erreur</p>
+                            <p th:if="${retour and !erreur}" role="status" class="ok">Enregistré pour la prochaine séance.</p>
+                            <button type="submit" class="btn justify-self-start"><span>Valider pour <bdi th:text="${patient.prenom}">l'enfant</bdi></span></button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- Visible dans l'espace parents -->
+                <form id="parents" th:action="@{/orthophoniste/patients/{id}/suivi(id=${patient.id})}" method="post" class="bloc champs">
+                    <h2>Informations pour les parents</h2>
+                    <div style="margin-top: 0">
+                        <label for="prochaineSeance" class="nom">Prochain rendez-vous</label>
+                        <input id="prochaineSeance" name="prochaineSeance" maxlength="100" th:value="${infos.prochaineSeance}" class="champ">
+                    </div>
+                    <div>
+                        <label for="messageParents" class="nom">Message ou conseil</label>
+                        <textarea id="messageParents" name="messageParents" rows="4" maxlength="1000" dir="auto" th:text="${infos.message}" class="champ"></textarea>
+                    </div>
+                    <div class="actions">
+                        <button type="submit" class="btn">Enregistrer</button>
+                        <p th:if="${enregistre}" role="status" class="ok">Enregistré, visible dans l'espace parents.</p>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+    <script th:src="@{/js/orthophoniste.js}"></script>
+</body>
+</html>

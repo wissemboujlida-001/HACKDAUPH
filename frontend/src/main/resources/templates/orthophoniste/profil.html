@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mon profil')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('orthophoniste', 'profil')}"></header>
+
+    <main class="page" th:classappend="${fiche == null} ? 'moyenne'" th:with="p=${fiche?.profil}">
+        <div>
+            <p th:if="${fiche == null}" class="discret mb-1">Étape 2 sur 2</p>
+            <h1 th:text="${fiche == null} ? 'Vos informations' : 'Mon profil'">Mon profil</h1>
+            <p class="mt-1">Les parents le lisent avant de choisir un orthophoniste.</p>
+        </div>
+
+        <div th:if="${enregistre}" role="status" class="avis-msg succes"><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>
+            <div><strong>Votre profil est en ligne.</strong> <a th:href="@{/orthophoniste}" class="font-semibold underline">Aller à mes patients</a></div></div>
+
+        <div th:classappend="${fiche != null} ? 'colonnes'">
+            <form th:action="@{/orthophoniste/profil}" method="post" class="bloc champs">
+                <div class="duo">
+                    <div>
+                        <label for="ville" class="nom">Ville du cabinet</label>
+                        <input id="ville" name="ville" th:value="${param.ville ?: p?.ville}" required maxlength="60" dir="auto" class="champ">
+                    </div>
+                    <div>
+                        <label for="debut" class="nom">Année de vos débuts</label>
+                        <input type="number" id="debut" name="debut" th:value="${param.debut ?: p?.debut}" required th:min="${annee - 60}" th:max="${annee}" inputmode="numeric" class="champ">
+                    </div>
+                </div>
+                <div>
+                    <label for="diplome" class="nom">Diplôme</label>
+                    <input id="diplome" name="diplome" th:value="${param.diplome ?: p?.diplome}" required maxlength="120" dir="auto" class="champ">
+                    <p th:if="${fiche != null and fiche.verifie}" class="aide">Si vous changez le diplôme ou l'année de vos débuts, il faudra les vérifier de nouveau.</p>
+                </div>
+                <fieldset>
+                    <legend>Spécialités</legend>
+                    <div class="etiqs">
+                        <label th:each="s : ${specialites}" class="puce"><input type="checkbox" name="specialites" th:value="${s}" th:checked="${#lists.contains(specialitesChoisies, s)}"><span th:text="${s}">Articulation</span></label>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Langues parlées avec les enfants</legend>
+                    <div class="etiqs">
+                        <label th:each="l : ${langues}" class="puce"><input type="checkbox" name="langues" th:value="${l}" th:checked="${#lists.contains(languesChoisies, l)}"><span th:text="${l}">Arabe</span></label>
+                    </div>
+                </fieldset>
+                <div>
+                    <label for="presentation" class="nom">Présentez-vous aux parents</label>
+                    <textarea id="presentation" name="presentation" rows="5" required maxlength="600" dir="auto" aria-describedby="aide-presentation"
+                              th:text="${param.presentation != null ? param.presentation[0] : p?.presentation}" class="champ"></textarea>
+                    <p id="aide-presentation" class="aide">Votre façon de travailler avec les enfants, vos horaires, votre expérience. Ne citez aucun patient.</p>
+                </div>
+                <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+                <button type="submit" class="btn justify-self-start" th:text="${fiche == null} ? 'Publier mon profil' : 'Enregistrer'">Publier</button>
+            </form>
+
+            <section th:if="${fiche != null}" class="bloc fixe space-y-3">
+                <p class="discret">Ce que voient les parents</p>
+                <h2 th:text="${fiche.nom}" style="margin-top: .25rem">Dr.</h2>
+                <span th:replace="~{fragments/profil :: essentiel(${fiche})}"></span>
+                <div th:replace="~{fragments/profil :: details(${fiche})}"></div>
+            </section>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Une ligne : expérience, ville, langues, diplôme vérifié ou non -->
+<span th:fragment="essentiel(o)" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <strong th:text="${o.profil.experience}">14 ans d'expérience</strong>
+    <span th:text="${o.profil.ville}">Tunis</span>
+    <span th:text="${#strings.listJoin(o.profil.langues, ', ')}">Arabe, Français</span>
+    <span th:if="${o.verifie}" class="etiq verifie"><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Diplôme vérifié</span>
+    <span th:unless="${o.verifie}" class="etiq attente">Diplôme pas encore vérifié</span>
+</span>
+
+<!-- Présentation, spécialités et diplôme -->
+<div th:fragment="details(o)" class="space-y-3">
+    <p dir="auto" class="whitespace-pre-line break-words max-w-prose" th:text="${o.profil.presentation}">Présentation</p>
+    <ul class="etiqs" aria-label="Spécialités">
+        <li th:each="s : ${o.profil.specialites}" th:text="${s}" class="etiq">Articulation</li>
+    </ul>
+    <p class="discret break-words">Diplôme : <bdi th:text="${o.profil.diplome}">Licence</bdi></p>
+</div>
+
+</body>
+</html>

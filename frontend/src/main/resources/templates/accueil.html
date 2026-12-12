@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Accueil')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: publique}"></header>
+
+    <main class="page" style="padding-top: 0">
+        <section class="accroche">
+            <div>
+                <h1>Bien prononcer, en jouant</h1>
+                <p class="chapo mt-5">Pour les enfants de 6 à 12 ans. Votre enfant lit à voix haute en français ou en arabe, l'IA repère les mots difficiles, et un orthophoniste peut suivre ses progrès.</p>
+                <div class="actions mt-7">
+                    <a th:href="@{/parents}" class="btn">Je suis un parent</a>
+                    <a th:href="@{/orthophoniste}" class="btn second">Je suis orthophoniste</a>
+                </div>
+            </div>
+
+            <!-- L'entrée de l'enfant, qui montre aussi à quoi ressemble un exercice -->
+            <div class="jeu-carte fonce">
+                <h2 class="titre-jeu text-2xl" style="font-family: 'Baloo Bhaijaan 2', sans-serif; font-size: 1.75rem; font-weight: 800"
+                    th:text="${joueur == null} ? 'Espace enfant' : |Bonjour ${joueur.prenom} !|">Espace enfant</h2>
+                <p class="mb-5">Lis la phrase, gagne des étoiles et ouvre le coffre.</p>
+                <div class="phrase" aria-label="Exemple d'exercice">
+                    <p class="lu">
+                        <span><b class="syllabe-paire">Le</b></span>
+                        <span><b class="syllabe-paire">cha</b><i class="muette not-italic">t</i></span>
+                        <span><b class="syllabe-paire">cher</b><b class="syllabe-impaire">ch</b><i class="muette not-italic">e</i></span>
+                        <span><b class="syllabe-paire">sa</b></span>
+                        <span class="encore"><b class="syllabe-paire">chaus</b><b class="syllabe-impaire">sur</b><i class="muette not-italic">e</i></span>
+                    </p>
+                    <p class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span>Presque ! On reprend « chaussure ».</span>
+                        <span class="text-2xl leading-none text-amber-500" role="img" aria-label="2 étoiles sur 3">★★<span class="text-slate-300">★</span></span>
+                    </p>
+                </div>
+                <div class="actions mt-6">
+                    <a th:href="@{/enfant}" class="btn jaune" style="padding-inline: 1.75rem">
+                        <svg th:replace="~{fragments/adulte :: ico('jouer')}"></svg>
+                        <span th:if="${joueur == null}">Jouer</span>
+                        <span th:if="${joueur != null}">Continuer avec <bdi th:text="${joueur.prenom}">Lina</bdi></span>
+                    </a>
+                    <form th:if="${joueur != null}" th:action="@{/enfant/sortie}" method="post">
+                        <button type="submit" class="p-2 font-semibold underline text-white">Ce n'est pas moi</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <div class="publics">
+            <section class="public" aria-labelledby="pour-parents">
+                <h2 id="pour-parents">Parents : voyez ce qui progresse, et ce qu'il faut revoir</h2>
+                <div class="exemple">
+                    <p class="discret">Exemple : mots réussis à chaque séance</p>
+                    <ol class="graphe">
+                        <li><span class="valeur">5/10</span><span class="tige"><i style="height: 50%"></i></span>lundi</li>
+                        <li><span class="valeur">7/10</span><span class="tige"><i style="height: 70%"></i></span>mercredi</li>
+                        <li><span class="valeur">9/10</span><span class="tige"><i style="height: 90%"></i></span>samedi</li>
+                    </ol>
+                </div>
+                <ul class="points">
+                    <li><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Les mots à revoir et un conseil simple pour la maison</li>
+                    <li><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Des orthophonistes à comparer : expérience, spécialités, avis</li>
+                    <li><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Votre enfant joue sans voir ces résultats</li>
+                </ul>
+                <a th:href="@{/inscription}" class="btn">Créer un compte parent</a>
+            </section>
+
+            <section class="public" aria-labelledby="pour-orthophonistes">
+                <h2 id="pour-orthophonistes">Orthophonistes : gardez la main sur l'IA</h2>
+                <div class="exemple">
+                    <p class="discret">Exemple : vous confirmez ou corrigez chaque mot</p>
+                    <div class="verif">
+                        <div><b class="text-lg">roue</b><p class="discret">L'IA dit : à revoir</p></div>
+                        <p class="faux-choix"><span class="oui">Réussi</span><span>À revoir</span></p>
+                    </div>
+                    <div class="verif">
+                        <div><b class="text-lg">robot</b><p class="discret">L'IA dit : à revoir</p></div>
+                        <p class="faux-choix"><span>Réussi</span><span class="non">À revoir</span></p>
+                    </div>
+                </div>
+                <ul class="points">
+                    <li><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Vos propres mots, ou ceux proposés par l'IA</li>
+                    <li><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Vos patients du cabinet, ajoutés avec un simple code</li>
+                    <li><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>Un profil visible par les parents</li>
+                </ul>
+                <a th:href="@{/inscription(espace='orthophoniste')}" class="btn">Créer un compte orthophoniste</a>
+            </section>
+        </div>
+
+        <section class="pt-10" aria-labelledby="formules">
+            <h2 id="formules" style="font-size: 1.65rem">Commencez gratuitement</h2>
+            <p class="mt-1 mb-6">Le parent choisit la formule en inscrivant son enfant. Il peut passer à Nutq Plus quand il veut.</p>
+            <div class="offres">
+                <div class="offre"><div th:replace="~{fragments/formules :: gratuite}"></div></div>
+                <div class="offre mise"><div th:replace="~{fragments/formules :: plus}"></div></div>
+            </div>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

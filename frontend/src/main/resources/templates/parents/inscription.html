@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Inscrire un enfant')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('parents', 'inscription')}"></header>
+
+    <main class="page etroite" th:with="deja=${session.inscription}">
+        <ol th:replace="~{fragments/adulte :: etapes(1)}"></ol>
+        <div>
+            <h1>Inscrire un enfant</h1>
+            <p class="mt-1">Nutq est fait pour les enfants de 6 à 12 ans. Ensuite, vous choisirez Nutq gratuit ou Nutq Plus, avec un orthophoniste.</p>
+        </div>
+
+        <form th:action="@{/parents/inscription}" method="post" class="bloc champs">
+            <input type="hidden" name="orthophoniste" th:value="${param.orthophoniste ?: deja?.orthophonisteId}">
+            <div class="duo">
+                <div>
+                    <label for="prenom" class="nom">Prénom</label>
+                    <input id="prenom" name="prenom" th:value="${param.prenom ?: deja?.prenom}" required maxlength="40" autocomplete="off" dir="auto" class="champ">
+                </div>
+                <div>
+                    <label for="nom" class="nom">Nom</label>
+                    <input id="nom" name="nom" th:value="${param.nom ?: deja?.nom}" required maxlength="40" autocomplete="off" dir="auto" class="champ">
+                </div>
+            </div>
+            <div>
+                <label for="naissance" class="nom">Date de naissance</label>
+                <input type="date" id="naissance" name="naissance" th:value="${param.naissance ?: deja?.naissance}" required
+                       th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" class="champ">
+            </div>
+            <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+            <button type="submit" class="btn large">Continuer</button>
+        </form>
+
+        <p class="avis-msg"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
+            <span>Votre orthophoniste vous a donné un code ? <a th:href="@{/parents/code}" class="lien">Utiliser mon code</a></span></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

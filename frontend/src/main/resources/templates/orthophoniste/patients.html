@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mes patients')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('orthophoniste', 'patients')}"></header>
+
+    <main class="page" th:with="nouveaux=${patients.?[nonLus > 0].size()}, attente=${patients.?[attendParent].size()}">
+        <div class="tete-page">
+            <div>
+                <h1>Mes patients</h1>
+                <p th:unless="${#lists.isEmpty(patients)}" class="mt-1"
+                   th:text="${nouveaux == 0} ? 'Vous avez lu tous les résultats.' : |Des résultats à lire pour ${nouveaux} ${nouveaux > 1 ? 'enfants' : 'enfant'}.|">Des résultats à lire</p>
+            </div>
+            <a th:href="@{/orthophoniste/ajout}" class="btn"><svg th:replace="~{fragments/adulte :: ico('plus')}"></svg>Ajouter un patient</a>
+        </div>
+
+        <div th:if="${reputation == null}" class="avis-msg attention"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
+            <div><strong>Votre profil est vide.</strong> Les parents ne peuvent pas encore vous choisir.
+                <a th:href="@{/orthophoniste/profil}" class="font-semibold underline">Remplir mon profil</a></div>
+        </div>
+
+        <div th:unless="${#lists.isEmpty(patients)}" class="chiffres">
+            <p><b th:text="${#lists.size(patients)}">3</b><span th:text="${#lists.size(patients) > 1} ? 'patients' : 'patient'">patients</span></p>
+            <p><b th:text="${nouveaux}">1</b>avec des résultats à lire</p>
+            <p><b th:text="${attente}">0</b>en attente du parent</p>
+            <a th:if="${reputation != null}" th:href="@{/orthophoniste/avis}">
+                <b th:text="${reputation.nombre > 0} ? |${reputation.moyenneAffichee} / 5| : '–'">4,6 / 5</b>
+                <span class="lien">Avis des parents</span> <span th:text="|(${reputation.nombre})|">(5)</span>
+            </a>
+        </div>
+
+        <div th:if="${#lists.isEmpty(patients)}" class="bloc vide">
+            <h2>Pas encore de patient</h2>
+            <p>Ajoutez un enfant que vous suivez au cabinet. Les enfants dont le parent vous choisit apparaîtront aussi ici.</p>
+            <a th:href="@{/orthophoniste/ajout}" class="btn second">Ajouter mon premier patient</a>
+        </div>
+
+        <section th:unless="${#lists.isEmpty(patients)}" aria-label="Liste des patients" class="space-y-4">
+            <div th:if="${#lists.size(patients) > 3}" class="recherche max-w-xs">
+                <svg th:replace="~{fragments/adulte :: ico('chercher')}"></svg>
+                <input type="search" id="recherche" class="champ" placeholder="Chercher un patient" aria-label="Chercher un patient" autocomplete="off">
+            </div>
+            <ul class="lignes" id="liste">
+                <li th:each="r : ${patients}" th:data-nom="|${r.patient.prenom} ${r.patient.nom}|">
+                    <a th:href="@{/orthophoniste/patients/{id}(id=${r.patient.id})}" class="ligne">
+                        <span class="initiale" aria-hidden="true" th:text="${#strings.substring(r.patient.prenom, 0, 1)}">L</span>
+                        <span class="min-w-0">
+                            <strong class="block"><bdi th:text="|${r.patient.prenom} ${r.patient.nom}|">Prénom Nom</bdi></strong>
+                            <span class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="discret" th:text="|${r.patient.age} ans|">7 ans</span>
+                                <span th:if="${r.nonLus > 0}" class="etiq nouveau" th:text="|${r.nonLus} ${r.nonLus > 1 ? 'nouveaux feedbacks' : 'nouveau feedback'}|">1 nouveau feedback</span>
+                                <span th:if="${r.attendParent}" class="etiq attente">En attente du parent</span></span>
+                        </span>
+                        <span class="infos">
+                            <span th:if="${r.derniere == null}" class="discret">Pas encore de séance</span>
+                            <span th:if="${r.derniere != null}">
+                                <span class="flex flex-wrap justify-between gap-x-3">
+                                    <span>Séance du <span th:text="${#temporals.format(r.derniere.date, 'dd/MM')}">12/12</span>, son <bdi class="font-semibold" th:text="${r.derniere.son}">ch</bdi></span>
+                                    <strong th:text="${r.derniere.motsLus == 0} ? 'aucun mot analysé' : |${r.derniere.motsReussis} mots réussis sur ${r.derniere.motsLus}|">8 mots réussis sur 10</strong>
+                                </span>
+                                <span th:if="${r.derniere.motsLus > 0}" class="jauge" aria-hidden="true"><i th:style="|width: ${r.derniere.pourcentage}%|"></i></span>
+                            </span>
+                            <span><span class="discret">Rendez-vous :</span> <span th:text="${#strings.isEmpty(r.prochaineSeance)} ? 'à fixer' : ${r.prochaineSeance}">à fixer</span></span>
+                        </span>
+                        <svg th:replace="~{fragments/adulte :: ico('suite')}"></svg>
+                    </a>
+                </li>
+            </ul>
+            <p id="aucun" role="status" class="discret"></p>
+        </section>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+
+    <script>
+        // Recherche par nom, sans tenir compte des accents ni des majuscules
+        const simple = texte => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+        document.getElementById('recherche')?.addEventListener('input', event => {
+            const cherche = simple(event.target.value.trim());
+            let visibles = 0;
+            document.querySelectorAll('#liste > li').forEach(li => {
+                li.hidden = !simple(li.dataset.nom).includes(cherche);
+                if (!li.hidden) visibles++;
+            });
+            document.getElementById('aucun').textContent = visibles ? '' : 'Aucun patient à ce nom.';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Créer un compte')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: publique}"></header>
+
+    <main class="porte">
+        <section th:replace="~{fragments/adulte :: presentation(${espace})}"></section>
+
+        <form th:action="@{/inscription}" method="post" class="porte-form champs">
+            <div>
+                <p th:if="${espace == 'orthophoniste'}" class="discret mb-1">Étape 1 sur 2</p>
+                <h1 th:text="${espace == 'orthophoniste'} ? 'Créer un compte orthophoniste' : 'Créer un compte parent'">Créer un compte parent</h1>
+                <p class="mt-1" th:text="${espace == 'orthophoniste'} ? 'Ensuite, vous saisirez votre diplôme et votre expérience.' : 'Ensuite, vous pourrez inscrire votre enfant de 6 à 12 ans.'">Ensuite</p>
+            </div>
+            <input type="hidden" name="espace" th:value="${espace}">
+
+            <div>
+                <label for="nom" class="nom">Votre prénom et votre nom</label>
+                <input id="nom" name="nom" th:value="${param.nom}" required maxlength="40" autocomplete="name" dir="auto" class="champ">
+            </div>
+            <div>
+                <label for="identifiant" class="nom">Identifiant ou e-mail</label>
+                <input id="identifiant" name="identifiant" th:value="${param.identifiant}" required minlength="3" maxlength="60"
+                       autocomplete="username" autocapitalize="none" spellcheck="false" class="champ">
+            </div>
+            <div>
+                <label for="motDePasse" class="nom">Mot de passe</label>
+                <input type="password" id="motDePasse" name="motDePasse" required minlength="8" maxlength="64"
+                       autocomplete="new-password" aria-describedby="aide-mot-de-passe" class="champ">
+                <p id="aide-mot-de-passe" class="aide">8 caractères au minimum, à n'utiliser que sur ce site.</p>
+                <label class="case mt-3"><input type="checkbox" id="afficher"> Afficher le mot de passe</label>
+            </div>
+
+            <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+            <button type="submit" class="btn large" th:text="${espace == 'orthophoniste'} ? 'Saisir mes informations' : 'Créer mon compte'">Créer mon compte</button>
+
+            <p class="text-sm flex flex-wrap gap-x-6 gap-y-2">
+                <a th:href="@{/connexion(espace=${espace})}" class="lien">J'ai déjà un compte</a>
+                <a th:if="${espace == 'orthophoniste'}" th:href="@{/inscription}" class="lien">Je suis un parent</a>
+                <a th:unless="${espace == 'orthophoniste'}" th:href="@{/inscription(espace='orthophoniste')}" class="lien">Je suis orthophoniste</a>
+            </p>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+
+    <script>
+        document.getElementById('afficher').addEventListener('change', event => {
+            document.getElementById('motDePasse').type = event.target.checked ? 'text' : 'password';
+        });
+    </script>
+</body>
+</html>

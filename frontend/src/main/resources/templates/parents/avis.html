@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Avis des parents')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('parents', 'orthophonistes')}"></header>
+
+    <main class="page" th:with="adresse=@{/parents/orthophonistes/{id}(id=${reputation.orthophoniste.id})}">
+        <p><a th:href="@{/parents/orthophonistes}" class="lien">← Tous les orthophonistes</a></p>
+        <div class="tete-page">
+            <div class="space-y-2">
+                <h1 th:text="${reputation.orthophoniste.nom}">Dr.</h1>
+                <span th:replace="~{fragments/profil :: essentiel(${reputation.orthophoniste})}"></span>
+            </div>
+            <div class="actions">
+                <a th:each="e : ${sansOrthophoniste}" th:href="@{/parents/enfants/{id}/orthophoniste(id=${e.id},choisi=${reputation.orthophoniste.id})}" class="btn">Choisir pour <bdi th:text="${e.prenom}">Lina</bdi></a>
+                <a th:if="${#lists.isEmpty(sansOrthophoniste)}" th:href="@{/parents/inscription(orthophoniste=${reputation.orthophoniste.id})}" class="btn second">Choisir cet orthophoniste</a>
+            </div>
+        </div>
+
+        <div class="colonnes">
+            <div class="pile">
+                <section class="bloc">
+                    <h2>Présentation</h2>
+                    <div th:replace="~{fragments/profil :: details(${reputation.orthophoniste})}"></div>
+                </section>
+
+                <section class="bloc">
+                    <h2>Avis des parents</h2>
+                    <section th:replace="~{fragments/avis :: resume(${reputation})}"></section>
+                    <ul th:if="${reputation.nombre > 0}" class="mt-6 divide-y border-t" style="border-color: var(--ligne)">
+                        <li th:each="a : ${reputation.avis}" class="py-5 last:pb-0" style="border-color: var(--ligne)">
+                            <p th:if="${monAvis != null and a.id == monAvis.id}" class="mb-1"><span class="etiq">Votre avis</span></p>
+                            <div th:replace="~{fragments/avis :: avis(${a})}"></div>
+                            <div th:unless="${#strings.isEmpty(a.reponse)}" class="citation mt-3">
+                                <strong>Réponse de l'orthophoniste</strong>
+                                <p dir="auto" class="whitespace-pre-line" th:text="${a.reponse}">Réponse</p>
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+
+            <section id="mon-avis" class="bloc fixe scroll-mt-4 space-y-4">
+                <p th:if="${message}" role="status" class="ok" th:text="${message}">Merci</p>
+
+                <p th:unless="${peutNoter}">Vous pourrez donner votre avis si cet orthophoniste suit votre enfant.</p>
+
+                <form th:if="${peutNoter}" th:action="${adresse} + '/avis'" method="post" class="champs"
+                      th:with="note=${saisieNote ?: monAvis?.note}, commentaire=${saisieCommentaire ?: monAvis?.commentaire}">
+                    <h2 th:text="${monAvis == null} ? 'Donner votre avis' : 'Votre avis'">Votre avis</h2>
+                    <fieldset>
+                        <legend>Votre note</legend>
+                        <div class="notation">
+                            <label th:each="n : ${#numbers.sequence(1, 5)}">
+                                <input type="radio" name="note" required th:value="${n}" th:checked="${n == note}" th:aria-label="|${n} ${n > 1 ? 'étoiles' : 'étoile'}|">
+                                <span aria-hidden="true">★</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <div>
+                        <label for="commentaire" class="nom">Votre commentaire (facultatif)</label>
+                        <textarea id="commentaire" name="commentaire" rows="4" maxlength="500" dir="auto" aria-describedby="conseil-avis" class="champ" th:text="${commentaire}"></textarea>
+                        <p id="conseil-avis" class="aide">Les autres parents et l'orthophoniste liront votre avis, sans votre nom. N'écrivez pas le prénom de votre enfant.</p>
+                    </div>
+                    <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+                    <p th:if="${monAvis != null and !#strings.isEmpty(monAvis.reponse)}" class="discret">Si vous modifiez votre avis, la réponse de l'orthophoniste sera effacée.</p>
+                    <div class="actions">
+                        <button type="submit" class="btn" th:text="${monAvis == null} ? 'Publier' : 'Modifier mon avis'">Publier</button>
+                        <button th:if="${monAvis != null}" type="submit" formnovalidate th:formaction="${adresse} + '/avis/suppression'"
+                                onclick="return confirm('Supprimer votre avis ?')" class="btn danger">Supprimer</button>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

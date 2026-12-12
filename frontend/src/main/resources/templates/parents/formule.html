@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Choisir une formule')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('parents', 'inscription')}"></header>
+
+    <main class="page moyenne" style="max-width: 54rem">
+        <ol th:replace="~{fragments/adulte :: etapes(2)}"></ol>
+        <div>
+            <h1>Choisir la formule de <bdi th:text="${enfant.prenom}">Lina</bdi></h1>
+            <p class="mt-1">
+                <bdi th:text="|${enfant.prenom} ${enfant.nom}|">Lina Mansour</bdi>, né(e) le <span th:text="${#temporals.format(enfant.naissance, 'dd/MM/yyyy')}">01/01/2019</span>.
+                <a th:href="@{/parents/inscription}" class="lien">Modifier</a>
+            </p>
+        </div>
+
+        <div class="offres">
+            <form th:action="@{/parents/inscription/formule}" method="post" class="offre">
+                <div th:replace="~{fragments/formules :: gratuite}"></div>
+                <div class="space-y-4">
+                    <label class="case">
+                        <input type="checkbox" name="accord" value="true" required>
+                        <span>Je suis le parent ou le responsable légal de cet enfant. J'accepte que sa voix soit analysée pendant les exercices.</span>
+                    </label>
+                    <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+                    <button type="submit" class="btn second large">Commencer gratuitement</button>
+                </div>
+            </form>
+
+            <div class="offre mise">
+                <div th:replace="~{fragments/formules :: plus}"></div>
+                <a th:href="@{/parents/inscription/orthophoniste}" class="btn large">Choisir Nutq Plus</a>
+            </div>
+        </div>
+
+        <p class="discret">L'IA aide à s'entraîner. Elle ne remplace pas l'avis d'un orthophoniste.</p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Orthophonistes')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('parents', 'orthophonistes')}"></header>
+
+    <main class="page moyenne" style="max-width: 54rem">
+        <div>
+            <h1>Orthophonistes</h1>
+            <p class="mt-1">Classés selon leur note et leur nombre d'avis. Seuls les parents d'un enfant suivi peuvent noter.</p>
+        </div>
+
+        <ul class="space-y-4">
+            <li th:each="r, st : ${reputations}">
+                <a th:href="@{/parents/orthophonistes/{id}(id=${r.orthophoniste.id})}" class="candidat">
+                    <span class="candidat-tete">
+                        <span th:replace="~{fragments/avis :: rang(${r}, ${st.count})}"></span>
+                        <span class="flex-1 min-w-0 space-y-1">
+                            <span class="flex flex-wrap items-center gap-x-3 gap-y-1"><strong class="text-lg" th:text="${r.orthophoniste.nom}">Dr.</strong>
+                                <span th:if="${#lists.contains(miens, r.orthophoniste)}" class="etiq nouveau">Suit votre enfant</span></span>
+                            <span class="block"><span th:replace="~{fragments/avis :: moyenne(${r})}"></span></span>
+                            <span th:replace="~{fragments/profil :: essentiel(${r.orthophoniste})}"></span>
+                        </span>
+                        <svg th:replace="~{fragments/adulte :: ico('suite')}"></svg>
+                    </span>
+                    <span class="candidat-corps"><span class="etiqs"><span th:each="s : ${r.orthophoniste.profil.specialites}" th:text="${s}" class="etiq">Articulation</span></span></span>
+                </a>
+            </li>
+        </ul>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>
