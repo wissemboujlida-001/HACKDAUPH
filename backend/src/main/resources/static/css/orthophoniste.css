@@ -1,0 +1,29 @@
+/* Espace orthophoniste */
+html { scroll-padding-top: 5rem; }
+.sommaire { position: sticky; top: .5rem; z-index: 10; display: flex; gap: .25rem; padding: .35rem; background: #FFF; border: 1px solid #E2E8F0; border-radius: 1rem; box-shadow: 0 2px 8px rgba(15, 23, 42, .06); }
+.sommaire a { flex: 1; padding: .5rem; border-radius: .7rem; text-align: center; font-size: .875rem; font-weight: 700; color: #0B5560; }
+.sommaire a:hover { background: #EFFAFA; }
+.apercu { display: grid; gap: .35rem; padding: .75rem 1rem; background: #FDFBF7; border: 1px dashed #CBD5E1; border-radius: .75rem; font-size: 1.125rem; font-weight: 700; }
+.apercu .muette { color: #94A3B8; font-weight: 400; }
+.apercu .illisible { color: #BE123C; text-decoration: underline wavy; }
+
+/* Cases à cocher du profil */
+.puce { position: relative; cursor: pointer; }
+.puce input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.puce span { display: block; padding: .5rem 1rem; border: 2px solid #CBD5E1; border-radius: 999px; font-size: .875rem; font-weight: 700; color: #475569; background: #FFF; }
+.puce input:checked + span { border-color: #0E7C87; background: #D5F1F2; color: #0A434C; }
+.puce input:checked + span::before { content: "✓ "; }
+.puce input:focus-visible + span { outline: 3px solid #16919C; outline-offset: 2px; }
+
+/* Vérification d'une séance par l'orthophoniste */
+.verif { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .75rem 0; border-top: 1px solid #E2E8F0; margin-top: .75rem; }
+.verif + .verif { margin-top: 0; }
+.verif-corrige { display: none; color: #0B6570; }
+.verif:has([data-corrige]:checked) .verif-corrige { display: inline; }
+.verif-choix { display: flex; gap: .5rem; }
+.verif-choix label { position: relative; cursor: pointer; }
+.verif-choix input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.verif-choix span { display: block; padding: .5rem 1rem; border: 2px solid #CBD5E1; border-radius: .75rem; font-size: .875rem; font-weight: 700; color: #475569; background: #FFF; }
+.verif-choix input:checked + span { border-color: #059669; background: #ECFDF5; color: #065F46; }
+.verif-choix input[value="a-revoir"]:checked + span { border-color: #D97706; background: #FFFBEB; color: #78350F; }
+.verif-choix input:focus-visible + span { outline: 3px solid #16919C; outline-offset: 2px; }

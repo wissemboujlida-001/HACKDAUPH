@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Code du parent')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'patients')}"></header>
+
+    <main class="max-w-xl w-full mx-auto px-4 py-6 my-auto space-y-5">
+        <p class="print:hidden text-slate-700"><strong><bdi th:text="${patient.prenom}">Lina</bdi> est dans votre liste.</strong>
+            Donnez cette feuille à son parent, et à personne d'autre : le code donne accès au suivi.</p>
+
+        <!-- Feuille à imprimer -->
+        <section class="bg-white rounded-3xl p-6 md:p-8 border border-slate-200 space-y-5">
+            <img th:src="@{/img/logo-nutq.png}" alt="Nutq" width="562" height="216" class="hidden print:block h-12 w-auto">
+            <h1 class="text-2xl font-extrabold">Suivre <bdi th:text="${patient.prenom}">Lina</bdi> sur Nutq</h1>
+            <div class="bg-marque-50 border border-marque-200 rounded-2xl p-5 text-center">
+                <p class="text-sm font-bold">Votre code</p>
+                <p class="text-3xl sm:text-4xl font-bold tracking-widest whitespace-nowrap select-all" th:text="${code}">7K4P-92XM</p>
+                <p class="text-sm text-slate-600 mt-1">Il ne marche qu'une fois.</p>
+            </div>
+            <ol class="list-decimal pl-5 space-y-2">
+                <li>Ouvrez le site Nutq et choisissez <strong>Espace parents</strong>.</li>
+                <li>Connectez-vous, ou cliquez sur <strong>Créer un compte parent</strong>.</li>
+                <li>Sur la page <strong>Inscrire un enfant</strong>, cliquez sur <strong>Utiliser mon code</strong>.</li>
+                <li>Écrivez ce code et la date de naissance de votre enfant, puis donnez votre accord.</li>
+            </ol>
+            <p class="text-sm text-slate-600">Orthophoniste : <strong th:text="${patient.orthophoniste}">Dr.</strong></p>
+        </section>
+
+        <div class="print:hidden flex flex-wrap gap-3">
+            <button type="button" onclick="window.print()" class="bg-marque-600 hover:bg-marque-700 text-white font-bold py-3 px-6 rounded-xl transition">Imprimer</button>
+            <a th:href="@{/orthophoniste/patients/{id}(id=${patient.id})}" class="bg-white border border-marque-300 hover:bg-marque-50 text-marque-800 font-bold py-3 px-6 rounded-xl transition">Préparer ses mots</a>
+        </div>
+        <form th:action="@{/orthophoniste/patients/{id}/annulation(id=${patient.id})}" method="post" class="print:hidden text-sm text-slate-600"
+              onsubmit="return confirm('Retirer cet enfant de votre liste ? Son code ne marchera plus.')">
+            Une erreur dans le nom ou la date ?
+            <button type="submit" class="font-bold text-rose-700 underline py-1">Annuler cet ajout</button>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Espace Parents')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+    <!-- Contenu du tableau de bord parent -->
+    <header th:replace="~{fragments/layout :: entete(~{}, 'accueil')}"></header>
+
+    <main class="max-w-4xl w-full mx-auto p-4 md:p-6 mb-auto space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <span th:replace="~{fragments/layout :: icone('parent')}"></span>
+                <div>
+                <p class="text-sm font-bold text-marque-700" th:text="${compte.nom}">Parent</p>
+                <h1 class="text-2xl md:text-3xl font-extrabold"><span th:if="${enfant != null}">Suivi de <span th:text="${enfant.prenom}" class="text-marque-600">Youssef</span></span><span th:if="${enfant == null}">Espace parents</span></h1>
+                </div>
+            </div>
+            <form th:action="@{/deconnexion}" method="post" class="print:hidden flex flex-wrap gap-2">
+                <a th:href="@{/parents/inscription}" class="bg-white border border-marque-300 hover:bg-marque-50 text-marque-800 font-bold py-2.5 px-5 rounded-xl text-sm transition">Inscrire un enfant</a>
+                <a th:href="@{/parents/orthophonistes}" class="bg-white border border-marque-300 hover:bg-marque-50 text-marque-800 font-bold py-2.5 px-5 rounded-xl text-sm transition">Orthophonistes</a>
+                <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-xl text-sm transition">Se déconnecter</button>
+            </form>
+        </div>
+        
+        <p th:if="${enfant == null}" class="bg-white p-6 rounded-2xl border border-slate-200 text-slate-600">
+            Aucun enfant n'est encore inscrit. Cliquez sur « Inscrire un enfant » pour commencer.
+        </p>
+
+        <nav th:if="${#lists.size(enfants) > 1}" aria-label="Mes enfants" class="langues print:hidden">
+            <a th:each="e : ${enfants}" th:href="@{/parents(enfant=${e.id})}" th:aria-current="${e == enfant} ? 'page'" th:text="${e.prenom}">Prénom</a>
+        </nav>
+
+        <th:block th:if="${enfant != null}">
+        <p th:if="${inscrit}" role="status" class="bg-emerald-50 border border-emerald-200 text-emerald-900 p-5 rounded-2xl">
+            <strong><span th:text="${enfant.prenom}">Lina</span>, c'est inscrit !</strong>
+            Notez bien l'identifiant ci-dessous : il sert à entrer dans l'espace enfant.
+        </p>
+
+        <!-- Faire jouer l'enfant -->
+        <form th:action="@{/parents/jouer}" method="post" class="print:hidden bg-marque-50 border border-marque-200 p-5 rounded-2xl flex flex-wrap justify-between items-center gap-4">
+            <input type="hidden" name="enfant" th:value="${enfant.id}">
+            <div>
+                <p th:replace="~{fragments/layout :: identifiant(${enfant})}"></p>
+                <p class="text-sm text-slate-600">Vous serez déconnecté. Cet appareil se souviendra de <span th:text="${enfant.prenom}">Lina</span>.</p>
+            </div>
+            <button type="submit" class="btn-jeu">Faire jouer <span th:text="${enfant.prenom}">Youssef</span></button>
+        </form>
+
+        <!-- Lien Orthophoniste & Export -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <span class="text-sm font-bold text-marque-700">Suivi Orthophonique</span>
+                <h2 class="font-extrabold text-lg text-slate-800" th:text="${enfant.orthophoniste}">Dr. Amel Ben Ali</h2>
+                <p th:if="${reputation != null}" class="print:hidden flex flex-wrap items-center gap-x-3 my-1">
+                    <span th:replace="~{fragments/avis :: moyenne(${reputation})}"></span>
+                    <a th:href="@{/parents/orthophonistes/{id}(id=${reputation.orthophoniste.id})}" class="text-sm font-bold text-marque-700 underline py-1">Donner ou lire un avis</a>
+                </p>
+                <p class="text-sm text-slate-600">Prochain rendez-vous : <strong th:text="${#strings.isEmpty(infos.prochaineSeance)} ? 'à fixer' : ${infos.prochaineSeance}">Mercredi</strong></p>
+            </div>
+            <button onclick="window.print()" class="print:hidden bg-marque-600 hover:bg-marque-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm flex items-center gap-2 transition">
+                Imprimer / Partager le bilan
+            </button>
+        </div>
+
+        <!-- Message écrit depuis l'espace orthophoniste -->
+        <div th:unless="${#strings.isEmpty(infos.message)}" class="bg-marque-50 border border-marque-200 p-6 rounded-2xl">
+            <h2 class="font-extrabold text-marque-900 mb-1">Message de votre orthophoniste</h2>
+            <p dir="auto" class="text-sm text-slate-700 whitespace-pre-line" th:text="${infos.message}">Message</p>
+        </div>
+
+        <section class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <h2 class="font-extrabold text-lg mb-4">Son avancement</h2>
+            <div th:replace="~{fragments/layout :: avancement(${avancement}, ${progression}, false)}"></div>
+        </section>
+
+        <!-- Cartes pédagogiques claires (Sans jargon BKT) -->
+        <h2 th:unless="${#lists.isEmpty(bilansParents)}" class="font-extrabold text-lg text-slate-700">Observations et conseils</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div th:each="item : ${bilansParents}" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between space-y-4">
+                <div>
+                    <div class="flex flex-wrap justify-between items-start gap-2 mb-3">
+                        <h3 class="font-extrabold text-base text-slate-800" th:text="${item.son}">Son</h3>
+                        <span th:text="${item.badge}" th:classappend="${item.statut == 'acquis'} ? 'bg-emerald-100 text-emerald-800' : 'bg-marque-100 text-marque-800'" class="text-sm font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap">Badge</span>
+                    </div>
+                    <p class="text-sm text-slate-600 leading-relaxed" th:text="${item.explication}">Explication</p>
+                </div>
+
+                <!-- Conseil concret de 1 minute à la maison -->
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5">
+                    <p class="text-sm font-extrabold text-amber-900 mb-1">💡 Astuce maison (1 minute) :</p>
+                    <p class="text-sm text-amber-800" th:text="${item.conseilMaison}">Conseil</p>
+                </div>
+            </div>
+        </div>
+
+        </th:block>
+
+        <!-- Confidentialité Loi 2004-63 -->
+        <div th:if="${enfant != null}" class="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-sm text-emerald-900">
+            <span>🛡️ <strong>Protection des données (Loi 2004-63) :</strong> Aucun enregistrement audio brut n'est stocké sur un serveur externe.</span>
+            <span class="font-extrabold">Consentement actif ✓</span>
+        </div>
+
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

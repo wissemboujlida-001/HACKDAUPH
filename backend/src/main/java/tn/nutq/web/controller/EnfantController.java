@@ -1,0 +1,245 @@
+package tn.nutq.web.controller;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.SessionAttribute;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tn.nutq.web.jeu.Badge;
+import tn.nutq.web.jeu.Carte;
+import tn.nutq.web.jeu.Coffre;
+import tn.nutq.web.jeu.Progression;
+import tn.nutq.web.jeu.Recompense;
+import tn.nutq.web.jeu.ReponseLecture;
+import tn.nutq.web.model.Aides;
+import tn.nutq.web.model.Mot;
+import tn.nutq.web.model.Patient;
+import tn.nutq.web.model.Programme;
+import tn.nutq.web.model.ResultatAnalyse;
+import tn.nutq.web.model.Seance;
+import tn.nutq.web.securite.AccesEspaces;
+import tn.nutq.web.securite.AppareilEnfant;
+import tn.nutq.web.service.AnalyseVocaleService;
+import tn.nutq.web.service.PatientService;
+import tn.nutq.web.service.ProgrammeService;
+import tn.nutq.web.service.ProgressionService;
+import tn.nutq.web.service.SuiviService;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/** Espace enfant : entrée par l'identifiant, carte, exercices, bilan. L'accès est contrôlé par AccesEspaces. */
+@Controller
+public class EnfantController {
+
+    // Attributs de session, propres à chaque enfant : voir cle(). Il y a une séance par langue.
+    private static final String SEANCE = "seance-";
+    private static final String LANGUE = "langue";
+    private static final String AIDES = "aides";
+
+    private static final String CARTE = "redirect:/enfant";
+    /** En dessous, la page demande seulement de relire (même seuil dans exercice.js). */
+    private static final double CONFIANCE_MINIMALE = 0.70;
+
+    private final ProgrammeService programmes;
+    private final AnalyseVocaleService analyse;
+    private final SuiviService suivi;
+    private final ProgressionService progressions;
+    private final PatientService patients;
+    private final AppareilEnfant appareil;
+
+    public EnfantController(ProgrammeService programmes, AnalyseVocaleService analyse, SuiviService suivi,
+                            ProgressionService progressions, PatientService patients,
+                            AppareilEnfant appareil) {
+        this.programmes = programmes;
+        this.analyse = analyse;
+        this.suivi = suivi;
+        this.progressions = progressions;
+        this.patients = patients;
+        this.appareil = appareil;
+    }
+
+    @ModelAttribute("enfantNom")
+    public String enfantNom(@SessionAttribute(name = AccesEspaces.JOUEUR, required = false) Patient joueur) {
+        return joueur == null ? null : joueur.prenom();
+    }
+
+    // 1. Entrée de l'espace enfant, avec l'identifiant donné à l'inscription
+    @GetMapping("/enfant/entree")
+    public String entree() {
+        return "enfant/entree";
+    }
+
+    @PostMapping("/enfant/entree")
+    public String entrer(@RequestParam("identifiant") String identifiant, HttpServletRequest requete,
+                         HttpServletResponse reponse, RedirectAttributes messages) {
+        Optional<Patient> patient = patients.parIdentifiant(identifiant.strip());
+        if (patient.isEmpty()) {
+            messages.addFlashAttribute("erreur", true);
+            messages.addFlashAttribute("identifiant", identifiant);
+            return "redirect:/enfant/entree";
+        }
+        appareil.commencer(patient.get(), requete, reponse);
+        return CARTE;
+    }
+
+    /** Changer de joueur : l'appareil oublie l'enfant. Une séance commencée est gardée tant que la session dure. */
+    @PostMapping("/enfant/sortie")
+    public String sortir(HttpServletRequest requete, HttpServletResponse reponse) {
+        appareil.oublier(requete, reponse);
+        return "redirect:/enfant/entree";
+    }
+
+    // 2. La carte de la séance
+    @GetMapping("/enfant")
+    public String espaceEnfant(@RequestParam(name = "langue", required = false) String langue,
+                               HttpSession session, Model model) {
+        if (langue != null) {
+            session.setAttribute(cle(session, LANGUE), "ar".equals(langue) ? "ar" : "fr");
+        }
+        Seance seance = seanceCourante(session);
+        model.addAttribute("seance", seance);
+        model.addAttribute("carte", Carte.de(seance));
+        model.addAttribute("aides", aides(session));
+        model.addAttribute("progression", progressions.progression(joueur(session).id()));
+        model.addAttribute("badges", Badge.values());
+        return "enfant/carte";
+    }
+
+    @PostMapping("/enfant/nouvelle")
+    public String nouvelleSeance(@RequestParam("langue") String langue, HttpSession session) {
+        Programme programme = programmes.programme(joueur(session).id(), langue);
+        session.setAttribute(cle(session, LANGUE), programme.langue());
+        session.setAttribute(cle(session, SEANCE + programme.langue()), new Seance(programme));
+        return CARTE;
+    }
+
+    @PostMapping("/enfant/aides")
+    public String modifierAides(@RequestParam(name = "syllabes", defaultValue = "false") boolean syllabes,
+                                @RequestParam(name = "espacement", defaultValue = "false") boolean espacement,
+                                @RequestParam(name = "phraseEnAvant", defaultValue = "false") boolean phraseEnAvant,
+                                HttpSession session) {
+        session.setAttribute(cle(session, AIDES), new Aides(syllabes, espacement, phraseEnAvant));
+        return CARTE;
+    }
+
+    // 3. Exercice
+    @GetMapping("/exercice")
+    public String exercice(@RequestParam(name = "etape", defaultValue = "1") int etapeDemandee,
+                           HttpSession session, Model model) {
+        Seance seance = seanceCourante(session);
+        if (seance.isTerminee()) {
+            return CARTE;
+        }
+        int etape = seance.getProgramme().borner(etapeDemandee);
+        model.addAttribute("seance", seance);
+        model.addAttribute("aides", aides(session));
+        model.addAttribute("etape", etape);
+        model.addAttribute("totalEtapes", seance.getProgramme().total());
+        model.addAttribute("derniere", seance.estDerniere(etape));
+        model.addAttribute("mots", seance.getProgramme().exercice(etape));
+        return "enfant/exercice";
+    }
+
+    /** Bouton « Continuer » : retour à la carte, ou fin de séance si tout est fait. Un exercice non lu est passé. */
+    @PostMapping("/exercice/suite")
+    public String continuer(@RequestParam("etape") int etapeDemandee, HttpSession session) {
+        Seance seance = seanceCourante(session);
+        seance.passer(seance.getProgramme().borner(etapeDemandee));
+        return seance.isToutFait() ? terminerSeance(session) : CARTE + "?avance";
+    }
+
+    // 4. Fin de séance : le feedback part une seule fois à l'orthophoniste, puis l'enfant voit son bilan
+    @PostMapping("/bilan")
+    public String terminerSeance(HttpSession session) {
+        Seance seance = seanceCourante(session);
+        if (seance.terminer()) {
+            String patientId = joueur(session).id();
+            suivi.envoyerFeedback(patientId, seance.feedback());
+            seance.setRecompense(recompenser(seance, patientId));
+        }
+        return "redirect:/bilan";
+    }
+
+    @GetMapping("/bilan")
+    public String bilanSeance(HttpSession session, Model model) {
+        Seance seance = seanceCourante(session);
+        if (!seance.isTerminee()) {
+            return CARTE;
+        }
+        model.addAttribute("recompense", seance.getRecompense());
+        model.addAttribute("progression", progressions.progression(joueur(session).id()));
+        model.addAttribute("langue", seance.getLangue());
+        model.addAttribute("motsReussis", seance.getMotsReussis());
+        model.addAttribute("sonTravaille", seance.getProgramme().son());
+        return "enfant/bilan";
+    }
+
+    // 5. Analyse audio appelée par exercice.js
+    @PostMapping("/api/analyser-audio")
+    @ResponseBody
+    public ReponseLecture analyserAudio(
+            @RequestParam("audio") MultipartFile audio,
+            @RequestParam(name = "etape", defaultValue = "1") int etapeDemandee,
+            HttpSession session) {
+
+        Seance seance = seanceCourante(session);
+        int etape = seance.getProgramme().borner(etapeDemandee);
+        List<Mot> mots = seance.getProgramme().exercice(etape);
+
+        ResultatAnalyse resultat = analyse.analyser(audio, seance.getLangue(), etape, seance.nouvelEssai(etape), mots);
+        List<String> reussis = new ArrayList<>();
+        List<String> aRevoir = new ArrayList<>();
+        for (int i = 0; i < mots.size(); i++) {
+            ("ok".equals(resultat.motsStatuts().get(i)) ? reussis : aRevoir).add(mots.get(i).complet());
+        }
+        if (resultat.confiance() >= CONFIANCE_MINIMALE) {
+            seance.enregistrer(etape, reussis, aRevoir);
+        }
+        return new ReponseLecture(resultat, seance.etoiles(etape), seance.getTotalEtoiles());
+    }
+
+    private Recompense recompenser(Seance seance, String patientId) {
+        Progression avant = progressions.progression(patientId);
+        List<Badge> nouveaux = seance.badgesMerites().stream().filter(b -> !avant.possede(b)).toList();
+        int etoiles = seance.getTotalEtoiles();
+        int maximum = seance.getMaximumEtoiles();
+        progressions.ajouter(patientId, etoiles, Coffre.coupes(etoiles, maximum), nouveaux);
+        boolean niveauGagne = progressions.progression(patientId).getNiveau() != avant.getNiveau();
+        return new Recompense(etoiles, maximum, nouveaux, niveauGagne);
+    }
+
+    /** Séance de la langue active. Tant qu'elle n'est pas commencée, elle suit les mots choisis par l'orthophoniste. */
+    private Seance seanceCourante(HttpSession session) {
+        String langue = session.getAttribute(cle(session, LANGUE)) instanceof String l ? l : "fr";
+        Programme programme = programmes.programme(joueur(session).id(), langue);
+        Seance seance = (Seance) session.getAttribute(cle(session, SEANCE + langue));
+        if (seance == null || (!seance.isCommencee() && !seance.getProgramme().equals(programme))) {
+            seance = new Seance(programme);
+            session.setAttribute(cle(session, SEANCE + langue), seance);
+        }
+        return seance;
+    }
+
+    private static Aides aides(HttpSession session) {
+        return session.getAttribute(cle(session, AIDES)) instanceof Aides aides ? aides : Aides.PAR_DEFAUT;
+    }
+
+    private static Patient joueur(HttpSession session) {
+        return (Patient) session.getAttribute(AccesEspaces.JOUEUR);
+    }
+
+    /** Deux enfants peuvent jouer à tour de rôle sur le même appareil sans mélanger leurs séances. */
+    private static String cle(HttpSession session, String nom) {
+        return joueur(session).id() + "-" + nom;
+    }
+}

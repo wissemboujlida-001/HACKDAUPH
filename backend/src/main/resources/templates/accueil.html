@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Accueil')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+    <header th:replace="~{fragments/layout :: entete(~{}, 'aucun')}"></header>
+
+    <main class="max-w-3xl w-full mx-auto px-4 my-auto py-8">
+        <div class="text-center mb-7">
+            <h1 class="text-4xl md:text-5xl font-extrabold">Bien prononcer, en jouant</h1>
+            <p class="inline-block bg-amber-100 text-amber-900 font-bold px-4 py-1 rounded-full mt-3">Pour les enfants de 6 à 12 ans</p>
+            <p th:if="${joueur == null}" class="text-lg text-slate-600 mt-2">Qui es-tu ?</p>
+            <p th:if="${joueur != null}" class="text-lg text-slate-600 mt-2">Bonjour <bdi class="font-bold text-slate-800" th:text="${joueur.prenom}">Lina</bdi> !</p>
+        </div>
+
+        <a th:href="@{/enfant}" class="espace-enfant">
+            <img th:src="@{/img/icone-nutq-180.png}" alt="" width="180" height="180">
+            <span class="flex-1">
+                <span class="titre-jeu block text-3xl md:text-4xl">Espace enfant</span>
+                <span class="block mt-1 mb-4">Suis le chemin et ouvre le coffre !</span>
+                <span class="btn-jeu" th:if="${joueur == null}">Jouer</span>
+                <span class="btn-jeu" th:if="${joueur != null}">Continuer avec <bdi th:text="${joueur.prenom}">Lina</bdi></span>
+            </span>
+        </a>
+        <form th:if="${joueur != null}" th:action="@{/enfant/sortie}" method="post" class="text-center mt-2">
+            <button type="submit" class="font-bold text-marque-700 underline p-2">Ce n'est pas moi</button>
+        </form>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
+            <a th:href="@{/parents}" class="flex items-center gap-4 bg-white border-2 border-slate-200 hover:border-marque-500 rounded-2xl p-5 transition">
+                <span th:replace="~{fragments/layout :: icone('parent')}"></span>
+                <span>
+                    <span class="titre-jeu block text-xl">Espace parents</span>
+                    <span class="text-sm text-slate-600">Suivre les progrès et les conseils</span>
+                </span>
+            </a>
+            <a th:href="@{/orthophoniste}" class="flex items-center gap-4 bg-white border-2 border-slate-200 hover:border-marque-500 rounded-2xl p-5 transition">
+                <span th:replace="~{fragments/layout :: icone('orthophoniste')}"></span>
+                <span>
+                    <span class="titre-jeu block text-xl">Espace orthophoniste</span>
+                    <span class="text-sm text-slate-600">Choisir les mots et lire les feedbacks</span>
+                </span>
+            </a>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

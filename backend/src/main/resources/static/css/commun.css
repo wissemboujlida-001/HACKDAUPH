@@ -1,0 +1,69 @@
+/* Charte commune à toutes les pages Nutq */
+body { font-family: 'Lexend', 'Cairo', sans-serif; background-color: #FDFBF7; }
+
+/* Aides à la lecture */
+.dys-spacing { letter-spacing: 0.14em; word-spacing: 0.35em; line-height: 2.2; }
+/* L'arabe est une écriture liée : espacer les lettres les détacherait. On aère entre les mots. */
+.dys-spacing:lang(ar) { letter-spacing: 0; column-gap: 2rem; }
+.syllabe-paire { color: #1E3A8A; }
+.syllabe-impaire { color: #B45309; }
+.regle-focus { box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.04); border-color: #6FC9CF; }
+
+/* Navigation au clavier */
+a:focus-visible, button:focus-visible, input:focus-visible,
+.peer:focus-visible ~ div { outline: 3px solid #0E7C87; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Jeu : étoiles */
+.etoile { color: #CBD5E1; font-size: 2.25rem; line-height: 1; }
+.etoile.gagnee { color: #F59E0B; display: inline-block; animation: etoile-pop .45s ease-out backwards; }
+.etoile.gagnee:nth-child(2) { animation-delay: .15s; }
+.etoile.gagnee:nth-child(3) { animation-delay: .3s; }
+.etoile-gagnee { animation: etoile-pop .6s ease-out; }
+@keyframes etoile-pop { from { transform: scale(0); } 70% { transform: scale(1.25); } to { transform: scale(1); } }
+
+/* Titres et boutons du jeu : police arrondie, proche du logo. Les mots à lire restent en Lexend. */
+h1, h2, h3, .titre-jeu, .btn-jeu { font-family: 'Baloo Bhaijaan 2', 'Lexend', sans-serif; }
+.titre-jeu { font-weight: 800; line-height: 1.2; }
+.btn-jeu {
+    display: inline-block; padding: .6rem 2rem .5rem; border-radius: 1rem;
+    background: #0E7C87; color: #FFF; font-weight: 800; font-size: 1.25rem; text-align: center;
+    box-shadow: 0 4px 0 #0A434C; transition: transform .1s, box-shadow .1s, background-color .15s;
+}
+.btn-jeu:hover, .espace-enfant:hover .btn-jeu { background: #0B6570; }
+.btn-jeu:active, .espace-enfant:active .btn-jeu { transform: translateY(4px); box-shadow: 0 0 0 #0A434C; }
+
+/* Avis sur les orthophonistes. --note : moyenne de 0 à 5, les étoiles se remplissent en partie */
+.note { display: inline-block; font-size: 1.25rem; line-height: 1.2; color: transparent; white-space: nowrap;
+    background: linear-gradient(90deg, #D97706 calc(var(--note) * 20%), #CBD5E1 0); -webkit-background-clip: text; background-clip: text; }
+.note.grande { font-size: 1.75rem; }
+.rang { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; border-radius: 50%;
+    background: #E2E8F0; color: #334155; font-family: 'Baloo Bhaijaan 2', 'Lexend', sans-serif; font-weight: 800; font-size: 1.2rem; }
+.rang.premier { background: #FDBF44; color: #0A434C; }
+.notation { display: inline-flex; }
+.notation label { position: relative; padding: 0 .2rem; font-size: 2.75rem; line-height: 1; color: #CBD5E1; cursor: pointer; }
+.notation input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* L'étoile choisie et toutes celles d'avant */
+.notation label:has(input:checked), .notation label:has(~ label input:checked) { color: #D97706; }
+.notation:hover label { color: #CBD5E1; }
+.notation label:hover, .notation label:has(~ label:hover) { color: #F59E0B; }
+.notation label:has(input:focus-visible) { outline: 3px solid #0E7C87; border-radius: .5rem; }
+
+/* Accueil */
+.espace-enfant { display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; background: #D5F1F2; border: 3px solid #6FC9CF; border-radius: 2rem; transition: border-color .15s; }
+.espace-enfant:hover { border-color: #0E7C87; }
+.espace-enfant img { width: clamp(5.5rem, 24vw, 10rem); height: auto; border-radius: 1.5rem; }
+
+/* Icônes des espaces parents et orthophoniste */
+.icone-espace { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 4rem; height: 4rem; border-radius: 1.1rem; background: #D5F1F2; }
+.icone-espace.orthophoniste { background: #FDE4DF; }
+.icone-espace svg { width: 2.9rem; height: 2.9rem; }
+
+/* Passage d'une page à l'autre */
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    html { scroll-behavior: smooth; }
+}

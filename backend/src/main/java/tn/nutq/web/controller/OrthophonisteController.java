@@ -1,0 +1,246 @@
+package tn.nutq.web.controller;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.SessionAttribute;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tn.nutq.web.model.Avancement;
+import tn.nutq.web.model.Compte;
+import tn.nutq.web.model.FeedbackSeance;
+import tn.nutq.web.model.InfosParents;
+import tn.nutq.web.model.Orthophoniste;
+import tn.nutq.web.model.Patient;
+import tn.nutq.web.model.Reputation;
+import tn.nutq.web.saisie.LecteurInscription;
+import tn.nutq.web.saisie.LecteurProgramme;
+import tn.nutq.web.securite.AccesEspaces;
+import tn.nutq.web.service.AvisService;
+import tn.nutq.web.service.PatientService;
+import tn.nutq.web.service.ProgrammeService;
+import tn.nutq.web.service.ProgressionService;
+import tn.nutq.web.service.PropositionService;
+import tn.nutq.web.service.SuiviService;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Espace orthophoniste : la liste de ses patients, puis la fiche de chacun.
+ * Le rôle est contrôlé par AccesEspaces ; patientDe() refuse le patient d'un autre orthophoniste.
+ */
+@Controller
+@RequestMapping("/orthophoniste")
+public class OrthophonisteController {
+
+    private final PatientService patients;
+    private final SuiviService suivi;
+    private final ProgrammeService programmes;
+    private final PropositionService propositions;
+    private final ProgressionService progressions;
+    private final AvisService avis;
+
+    public OrthophonisteController(PatientService patients, SuiviService suivi, ProgrammeService programmes,
+                                   PropositionService propositions, ProgressionService progressions,
+                                   AvisService avis) {
+        this.patients = patients;
+        this.suivi = suivi;
+        this.programmes = programmes;
+        this.propositions = propositions;
+        this.progressions = progressions;
+        this.avis = avis;
+    }
+
+    /** Une ligne de la liste. derniere vaut null si l'enfant n'a pas encore joué. attendParent : code pas encore utilisé. */
+    public record Resume(Patient patient, int nonLus, FeedbackSeance derniere, String prochaineSeance,
+                         boolean attendParent) {
+    }
+
+    @GetMapping
+    public String listePatients(@SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
+        model.addAttribute("compte", compte);
+        model.addAttribute("patients", patients.patientsDe(compte).stream()
+            .map(this::resumer)
+            .sorted(Comparator.comparing((Resume r) -> r.nonLus() == 0)) // les nouveaux feedbacks d'abord
+            .toList());
+        patients.orthophonistesDe(compte).stream().findFirst()
+            .ifPresent(o -> model.addAttribute("reputation", new Reputation(o, avis.avis(o.id()))));
+        return "orthophoniste/patients";
+    }
+
+    private Resume resumer(Patient patient) {
+        List<FeedbackSeance> feedbacks = suivi.feedbacks(patient.id());
+        return new Resume(patient, suivi.nonLus(patient.id()), feedbacks.isEmpty() ? null : feedbacks.get(0),
+            suivi.infosParents(patient.id()).prochaineSeance(), patients.codeParent(patient.id()).isPresent());
+    }
+
+    /** Ajoute au site un enfant suivi au cabinet. */
+    @GetMapping("/ajout")
+    public String formulaireAjout(@SessionAttribute(AccesEspaces.COMPTE) Compte compte) {
+        // Le parent lira ce profil : il doit exister d'abord
+        return patients.orthophonistesDe(compte).isEmpty() ? "redirect:/orthophoniste/profil" : "orthophoniste/ajout";
+    }
+
+    @PostMapping("/ajout")
+    public String ajouter(@RequestParam("prenom") String prenom,
+                          @RequestParam("nom") String nom,
+                          @RequestParam("naissance") String naissance,
+                          @SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
+        Orthophoniste fiche = patients.orthophonistesDe(compte).stream().findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        try {
+            Patient patient = patients.ajouter(compte, LecteurInscription.lireEnfant(prenom, nom, naissance, fiche.id()));
+            return versFiche(patient) + "/invitation";
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("erreur", e.getMessage()); // la page réaffiche la saisie
+            return formulaireAjout(compte);
+        }
+    }
+
+    /** Feuille à donner au parent, avec son code. Retour à la fiche s'il l'a déjà utilisé. */
+    @GetMapping("/patients/{id}/invitation")
+    public String invitation(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
+        Patient patient = patientDe(compte, id);
+        Optional<String> code = patients.codeParent(id);
+        if (code.isEmpty()) {
+            return versFiche(patient);
+        }
+        model.addAttribute("patient", patient);
+        model.addAttribute("code", code.get());
+        return "orthophoniste/invitation";
+    }
+
+    @PostMapping("/patients/{id}/annulation")
+    public String annulerAjout(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte) {
+        patients.annulerAjout(compte, patientDe(compte, id).id());
+        return "redirect:/orthophoniste";
+    }
+
+    @GetMapping("/patients/{id}")
+    public String fiche(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
+        Patient patient = patientDe(compte, id);
+        List<FeedbackSeance> feedbacks = suivi.feedbacks(id);
+        model.addAttribute("patient", patient);
+        model.addAttribute("attendParent", patients.codeParent(id).isPresent());
+        model.addAttribute("feedbacks", feedbacks);
+        model.addAttribute("nonLus", suivi.nonLus(id));
+        model.addAttribute("avancement", Avancement.de(feedbacks));
+        model.addAttribute("progression", progressions.progression(id));
+        model.addAttribute("infos", suivi.infosParents(id));
+        model.addAttribute("programmes", List.of(programmes.programme(id, "fr"), programmes.programme(id, "ar")));
+        return "orthophoniste/fiche";
+    }
+
+    @PostMapping("/patients/{id}/suivi")
+    public String modifierSuivi(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
+                                @RequestParam("prochaineSeance") String prochaineSeance,
+                                @RequestParam("messageParents") String messageParents,
+                                RedirectAttributes messages) {
+        Patient patient = patientDe(compte, id);
+        suivi.modifierInfosParents(patient.id(), new InfosParents(prochaineSeance, messageParents));
+        messages.addFlashAttribute("enregistre", true);
+        return versFiche(patient) + "#parents";
+    }
+
+    @PostMapping("/patients/{id}/programme")
+    public String modifierProgramme(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
+                                    @RequestParam("langue") String langue,
+                                    @RequestParam("son") String son,
+                                    @RequestParam("exercices") String exercices,
+                                    RedirectAttributes messages) {
+        Patient patient = patientDe(compte, id);
+        messages.addFlashAttribute("programmeLangue", langue);
+        try {
+            programmes.enregistrer(patient.id(), LecteurProgramme.lire(langue, son, exercices));
+        } catch (IllegalArgumentException e) {
+            // On rend la saisie telle quelle pour qu'elle puisse être corrigée
+            messages.addFlashAttribute("programmeErreur", e.getMessage());
+            messages.addFlashAttribute("saisieSon", son);
+            messages.addFlashAttribute("saisieExercices", exercices);
+        }
+        return versFiche(patient) + "#mots-" + ("ar".equals(langue) ? "ar" : "fr");
+    }
+
+    @PostMapping("/patients/{id}/feedbacks-lus")
+    public String marquerLus(@PathVariable("id") String id, @SessionAttribute(AccesEspaces.COMPTE) Compte compte) {
+        Patient patient = patientDe(compte, id);
+        suivi.marquerLus(patient.id());
+        return versFiche(patient);
+    }
+
+    /** L'orthophoniste confirme ou corrige l'avis de l'IA, mot par mot. */
+    @GetMapping("/patients/{id}/seances/{seance}")
+    public String pageVerification(@PathVariable("id") String id, @PathVariable("seance") String seanceId,
+                                   @SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
+        Patient patient = patientDe(compte, id);
+        model.addAttribute("patient", patient);
+        model.addAttribute("seance", seanceDe(patient, seanceId));
+        return "orthophoniste/verification";
+    }
+
+    /** choix : « mot-{ligne}-{mot} » vaut « reussi » ou « a-revoir ». Un mot sans réponse garde son résultat. */
+    @PostMapping("/patients/{id}/seances/{seance}")
+    public String verifierSeance(@PathVariable("id") String id, @PathVariable("seance") String seanceId,
+                                 @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
+                                 @RequestParam Map<String, String> choix, RedirectAttributes messages) {
+        Patient patient = patientDe(compte, id);
+        FeedbackSeance seance = seanceDe(patient, seanceId);
+        List<Set<String>> aRevoir = new ArrayList<>();
+        for (int l = 0; l < seance.lignes().size(); l++) {
+            FeedbackSeance.Ligne ligne = seance.lignes().get(l);
+            Set<String> motsDeLaLigne = new HashSet<>();
+            for (int m = 0; m < ligne.motsAVerifier().size(); m++) {
+                String mot = ligne.motsAVerifier().get(m);
+                String reponse = choix.get("mot-" + l + "-" + m);
+                if (reponse == null ? ligne.motsARevoir().contains(mot) : "a-revoir".equals(reponse)) {
+                    motsDeLaLigne.add(mot);
+                }
+            }
+            aRevoir.add(motsDeLaLigne);
+        }
+        suivi.enregistrerVerification(patient.id(), seance.verifier(aRevoir));
+
+        // Une séance vérifiée a forcément été lue
+        if (suivi.feedbacks(id).stream().limit(suivi.nonLus(id)).allMatch(FeedbackSeance::verifiee)) {
+            suivi.marquerLus(id);
+        }
+        messages.addFlashAttribute("seanceVerifiee", seanceId);
+        return versFiche(patient) + "#feedback";
+    }
+
+    /** Propositions de l'IA, appelées par orthophoniste.js. Rien n'est donné à l'enfant à cette étape. */
+    @PostMapping("/propositions")
+    @ResponseBody
+    public List<String> proposer(@RequestParam("langue") String langue,
+                                 @RequestParam("son") String son,
+                                 @RequestParam("type") String type) {
+        return propositions.proposer(langue, son, type);
+    }
+
+    private Patient patientDe(Compte compte, String id) {
+        return patients.trouver(compte, id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private FeedbackSeance seanceDe(Patient patient, String seanceId) {
+        return suivi.feedbacks(patient.id()).stream()
+            .filter(f -> f.id().equals(seanceId) && f.isVerifiable())
+            .findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private static String versFiche(Patient patient) {
+        return "redirect:/orthophoniste/patients/" + patient.id();
+    }
+}

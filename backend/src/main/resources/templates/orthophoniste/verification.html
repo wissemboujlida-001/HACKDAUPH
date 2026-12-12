@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Vérifier une séance')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'patients')}"></header>
+
+    <main class="max-w-3xl w-full mx-auto p-4 md:p-6 mb-auto space-y-5">
+        <div>
+            <a th:href="@{/orthophoniste/patients/{id}(id=${patient.id})}" class="text-sm font-bold text-marque-700 underline">← Fiche de <bdi th:text="${patient.prenom}">Lina</bdi></a>
+            <h1 class="text-2xl md:text-3xl font-extrabold mt-3">Vérifier la séance</h1>
+            <p class="text-slate-600"><bdi th:text="${patient.prenom}">Lina</bdi>, le <span th:text="${#temporals.format(seance.date, 'dd/MM à HH:mm')}">11/12</span>, son <bdi class="font-bold text-slate-800" th:text="${seance.son}">r</bdi></p>
+        </div>
+
+        <p>L'avis de l'IA est déjà coché. Changez seulement les mots où elle s'est trompée, puis validez.</p>
+        <p class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 text-sm">
+            <strong>Démonstration :</strong> l'avis de l'IA est simulé, et l'écoute de la voix n'est pas encore disponible.
+        </p>
+
+        <form th:action="@{/orthophoniste/patients/{id}/seances/{seance}(id=${patient.id}, seance=${seance.id})}" method="post" class="space-y-5">
+            <section th:each="l, sl : ${seance.lignes}" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <h2 class="font-extrabold text-lg"><bdi th:lang="${seance.langue}" th:text="${l.exercice}">La roue tourne</bdi></h2>
+                    <!-- L'enregistrement porte sur tout l'exercice. À activer quand le back-end le conservera. -->
+                    <button th:if="${l.analysee}" type="button" disabled class="bg-slate-100 text-slate-500 text-sm font-bold py-2 px-4 rounded-xl cursor-not-allowed">▶ Écouter (bientôt)</button>
+                </div>
+                <p th:unless="${l.analysee}" class="text-sm text-slate-600 mt-1" th:text="${l.essais == 0} ? 'Non lu : rien à vérifier.' : 'Voix pas assez claire : l\'IA n\'a pas donné d\'avis.'">Non lu</p>
+
+                <fieldset th:each="m, sm : ${l.motsAVerifier()}" class="verif" th:with="ia=${l.avisIa.contains(m)}, decision=${l.motsARevoir.contains(m)}">
+                    <legend class="sr-only">Mot <span th:lang="${seance.langue}" th:text="${m}">roue</span></legend>
+                    <div class="min-w-0">
+                        <bdi class="font-bold text-lg" aria-hidden="true" th:lang="${seance.langue}" th:text="${m}">roue</bdi>
+                        <p class="text-sm text-slate-600">L'IA dit : <span th:text="${ia} ? 'à revoir' : 'réussi'">à revoir</span><strong class="verif-corrige"> · corrigé par vous</strong></p>
+                    </div>
+                    <div class="verif-choix">
+                        <label><input type="radio" th:name="|mot-${sl.index}-${sm.index}|" value="reussi" th:checked="${!decision}" th:attr="data-corrige=${ia} ? 'oui' : null"><span>Réussi</span></label>
+                        <label><input type="radio" th:name="|mot-${sl.index}-${sm.index}|" value="a-revoir" th:checked="${decision}" th:attr="data-corrige=${ia} ? null : 'oui'"><span>À revoir</span></label>
+                    </div>
+                </fieldset>
+            </section>
+
+            <div class="flex flex-wrap items-center gap-4">
+                <button type="submit" class="bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3 px-6 rounded-xl transition">Valider la séance</button>
+                <p class="text-sm text-slate-600">Les étoiles de l'enfant ne changent pas.</p>
+            </div>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

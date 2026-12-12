@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Oups')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'accueil')}"></header>
+    <main class="w-full px-4 py-8 text-center">
+        <h1 class="text-3xl font-extrabold mb-2">Oups, cette page n'est pas disponible</h1>
+        <p class="text-slate-600 mb-6">Ce n'est pas grave, on repart de l'accueil.</p>
+        <a th:href="@{/}" class="inline-block bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3.5 px-6 rounded-2xl shadow transition">Retour à l'accueil</a>
+    </main>
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

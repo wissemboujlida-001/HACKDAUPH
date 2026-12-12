@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Choisir un orthophoniste')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'parents')}"></header>
+
+    <main class="max-w-3xl w-full mx-auto p-4 md:p-6 mb-auto">
+        <form th:action="@{/parents/inscription/orthophoniste}" method="post" class="space-y-6"
+              th:with="choisi=${param.orthophoniste != null ? param.orthophoniste[0] : enfant.orthophonisteId}">
+            <div>
+                <p class="text-sm font-bold text-marque-700">Étape 2 sur 2</p>
+                <h1 class="text-2xl md:text-3xl font-extrabold">Choisir l'orthophoniste de <bdi class="text-marque-600" th:text="${enfant.prenom}">Lina</bdi></h1>
+                <p class="text-slate-600 mt-1">
+                    <bdi th:text="|${enfant.prenom} ${enfant.nom}|">Lina Mansour</bdi>, né(e) le <span th:text="${#temporals.format(enfant.naissance, 'dd/MM/yyyy')}">01/01/2019</span>.
+                    <a th:href="@{/parents/inscription}" class="font-bold text-marque-700 underline">Modifier</a>
+                </p>
+            </div>
+
+            <fieldset>
+                <legend class="text-sm text-slate-600 mb-3">Classement selon la note et le nombre d'avis des parents.</legend>
+                <div class="space-y-4">
+                    <div th:each="r, st : ${reputations}" class="bg-white rounded-2xl border-2 border-slate-200 has-[input:checked]:border-marque-600 has-[input:checked]:bg-marque-50 transition">
+                        <label class="flex items-center gap-4 p-5 cursor-pointer">
+                            <span th:replace="~{fragments/avis :: rang(${r}, ${st.count})}"></span>
+                            <span class="flex-1">
+                                <span class="titre-jeu block text-xl" th:text="${r.orthophoniste.nom}">Dr.</span>
+                                <span th:replace="~{fragments/avis :: moyenne(${r})}"></span>
+                                <span th:replace="~{fragments/profil :: essentiel(${r.orthophoniste})}"></span>
+                            </span>
+                            <input type="radio" name="orthophoniste" required th:value="${r.orthophoniste.id}" th:checked="${r.orthophoniste.id == choisi}"
+                                   class="w-6 h-6 flex-none accent-marque-600">
+                        </label>
+                        <div class="px-5 pb-5"><div th:replace="~{fragments/profil :: details(${r.orthophoniste})}"></div></div>
+                        <div th:if="${r.nombre > 0}" class="px-5 pb-5 space-y-3">
+                            <p th:if="${r.dernierCommentaire != null}" class="text-sm font-bold">Dernier avis d'un parent</p>
+                            <blockquote th:if="${r.dernierCommentaire != null}" dir="auto" class="text-sm text-slate-700 border-l-4 border-slate-200 pl-3 break-words" th:text="|« ${r.dernierCommentaire.commentaire} »|">Avis</blockquote>
+                            <details>
+                                <summary class="cursor-pointer text-sm font-bold text-marque-700 py-1" th:text="${r.nombre == 1} ? 'Voir son avis' : |Voir les ${r.nombre} avis|">Voir les avis</summary>
+                                <div class="mt-3 space-y-3">
+                                    <section th:replace="~{fragments/avis :: resume(${r})}"></section>
+                                    <div th:each="a : ${r.avis}" class="bg-white p-4 rounded-xl border border-slate-200 text-sm">
+                                        <div th:replace="~{fragments/avis :: avis(${a})}"></div>
+                                        <p th:unless="${#strings.isEmpty(a.reponse)}" dir="auto" class="mt-2 text-slate-600 whitespace-pre-line break-words"><strong>Réponse de l'orthophoniste :</strong> <span th:text="${a.reponse}">Réponse</span></p>
+                                    </div>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+                <label class="flex items-start gap-3 text-sm cursor-pointer">
+                    <input type="checkbox" name="accord" value="true" required th:checked="${param.accord != null}" class="w-5 h-5 mt-0.5 flex-none accent-marque-600">
+                    <span>Je suis le parent ou le responsable légal de cet enfant. J'accepte que sa voix soit analysée pendant les exercices et que ses résultats soient transmis à l'orthophoniste choisi.</span>
+                </label>
+                <p th:if="${erreur}" role="alert" class="text-sm font-bold text-rose-700" th:text="${erreur}">Erreur</p>
+                <button type="submit" class="w-full bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3 rounded-xl transition">Inscrire <bdi th:text="${enfant.prenom}">Lina</bdi></button>
+            </div>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>
