@@ -31,3 +31,6 @@ target/
 node_modules/
 dist/
 build/
+
+# Réglages locaux d'un PC (port, moteur, mot de passe SMTP) : jamais sur GitHub
+/config/
