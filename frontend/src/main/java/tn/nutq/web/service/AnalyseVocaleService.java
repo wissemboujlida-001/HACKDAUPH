@@ -26,4 +26,14 @@ public interface AnalyseVocaleService {
     default ResultatAnalyse analyser(MultipartFile audio, String langue, int etape, int essai, List<Mot> mots, boolean plus) {
         return analyser(audio, langue, etape, essai, mots);
     }
+
+    /**
+     * Comme analyser, avec ce qu'il faut pour juger comme la première version de Nutq.
+     * @param son            son travaillé dans la séance (« ch », « ش ») : ses fautes comptent d'abord
+     * @param niveauHabituel volume habituel de la voix de l'enfant (dB), null au début
+     */
+    default ResultatAnalyse analyser(MultipartFile audio, String langue, String son, int etape, int essai, List<Mot> mots,
+                                     boolean plus, Double niveauHabituel) {
+        return analyser(audio, langue, etape, essai, mots, plus);
+    }
 }

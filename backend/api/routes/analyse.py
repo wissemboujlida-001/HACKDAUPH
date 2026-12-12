@@ -20,9 +20,14 @@ def sante() -> dict:
               summary="Analyser un essai sans l'enregistrer dans le suivi")
 async def analyser(audio: UploadFile, langue: str = Form(...), mots: str = Form(...),
                    etape: int = Form(1), essai: int = Form(1),
-                   offre: str = Form("gratuite", description="gratuite | payante (selon l'abonnement du parent)")
+                   offre: str = Form("gratuite", description="gratuite | payante (selon l'abonnement du parent)"),
+                   son: str = Form("", max_length=20, description="son travaillé : « ch », « ʃ », « ش »… "
+                                   "(les fautes sur ce son comptent d'abord, comme dans la première version)"),
+                   niveauHabituel: float | None = Form(None, ge=-120, le=20, description="volume habituel de la "
+                                                       "voix de l'enfant (dB), renvoyé par le site depuis niveauVoix")
                    ) -> ReponseAnalyse:
     """`audio` : webm, ogg, mp4 ou wav. `mots` : liste JSON des mots attendus, dans l'ordre.
+    Un seul mot (ou syllabe) : jugé comme l'onglet « Mot » de la première version ; plusieurs : comme « Phrase ».
     Offre gratuite : statut par mot et fautes. Offre payante : en plus, `videoConseil`.
     Répond 422 (jamais un faux résultat) si l'audio est illisible, vide ou sans voix."""
     langue_valide(langue)
@@ -32,5 +37,6 @@ async def analyser(audio: UploadFile, langue: str = Form(...), mots: str = Form(
     contenu = await audio.read()
     if len(contenu) > config.TAILLE_MAX_AUDIO:
         raise HTTPException(413, "audio trop gros")
-    reponse, _, _ = moteur.analyser_audio(contenu, langue, moteur.liste_mots(mots), essai, offre)
+    reponse, _, _ = moteur.analyser_audio(contenu, langue, moteur.liste_mots(mots), essai, offre,
+                                          son=son, niveau_habituel=niveauHabituel)
     return reponse

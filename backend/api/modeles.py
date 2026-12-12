@@ -21,7 +21,7 @@ class FauteDetail(BaseModel):
 
 class MotDetail(BaseModel):
     mot: str
-    statut: Literal["ok", "erreur"]
+    statut: Literal["ok", "erreur", "doute"] = Field(description="doute : pas sûr d'avoir bien entendu, on fait répéter")
     motSaute: bool = Field(description="mot non lu : ses lettres ne comptent pas comme fautes de prononciation")
     sonsAttendus: list[str]
     entendu: list[str]
@@ -55,16 +55,46 @@ class VideoConseil(BaseModel):
     choisieParOrthophoniste: bool
 
 
+class Morceau(BaseModel):
+    """Un morceau du mot affiché : juste | remplace | oublie | ajoute | incertain | neutre (sans couleur)."""
+    etat: Literal["juste", "remplace", "oublie", "ajoute", "incertain", "neutre"]
+    texte: str
+
+
+class MotAffiche(BaseModel):
+    mot: str
+    morceaux: list[Morceau] = []
+    explication: str = Field(default="", description="phrase seulement : « mot sauté », les fautes du mot...")
+
+
+class Retour(BaseModel):
+    """Ce que l'enfant voit après un essai, exactement comme la première version (app.py)."""
+    genre: Literal["bravo", "presque", "autre_mot", "doute", "rien", "phrase"] = Field(
+        description="bravo / presque / autre_mot / doute / rien (mot seul) ; phrase")
+    titre: str = Field(description="le message principal")
+    mots: list[MotAffiche] = []
+    messages: list[str] = Field(default=[], description="une phrase par faute")
+    conseil: str = Field(default="", description="💡 un seul conseil, le son travaillé d'abord")
+    pourOrthophoniste: str = ""
+    introVideo: str = Field(default="", description="la phrase qui présente la vidéo YouTube (offre payante)")
+    noteGris: str = Field(default="", description="phrase : « En gris : pas sûr d'avoir bien entendu. »")
+    entendu: str = Field(default="", description="« Entendu : /…/ — attendu : /…/ »")
+
+
 class ReponseAnalyse(BaseModel):
     offre: Literal["gratuite", "payante"] = Field(description="offre appliquée à cette réponse")
     confiance: float = Field(description="confiance moyenne du modèle dans ce qu'il a entendu (0 à 1)")
-    motsStatuts: list[Literal["ok", "erreur"]]
+    motsStatuts: list[Literal["ok", "erreur", "doute"]] = Field(
+        description="doute : rien n'est compté, l'enfant redit le mot (comme la première version)")
     feedbackMessage: str
     astuceTactile: str
     erreurDetectee: bool
     details: list[MotDetail] = []
     messagesFautes: list[str] = Field(default=[], description="les fautes à afficher à l'enfant (toutes offres)")
     videoConseil: VideoConseil | None = Field(default=None, description="offre payante seulement")
+    retour: Retour | None = Field(default=None, description="le retour à afficher, comme la première version")
+    niveauVoix: float | None = Field(default=None, description="volume de la voix (dB) : le site garde celui des "
+                                     "mots réussis et le renvoie en niveauHabituel")
 
 
 class ReponseEssai(ReponseAnalyse):

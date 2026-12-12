@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import tn.nutq.web.model.Mot;
 import tn.nutq.web.model.ResultatAnalyse;
+import tn.nutq.web.model.Retour;
 import tn.nutq.web.service.AnalyseVocaleService;
 
 import java.io.IOException;
@@ -44,10 +45,16 @@ public class AnalyseVocaleMoteur implements AnalyseVocaleService {
 
     @Override
     public ResultatAnalyse analyser(MultipartFile audio, String langue, int etape, int essai, List<Mot> mots, boolean plus) {
+        return analyser(audio, langue, "", etape, essai, mots, plus, null);
+    }
+
+    @Override
+    public ResultatAnalyse analyser(MultipartFile audio, String langue, String son, int etape, int essai, List<Mot> mots,
+                                    boolean plus, Double niveauHabituel) {
         List<String> attendus = mots.stream().map(Mot::complet).toList();
         Optional<MoteurClient.Analyse> reponse;
         try {
-            reponse = moteur.analyser(audio.getBytes(), nomFichier(audio), langue, attendus, etape, essai, plus);
+            reponse = moteur.analyser(audio.getBytes(), nomFichier(audio), langue, attendus, etape, essai, plus, son, niveauHabituel);
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "audio illisible", e);
         } catch (MoteurClient.Indisponible e) {
@@ -57,23 +64,26 @@ public class AnalyseVocaleMoteur implements AnalyseVocaleService {
         }
         etat.signalerReponse();
         if (reponse.isEmpty()) {
-            // Aucune voix entendue : confiance nulle, la page demande seulement de relire.
-            boolean ar = "ar".equals(langue);
-            return new ResultatAnalyse(0, Collections.nCopies(mots.size(), "erreur"),
-                ar ? "لَمْ أَسْمَعْ صَوْتَكَ، اِقْرَأْ مَرَّةً أُخْرَى." : "Je n'ai pas entendu ta voix.",
-                ar ? "" : "Approche-toi du micro et lis un peu plus fort.", false);
+            // Aucune voix entendue (réponse 422) : le message de la première version, et rien n'est compté.
+            String titre = "ar".equals(langue) ? "لَمْ أَسْمَعْ صَوْتَكَ. اِقْتَرِبْ مِنَ الْمِيكْرُوفُونِ، اِضْغَطْ وَتَكَلَّمْ."
+                : "Je n'ai pas entendu ta voix. Approche-toi du micro, appuie et parle.";
+            return new ResultatAnalyse(0, Collections.nCopies(mots.size(), "doute"), titre, "", false,
+                List.of(), null, List.of(), Retour.message("rien", titre), null);
         }
         MoteurClient.Analyse a = reponse.get();
         ResultatAnalyse resultat = new ResultatAnalyse(a.confiance(), unStatutParMot(a.motsStatuts(), mots.size()),
             a.feedbackMessage(), a.astuceTactile(), a.erreurDetectee(),
             a.messagesFautes() == null ? List.of() : a.messagesFautes(), a.videoConseil(),
-            a.details() == null ? List.of() : a.details());
+            a.details() == null ? List.of() : a.details(), a.retour(), a.niveauVoix());
         return plus ? resultat : resultat.sansVideo();
     }
 
-    /** Le jeu compte exactement un statut par mot attendu. */
+    /** Le jeu compte exactement un statut par mot attendu : "ok", "erreur" ou "doute". */
     private static List<String> unStatutParMot(List<String> statuts, int nombre) {
-        List<String> sortie = new ArrayList<>(statuts == null ? List.of() : statuts);
+        List<String> sortie = new ArrayList<>();
+        for (String s : statuts == null ? List.<String>of() : statuts) {
+            sortie.add("ok".equals(s) || "doute".equals(s) ? s : "erreur");
+        }
         while (sortie.size() < nombre) {
             sortie.add("erreur");
         }

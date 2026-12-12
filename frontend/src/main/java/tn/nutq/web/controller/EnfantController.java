@@ -63,6 +63,8 @@ public class EnfantController {
     private static final String AIDES = "aides";
     /** Changement de niveau du parcours à la fin de la séance, montré dans le bilan. */
     private static final String PASSAGE = "passage-";
+    /** Volume de la voix (dB) des mots réussis de l'enfant, pendant sa visite : sa voix habituelle (comme app.py). */
+    private static final String NIVEAUX_VOIX = "niveaux-voix";
 
     private static final String CARTE = "redirect:/enfant";
     /** En dessous, la page demande seulement de relire (même seuil dans exercice.js). */
@@ -279,16 +281,27 @@ public class EnfantController {
         Patient joueur = joueur(session);
 
         boolean plus = plus(joueur);
-        ResultatAnalyse resultat = analyse.analyser(audio, seance.getLangue(), etape, seance.nouvelEssai(etape), mots, plus);
+        ResultatAnalyse resultat = analyse.analyser(audio, seance.getLangue(), seance.getProgramme().son(), etape,
+            seance.nouvelEssai(etape), mots, plus, niveauHabituel(session));
         if (!plus) {
             resultat = resultat.sansVideo(); // la vidéo YouTube fait partie de Nutq Plus
         }
         List<String> reussis = new ArrayList<>();
         List<String> aRevoir = new ArrayList<>();
         for (int i = 0; i < mots.size(); i++) {
-            ("ok".equals(resultat.motsStatuts().get(i)) ? reussis : aRevoir).add(mots.get(i).complet());
+            String statut = resultat.motsStatuts().get(i);
+            if ("ok".equals(statut)) {
+                reussis.add(mots.get(i).complet());
+            } else if (!"doute".equals(statut)) {
+                aRevoir.add(mots.get(i).complet());
+            }
         }
-        if (resultat.confiance() >= CONFIANCE_MINIMALE) {
+        // Comme la première version : un mot seul réussi apprend la voix habituelle de l'enfant
+        if (mots.size() == 1 && reussis.size() == 1 && resultat.niveauVoix() != null) {
+            retenirNiveau(session, resultat.niveauVoix());
+        }
+        // Dans le doute, on ne compte rien : l'enfant relit (en démonstration : une confiance trop basse)
+        if (resultat.juge(CONFIANCE_MINIMALE)) {
             seance.enregistrer(etape, reussis, aRevoir);
             // Détail lettre par lettre, pour les statistiques de l'orthophoniste (vide en démonstration)
             essais.ajouter(joueur.id(), new EssaisAnalyses.Essai(seance.getId(), seance.getDebut(), seance.getLangue(), etape,
@@ -303,6 +316,28 @@ public class EnfantController {
             }
         }
         return new ReponseLecture(resultat, seance.etoiles(etape), seance.getTotalEtoiles());
+    }
+
+    /** Médiane des volumes retenus pendant la visite, null au début (app.py, niveau_habituel). */
+    @SuppressWarnings("unchecked")
+    private static Double niveauHabituel(HttpSession session) {
+        if (!(session.getAttribute(cle(session, NIVEAUX_VOIX)) instanceof List<?> liste) || liste.isEmpty()) {
+            return null;
+        }
+        List<Double> tries = new ArrayList<>((List<Double>) liste);
+        tries.sort(null);
+        return tries.get(tries.size() / 2);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void retenirNiveau(HttpSession session, double niveau) {
+        List<Double> liste = session.getAttribute(cle(session, NIVEAUX_VOIX)) instanceof List<?> l
+            ? (List<Double>) l : new ArrayList<>();
+        liste.add(niveau);
+        if (liste.size() > 50) {
+            liste.remove(0); // les plus récents comptent
+        }
+        session.setAttribute(cle(session, NIVEAUX_VOIX), liste);
     }
 
     /** La bouche n'est filmée qu'avec Nutq Plus et l'accord écrit du parent. */

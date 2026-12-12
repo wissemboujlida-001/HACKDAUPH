@@ -9,7 +9,7 @@ import numpy as np
 from fastapi import HTTPException
 
 from nutq import youtube
-from nutq.analyse import Erreur, ResultatMot, ResultatPhrase, analyser_phrase
+from nutq.analyse import Erreur, ResultatMot, ResultatPhrase, analyser_mot, analyser_phrase
 from nutq.audio_io import AudioIllisible, convertir_en_wav
 from nutq.bouche import nom_du_son
 from nutq.lettres import deviner_api
@@ -18,7 +18,9 @@ from nutq.phonetics import normaliser
 from nutq.recognizer import (MODELES, ReconnaisseurPhonemes, lire_audio, mesurer_voix, nettoyer,
                               pour_le_modele, voix_presente)
 
+from . import retour as retours
 from .modeles import FauteDetail, MotDetail, ReponseAnalyse, VideoConseil
+from .parcours import trouver_son
 
 _MODELES_CHARGES: dict[str, ReconnaisseurPhonemes] = {}
 SANS_CONSEIL = {"oubli du son", "son ajouté", "substitution"}    # le message dit déjà tout
@@ -118,38 +120,63 @@ def video_conseil(langue: str, mot: ResultatMot | None) -> VideoConseil | None:
     return None
 
 
-def analyser_audio(contenu: bytes, langue: str, mots: list[str], essai: int, offre: str = "gratuite"
+def analyser_audio(contenu: bytes, langue: str, mots: list[str], essai: int, offre: str = "gratuite",
+                   son: str = "", niveau_habituel: float | None = None
                    ) -> tuple[ReponseAnalyse, ResultatPhrase, list[dict]]:
-    """Décode l'audio (webm, ogg, mp4 ou wav), reconnaît les sons et compare aux mots attendus.
+    """Décode l'audio (webm, ogg, mp4 ou wav), reconnaît les sons et juge EXACTEMENT comme la première
+    version (app.py) : un mot seul (ou une syllabe) avec analyser_mot, une phrase avec analyser_phrase,
+    toujours par rapport au son travaillé (`son` : « ch », « ʃ », « ش »...).
+    niveau_habituel : volume habituel de la voix de l'enfant (dB), appris sur ses mots réussis.
     Offre gratuite : les fautes. Offre payante : en plus, la vidéo YouTube qui corrige la faute."""
     try:
         wav = convertir_en_wav(contenu)
     except AudioIllisible as exc:
         raise HTTPException(422, f"audio illisible : {exc}") from exc
 
-    if not voix_presente(*mesurer_voix(lire_audio(wav))):
+    # La présence d'une voix se mesure sur l'enregistrement d'origine (app.py, ecouter)
+    niveau, contraste = mesurer_voix(lire_audio(wav))
+    if not voix_presente(niveau, contraste, niveau_habituel):
         raise HTTPException(422, "aucune voix détectée dans l'audio")
 
     sons = reconnaisseur(langue).transcrire(pour_le_modele(nettoyer(wav)))
     if not sons:
         raise HTTPException(422, "audio illisible : aucun son reconnu")
 
+    cible = (trouver_son(langue, son) or "") if son else ""
     mots_api = [{"mot": m, "api": api_attendu(langue, m)} for m in mots]
-    resultat = analyser_phrase(sons, mots_api, cible="", langue=langue)
+    if len(mots_api) == 1:
+        m = mots_api[0]
+        r = analyser_mot(sons, m["api"], cible, langue, m["mot"])
+        resultat = ResultatPhrase([r])
+        statuts = [retours.statut_mot(r)]
+        retour, video = retours.retour_mot(r, [s.son for s in sons], m["api"], m["mot"], langue)
+    else:
+        resultat = analyser_phrase(sons, mots_api, cible, langue)
+        statuts = [retours.statut_mot(r) for r in resultat.mots]
+        retour, video = retours.retour_phrase(resultat, mots_api, langue), None
+        if offre == "payante":
+            # Nutq Plus : la vidéo de la faute du premier mot raté (son travaillé d'abord)
+            fautif = next((m for m, s in zip(resultat.mots, statuts) if s == "erreur"), None)
+            for f in sorted((f for f in (fautif.fautes if fautif else []) if f.attendu and f.operation != "ajout"),
+                            key=lambda f: f is not fautif.erreur_cible):
+                video, retour.introVideo = retours.choisir_video(f, langue)
+                if video:
+                    break
 
     fr = langue == "fr"
-    statuts: list[Literal["ok", "erreur"]] = ["ok" if m.mot_reussi else "erreur" for m in resultat.mots]
     premier_fautif = next((m for m, s in zip(resultat.mots, statuts) if s == "erreur"), None)
     det = details(resultat, mots_api, statuts, langue)
     reponse = ReponseAnalyse(
         offre=offre,
         confiance=round(float(np.mean([s.proba for s in sons])), 3),
         motsStatuts=statuts,
-        feedbackMessage=_feedback(fr, essai, premier_fautif.mot if premier_fautif else None),
-        astuceTactile=_conseil(premier_fautif.fautes, fr) if premier_fautif else "",
+        feedbackMessage=retour.titre,
+        astuceTactile=retour.conseil or (_conseil(premier_fautif.fautes, fr) if premier_fautif else ""),
         erreurDetectee=premier_fautif is not None,
         details=det,
-        messagesFautes=[f.message for m in det for f in m.fautes][:6],
-        videoConseil=video_conseil(langue, premier_fautif) if offre == "payante" else None,
+        messagesFautes=retour.messages[:6],
+        videoConseil=video if offre == "payante" else None,
+        retour=retour if offre == "payante" else retour.model_copy(update={"introVideo": ""}),
+        niveauVoix=round(float(niveau), 2),
     )
     return reponse, resultat, mots_api

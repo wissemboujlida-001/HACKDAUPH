@@ -15,6 +15,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tn.nutq.web.model.DetailMot;
+import tn.nutq.web.model.Retour;
 import tn.nutq.web.model.StatistiquesFautes;
 import tn.nutq.web.model.VideoConseil;
 
@@ -34,7 +35,7 @@ public class MoteurClient {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Analyse(double confiance, List<String> motsStatuts, String feedbackMessage, String astuceTactile,
                           boolean erreurDetectee, List<String> messagesFautes, VideoConseil videoConseil,
-                          List<DetailMot> details) {
+                          List<DetailMot> details, Retour retour, Double niveauVoix) {
     }
 
     /** Un essai gardé, tel que POST /bilan l'attend. seance : trié comme du texte, il doit suivre l'ordre des séances. */
@@ -131,10 +132,12 @@ public class MoteurClient {
 
     /**
      * Analyse un essai. Vide si le moteur n'a entendu aucune voix (réponse 422) : l'enfant doit relire.
-     * @param payante Nutq Plus : le moteur ajoute la vidéo YouTube de correction
+     * @param payante        Nutq Plus : le moteur ajoute la vidéo YouTube de correction
+     * @param son            son travaillé (« ch », « ش ») : le moteur juge d'abord ce son, comme la première version
+     * @param niveauHabituel volume habituel de la voix de l'enfant (dB), ou null
      */
     public Optional<Analyse> analyser(byte[] audio, String nomFichier, String langue, List<String> mots,
-                                      int etape, int essai, boolean payante) {
+                                      int etape, int essai, boolean payante, String son, Double niveauHabituel) {
         MultiValueMap<String, Object> formulaire = new LinkedMultiValueMap<>();
         formulaire.add("audio", new ByteArrayResource(audio) {
             @Override
@@ -147,6 +150,12 @@ public class MoteurClient {
         formulaire.add("etape", String.valueOf(etape));
         formulaire.add("essai", String.valueOf(essai));
         formulaire.add("offre", payante ? "payante" : "gratuite");
+        if (son != null && !son.isBlank()) {
+            formulaire.add("son", son.strip());
+        }
+        if (niveauHabituel != null) {
+            formulaire.add("niveauHabituel", String.valueOf(niveauHabituel));
+        }
         try {
             return client.post().uri("/analyser").contentType(MediaType.MULTIPART_FORM_DATA).body(formulaire)
                 .exchange((requete, reponse) -> {

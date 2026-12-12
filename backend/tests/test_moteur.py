@@ -597,7 +597,9 @@ def test_api_details_pour_le_suivi(monkeypatch):
     assert r.status_code == 200, r.text
     gratuit = r.json()                                                       # offre gratuite : les fautes, pas de vidéo
     assert gratuit["offre"] == "gratuite" and gratuit["videoConseil"] is None
-    assert gratuit["messagesFautes"] == ["Dans « chat », tu as dit « s » au lieu de « ch »."]
+    # Les phrases de la première version (app.py), montrées à l'enfant
+    assert gratuit["messagesFautes"] == ["À la place de « ch », j'ai entendu « s »."]
+    assert gratuit["retour"]["genre"] == "presque" and gratuit["retour"]["introVideo"] == ""
     r = client.post("/analyser", files={"audio": ("a.webm", b"x", "audio/webm")},
                     data={"langue": "fr", "mots": '["chat"]', "offre": "payante"})
     j = r.json()
@@ -608,7 +610,9 @@ def test_api_details_pour_le_suivi(monkeypatch):
     assert (f["son"], f["lettre"], f["sonDit"], f["lettreDite"], f["operation"], f["position"]) == \
         ("ʃ", "ch", "s", "s", "substitution", 0)
     assert j["videoConseil"]["idYoutube"] == "nUu2udV0PKU" and j["videoConseil"]["urlIntegration"].endswith("nUu2udV0PKU")
-    assert j["details"][0]["fautes"][0]["message"] == gratuit["messagesFautes"][0]
+    # Pour l'orthophoniste (statistiques, vérification) : la faute avec le mot
+    assert j["details"][0]["fautes"][0]["message"] == "Dans « chat », tu as dit « s » au lieu de « ch »."
+    assert j["retour"]["introVideo"].startswith("📺")
     assert client.post("/analyser", files={"audio": ("a.webm", b"x", "audio/webm")},
                        data={"langue": "fr", "mots": '["chat"]', "offre": "vip"}).status_code == 422
 
@@ -693,7 +697,7 @@ def test_parcours_trois_niveaux(monkeypatch):
         for ligne in p["lignes"]:
             assert ligne and not set("/()") & set(ligne) and len(ligne.split()) <= 10
         niveaux[niveau] = p["lignes"]
-    assert all(len(l.split()) == 2 for l in niveaux[1])                     # 2 syllabes par exercice
+    assert all(len(l.split()) == 1 for l in niveaux[1]) and len(niveaux[1]) == 6  # 1 syllabe par exercice
     assert all(len(l.split()) == 1 for l in niveaux[2])                     # 1 mot par exercice
     assert any(len(l.split()) > 1 for l in niveaux[3])                      # des phrases
     assert niveaux[3][-1] in {"Le chat cherche la vache", "Le chien mange du chocolat"}
@@ -705,3 +709,57 @@ def test_parcours_trois_niveaux(monkeypatch):
     assert ar["son"] == "ش" and any(" " in l for l in ar["lignes"])
     assert client.get("/parcours", params={"langue": "fr", "son": "θ"}).status_code == 404
     assert client.get("/parcours", params={"langue": "fr", "son": "ch", "niveau": 4}).status_code == 422
+
+
+def _analyser(client, mots: str, langue: str = "fr", **autres):
+    r = client.post("/analyser", files={"audio": ("a.wav", b"x", "audio/wav")},
+                    data={"langue": langue, "mots": mots, **autres})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_api_juge_comme_la_premiere_version(monkeypatch):
+    """Un mot seul : onglet « Mot » d'app.py (analyser_mot, son travaillé) ; plusieurs mots : onglet « Phrase »."""
+    j = _analyser(_api_sans_modele(monkeypatch, ["ʃ", "a"]), '["chat"]', son="ch")
+    assert j["motsStatuts"] == ["ok"] and not j["erreurDetectee"]
+    r = j["retour"]
+    assert (r["genre"], r["titre"]) == ("bravo", "Bravo ! Tout le mot est bien dit.")
+    assert r["mots"] == [{"mot": "chat", "morceaux": [{"etat": "juste", "texte": "chat"}], "explication": ""}]
+    assert r["entendu"] == "Entendu : /ʃ a/   —   attendu : /ʃ a/" and j["feedbackMessage"] == r["titre"]
+    assert isinstance(j["niveauVoix"], float)
+
+    # « chat » dit « sat » : le son travaillé est faux
+    j = _analyser(_api_sans_modele(monkeypatch, ["s", "a"]), '["chat"]', son="ch")
+    r = j["retour"]
+    assert j["motsStatuts"] == ["erreur"] and r["genre"] == "presque"
+    assert r["titre"] == "Presque ! Regarde où est l'erreur, puis redis tout le mot."
+    assert r["mots"][0]["morceaux"][0] == {"etat": "remplace", "texte": "ch"}
+    assert r["messages"] == ["À la place de « ch », j'ai entendu « s »."]
+    assert r["conseil"].startswith("💡 ") and r["pourOrthophoniste"].startswith("Pour l'orthophoniste : ")
+
+    # Beaucoup trop de sons : du bruit, rien n'est compté (« doute »)
+    j = _analyser(_api_sans_modele(monkeypatch, ["s", "a", "l", "u", "t", "m", "o", "n", "a", "m", "i"]), '["chat"]', son="ch")
+    assert j["motsStatuts"] == ["doute"] and j["retour"]["genre"] == "rien"
+    assert j["retour"]["titre"] == "Il y a trop de bruit autour de toi : rapproche-toi du micro et dis seulement le mot."
+
+    # Une phrase : chaque mot en couleurs et « n/N mots bien lus »
+    j = _analyser(_api_sans_modele(monkeypatch, ["l", "ə", "s", "a"]), '["le","chat"]', son="ch")
+    r = j["retour"]
+    assert j["motsStatuts"] == ["ok", "erreur"] and r["genre"] == "phrase" and r["titre"] == "1/2 mots bien lus"
+    assert r["mots"][1]["explication"] == "À la place de « ch », j'ai entendu « s »."
+    assert r["messages"] == ["chat : À la place de « ch », j'ai entendu « s »."]
+    assert r["entendu"] == "Entendu : /l e · s a/"
+
+
+def test_api_volume_habituel_de_l_enfant(monkeypatch):
+    """Comme app.py : une voix bien plus faible que d'habitude n'est pas jugée (422)."""
+    client = _api_sans_modele(monkeypatch, ["ʃ", "a"])
+    from api import moteur
+    from nutq.recognizer import voix_presente
+    monkeypatch.setattr(moteur, "voix_presente", voix_presente)
+    monkeypatch.setattr(moteur, "mesurer_voix", lambda signal: (-20.0, 30.0))
+    assert _analyser(client, '["chat"]', niveauHabituel="-21")["motsStatuts"] == ["ok"]
+    r = client.post("/analyser", files={"audio": ("a.wav", b"x", "audio/wav")},
+                    data={"langue": "fr", "mots": '["chat"]', "niveauHabituel": "5"})
+    assert r.status_code == 422
+

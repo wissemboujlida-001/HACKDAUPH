@@ -95,10 +95,17 @@
                         <span class="etoile">★</span><span class="etoile">★</span><span class="etoile">★</span>
                     </div>
                     <p id="feedback-message" dir="auto" class="text-lg font-extrabold text-slate-800"></p>
+                    <!-- Le mot en couleurs, comme la première version : vert juste, orange remplacé, rouge oublié,
+                         violet ajouté, gris pas sûr (chaque état a aussi son soulignement) -->
+                    <p id="retour-mots" class="hidden text-4xl md:text-5xl leading-relaxed py-1"
+                       th:lang="${seance.langue}" th:dir="${seance.langue == 'ar'} ? 'rtl' : 'ltr'"></p>
                     <p id="feedback-astuce" class="font-medium text-marque-800 bg-marque-50 inline-block px-3 py-1 rounded-lg"></p>
                     <p id="etoiles-message" class="text-sm font-bold text-amber-800"></p>
                     <!-- Chaque faute, dite simplement : « Dans « chat », tu as dit « s » au lieu de « ch ». » -->
                     <ul id="feedback-fautes" class="hidden list-disc ps-5 text-slate-700 font-semibold" dir="auto"></ul>
+                    <p id="retour-gris" class="hidden text-sm text-slate-600" dir="auto"></p>
+                    <p id="retour-ortho" class="hidden text-xs text-slate-500" dir="auto"></p>
+                    <p id="retour-entendu" class="hidden text-xs text-slate-500" dir="ltr"></p>
                 </div>
 
                 <form th:action="@{/exercice/suite}" method="post">
@@ -109,13 +116,13 @@
 
             <!-- Nutq Plus : une vidéo YouTube choisie pour corriger cette faute (lecteur sans cookie, source affichée) -->
             <div id="video-conseil" class="hidden mt-4 pt-4 border-t border-slate-100 text-left">
-                <h2 class="text-lg font-extrabold mb-2">📺 Regarde cette vidéo pour t'aider</h2>
+                <h2 id="video-conseil-titre" class="text-lg font-extrabold mb-2" dir="auto">📺 Regarde cette vidéo pour t'aider</h2>
                 <div class="relative w-full overflow-hidden rounded-2xl bg-slate-900" style="aspect-ratio: 16 / 9">
                     <iframe id="video-conseil-lecteur" class="absolute inset-0 w-full h-full" title="Vidéo pour corriger la prononciation"
                             allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen
                             referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 </div>
-                <p class="text-sm text-slate-600 mt-2" dir="auto">Source : <a id="video-conseil-source" class="underline" target="_blank" rel="noopener noreferrer"></a> (YouTube)</p>
+                <p class="text-sm text-slate-600 mt-2" dir="auto">Source : <a id="video-conseil-source" class="underline" target="_blank" rel="noopener noreferrer"></a> (YouTube)<span id="video-conseil-plus"></span></p>
             </div>
 
             <!-- Double schéma de la bouche, visible si erreur. Ces dessins ne valent que pour le son « ch ». -->

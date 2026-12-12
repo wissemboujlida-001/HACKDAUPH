@@ -76,6 +76,8 @@ class MoteurTest {
     private static final AtomicReference<String> dernierBilan = new AtomicReference<>("");
     /** Nombre de lectures demandées au faux moteur, par texte : le site garde les MP3 déjà reçus. */
     private static final Map<String, AtomicInteger> lecturesVoix = new ConcurrentHashMap<>();
+    private static final AtomicReference<String> dernierSon = new AtomicReference<>("");
+    private static final AtomicReference<String> dernierNiveau = new AtomicReference<>("");
 
     @Autowired
     private MockMvc mvc;
@@ -148,7 +150,7 @@ class MoteurTest {
         Map<String, String> q = requete(e.getRequestURI().getRawQuery());
         String son = q.get("son");
         String lignes = switch (q.get("niveau")) {
-            case "1" -> son.equals("s") ? "\"sa so\",\"si su\"" : "\"cha cho\",\"chi chu\"";
+            case "1" -> son.equals("s") ? "\"saka\",\"siko\"" : "\"chaka\",\"chiko\""; // une syllabe par exercice
             case "2" -> son.equals("s") ? "\"sac\",\"soleil\"" : "\"chat\",\"vache\"";
             default -> "\"chat\",\"Le chat dort\"";
         };
@@ -164,11 +166,22 @@ class MoteurTest {
         String mots = champ(corps, "mots");
         derniereOffre.set(offre);
         derniersMots.set(mots);
+        dernierSon.set(champ(corps, "son"));
+        dernierNiveau.set(champ(corps, "niveauHabituel"));
         if (corps.contains("SILENCE")) {
             repondre(e, 422, "{\"detail\":\"aucune voix\"}");
             return;
         }
         int nombre = mots.split("\",\"").length;
+        if (corps.contains("DOUTE")) { // pas sûr d'avoir bien entendu : on fait relire
+            repondre(e, 200, """
+                {"offre":"%s","confiance":0.6,"motsStatuts":[%s],"feedbackMessage":"Redis","astuceTactile":"",
+                 "erreurDetectee":false,"details":[],"messagesFautes":[],"videoConseil":null,"niveauVoix":-30.0,
+                 "retour":{"genre":"doute","titre":"Je ne suis pas sûr d'avoir bien entendu « ch ». Redis le mot, s'il te plaît.",
+                   "mots":[{"mot":"x","morceaux":[{"etat":"incertain","texte":"ch"},{"etat":"juste","texte":"a"}]}]}}"""
+                .formatted(offre, String.join(",", java.util.Collections.nCopies(nombre, "\"doute\""))));
+            return;
+        }
         boolean faute = corps.contains("FAUTE");
         StringBuilder statuts = new StringBuilder();
         for (int i = 0; i < nombre; i++) {
@@ -186,9 +199,14 @@ class MoteurTest {
             : "[]";
         repondre(e, 200, """
             {"offre":"%s","confiance":0.95,"motsStatuts":[%s],"feedbackMessage":"%s","astuceTactile":"Astuce",
-             "erreurDetectee":%s,"details":%s,"messagesFautes":[%s],"videoConseil":%s}"""
+             "erreurDetectee":%s,"details":%s,"messagesFautes":[%s],"videoConseil":%s,"niveauVoix":-21.5,
+             "retour":{"genre":"%s","titre":"%s","mots":[{"mot":"chat","morceaux":[{"etat":"%s","texte":"ch"},{"etat":"juste","texte":"at"}]}],
+               "messages":[%s],"conseil":"%s","entendu":"Entendu : /s a/   —   attendu : /ʃ a/"}}"""
             .formatted(offre, statuts, faute ? "Presque !" : "Bravo !", faute, details,
-                faute ? "\"Dans « chat », tu as dit « s » au lieu de « ch ».\"" : "", video));
+                faute ? "\"Dans « chat », tu as dit « s » au lieu de « ch ».\"" : "", video,
+                faute ? "presque" : "bravo", faute ? "Presque ! Regarde où est l'erreur, puis redis tout le mot." : "Bravo ! Tout le mot est bien dit.",
+                faute ? "remplace" : "juste", faute ? "\"À la place de « ch », j'ai entendu « s ».\"" : "",
+                faute ? "💡 Garde les lèvres en avant" : ""));
     }
 
     private static String champ(String corps, String nom) {
@@ -253,6 +271,34 @@ class MoteurTest {
     }
 
     @Test
+    void lEnfantVoitLeRetourDeLaPremiereVersionEtUnDouteNeComptePas() throws Exception {
+        MockHttpSession nour = new MockHttpSession(); // Nour : formule de son orthophoniste, mots du parcours
+        entrer(nour, "nour-6475");
+        mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(nour));
+        mvc.perform(get("/exercice").session(nour)).andExpect(content().string(containsString("id=\"retour-mots\"")));
+
+        // Pas sûr d'avoir bien entendu : le mot est gris, rien n'est compté, l'enfant redit
+        analyser(nour, 1, "DOUTE")
+            .andExpect(jsonPath("$.motsStatuts[0]").value("doute"))
+            .andExpect(jsonPath("$.retour.genre").value("doute"))
+            .andExpect(jsonPath("$.retour.mots[0].morceaux[0].etat").value("incertain"))
+            .andExpect(jsonPath("$.etoiles").value(0))
+            .andExpect(jsonPath("$.niveauVoix").doesNotExist()); // gardé par le serveur, jamais montré
+        assertEquals("ch", dernierSon.get());
+        assertEquals("", dernierNiveau.get()); // pas encore de voix habituelle
+
+        // Le mot réussi apprend la voix habituelle de l'enfant, renvoyée au moteur à l'essai suivant
+        analyser(nour, 1, "OK")
+            .andExpect(jsonPath("$.retour.titre").value("Bravo ! Tout le mot est bien dit."))
+            .andExpect(jsonPath("$.etoiles").value(3));
+        analyser(nour, 2, "FAUTE")
+            .andExpect(jsonPath("$.retour.messages[0]").value("À la place de « ch », j'ai entendu « s »."))
+            .andExpect(jsonPath("$.retour.conseil").value("💡 Garde les lèvres en avant"))
+            .andExpect(jsonPath("$.retour.mots[0].morceaux[0].etat").value("remplace"));
+        assertEquals("-21.5", dernierNiveau.get());
+    }
+
+    @Test
     void laFormuleGratuiteMonteDeNiveauEtDitLesFautesSansVideo() throws Exception {
         // Le parent inscrit un enfant avec la formule gratuite
         connecter(parent, "parent", motDePasseParent);
@@ -266,10 +312,10 @@ class MoteurTest {
         mvc.perform(get(page).session(parent))
             .andExpect(content().string(containsString("Français : s")))
             .andExpect(content().string(containsString("niveau 1 sur 3 : les syllabes")))
-            .andExpect(content().string(containsString("cha cho")));
+            .andExpect(content().string(containsString("chaka")));
         mvc.perform(post("/parents/enfants/" + id + "/seance").param("son", "fr-s").session(parent))
             .andExpect(redirectedUrl(page + "#seance"));
-        mvc.perform(get(page).session(parent)).andExpect(content().string(containsString("sa so")));
+        mvc.perform(get(page).session(parent)).andExpect(content().string(containsString("saka")));
         mvc.perform(post("/parents/enfants/" + id + "/seance").param("son", "fr-x").session(parent)).andExpect(status().isNotFound());
         mvc.perform(post("/parents/enfants/" + id + "/video-bouche").param("accord", "true").session(parent))
             .andExpect(status().isNotFound()); // la vidéo de la bouche fait partie de Nutq Plus
@@ -279,14 +325,15 @@ class MoteurTest {
         mvc.perform(post("/parents/jouer").param("enfant", id).session(enfant)).andExpect(redirectedUrl("/enfant"));
         mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(containsString("Niveau 1 sur 3 : les syllabes")));
         mvc.perform(get("/exercice").session(enfant))
-            .andExpect(content().string(containsString("data-mot=\"sa\"")))
+            .andExpect(content().string(containsString("data-mot=\"saka\"")))
             .andExpect(content().string(not(containsString("camera-bouche"))));
         analyser(enfant, 1, "FAUTE")
             .andExpect(jsonPath("$.messagesFautes[0]").value("Dans « chat », tu as dit « s » au lieu de « ch »."))
             .andExpect(jsonPath("$.videoConseil").value(nullValue()))
             .andExpect(jsonPath("$.motsStatuts[0]").value("erreur"));
         assertEquals("gratuite", derniereOffre.get());
-        assertEquals("[\"sa\",\"so\"]", derniersMots.get());
+        assertEquals("[\"saka\"]", derniersMots.get());
+        assertEquals("s", dernierSon.get()); // le son travaillé part au moteur, comme dans la première version
         analyser(enfant, 1, "OK").andExpect(jsonPath("$.etoiles").value(3));
         analyser(enfant, 2, "OK");
         mvc.perform(post("/bilan").session(enfant)).andExpect(redirectedUrl("/bilan"));
@@ -380,9 +427,12 @@ class MoteurTest {
         MockHttpSession adam = new MockHttpSession();
         entrer(adam, "adam-9162");
         mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(adam));
-        analyser(adam, 1, "SILENCE") // niveau 1 : « cha cho »
+        analyser(adam, 1, "SILENCE") // niveau 1 : « chaka » ; personne n'a parlé : rien n'est compté
             .andExpect(jsonPath("$.confiance").value(0.0))
-            .andExpect(jsonPath("$.motsStatuts.length()").value(2));
+            .andExpect(jsonPath("$.motsStatuts[0]").value("doute"))
+            .andExpect(jsonPath("$.retour.genre").value("rien"))
+            .andExpect(jsonPath("$.retour.titre").value("Je n'ai pas entendu ta voix. Approche-toi du micro, appuie et parle."))
+            .andExpect(jsonPath("$.etoiles").value(0));
         entrer(enfant, "youssef-2741");
 
         connecter(ortho, "orthophoniste", motDePasseOrtho);

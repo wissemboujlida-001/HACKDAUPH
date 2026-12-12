@@ -17,8 +17,7 @@ from nutq.bouche import nom_du_son
 from nutq.lexique import charger
 
 NIVEAUX = 3
-SYLLABES_PAR_LIGNE = 2
-LIGNES_SYLLABES = 5
+LIGNES_SYLLABES = 6       # une syllabe par exercice, comme l'onglet « Mot » de la première version
 LIGNES_MOTS = 6
 MOTS_AVEC_PHRASES = 3
 _PONCTUATION = re.compile(r"[.,;:!?«»\"()/،؛؟]")
@@ -56,8 +55,7 @@ def lignes(langue: str, cle: str, niveau: int, graine: int = 0) -> list[str]:
     if niveau == 1:
         syllabes = [_propre(s["mot"]) for s in infos.get("syllabes", [])] or mots
         hasard.shuffle(syllabes)
-        syllabes = syllabes[:SYLLABES_PAR_LIGNE * LIGNES_SYLLABES]
-        return [" ".join(syllabes[i:i + SYLLABES_PAR_LIGNE]) for i in range(0, len(syllabes), SYLLABES_PAR_LIGNE)]
+        return syllabes[:LIGNES_SYLLABES]
     if niveau == 2:
         return mots[:LIGNES_MOTS]
     phrases = [_propre(p["texte"]) for p in infos["phrases"]]
