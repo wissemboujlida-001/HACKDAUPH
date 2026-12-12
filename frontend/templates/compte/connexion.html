@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Connexion')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'accueil')}"></header>
+
+    <main class="w-full px-4 py-8 flex justify-center">
+        <form th:action="@{/connexion}" method="post"
+              class="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-lg border border-slate-200">
+            <div class="text-center mb-6">
+                <div class="flex justify-center mb-3"><span th:replace="~{fragments/layout :: icone(${espace})}"></span></div>
+                <h1 class="text-xl font-extrabold" th:text="${espace == 'orthophoniste'} ? 'Espace orthophoniste' : 'Espace parents'">Espace parents</h1>
+                <p class="text-sm text-slate-600 mt-1">Connectez-vous pour continuer.</p>
+            </div>
+
+            <input type="hidden" name="espace" th:value="${espace}">
+            <label for="identifiant" class="block text-sm font-bold mb-1">Identifiant</label>
+            <input id="identifiant" name="identifiant" th:value="${identifiant}" required autocomplete="username"
+                   autocapitalize="none" spellcheck="false" th:autofocus="${erreur == null}"
+                   class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 mb-4">
+
+            <label for="motDePasse" class="block text-sm font-bold mb-1">Mot de passe</label>
+            <input type="password" id="motDePasse" name="motDePasse" required autocomplete="current-password"
+                   th:autofocus="${erreur != null}" th:aria-describedby="${erreur} ? 'erreur-connexion'"
+                   class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 mb-3">
+            <label class="flex items-center gap-2 text-sm text-slate-600 mb-4 cursor-pointer">
+                <input type="checkbox" id="afficher" class="w-4 h-4 accent-marque-600"> Afficher le mot de passe
+            </label>
+
+            <p th:if="${erreur}" id="erreur-connexion" role="alert" class="text-sm font-bold text-rose-700 mb-4">
+                Identifiant ou mot de passe incorrect.
+            </p>
+            <button type="submit" class="w-full bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3 rounded-xl transition">Se connecter</button>
+
+            <p th:if="${espace == 'parent'}" class="text-center text-sm mt-5">Pas encore de compte ?
+                <a th:href="@{/inscription}" class="font-bold text-marque-700 underline">Créer un compte parent</a>
+            </p>
+            <p class="text-center text-sm mt-5">
+                <a th:if="${espace == 'parent'}" th:href="@{/connexion(espace='orthophoniste')}" class="font-bold text-marque-700 underline">Je suis orthophoniste</a>
+                <a th:if="${espace == 'orthophoniste'}" th:href="@{/connexion(espace='parent')}" class="font-bold text-marque-700 underline">Je suis un parent</a>
+            </p>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+
+    <script>
+        document.getElementById('afficher').addEventListener('change', event => {
+            document.getElementById('motDePasse').type = event.target.checked ? 'text' : 'password';
+        });
+    </script>
+</body>
+</html>

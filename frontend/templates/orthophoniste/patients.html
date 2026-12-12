@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mes patients')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'accueil')}"></header>
+
+    <main class="max-w-4xl w-full mx-auto p-4 md:p-6 mb-auto space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <span th:replace="~{fragments/layout :: icone('orthophoniste')}"></span>
+                <div>
+                    <p class="text-sm font-bold text-marque-700" th:text="${compte.nom}">Orthophoniste</p>
+                    <h1 class="text-2xl md:text-3xl font-extrabold">Mes patients</h1>
+                </div>
+            </div>
+            <form th:action="@{/deconnexion}" method="post">
+                <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-xl text-sm transition">Se déconnecter</button>
+            </form>
+        </div>
+
+        <p th:if="${#lists.isEmpty(patients)}" class="bg-white p-6 rounded-2xl border border-slate-200 text-slate-600">
+            Aucun patient n'est encore relié à votre compte.
+        </p>
+
+        <ul class="grid gap-4 md:grid-cols-2">
+            <li th:each="r : ${patients}">
+                <a th:href="@{/orthophoniste/patients/{id}(id=${r.patient.id})}"
+                   class="block h-full bg-white p-5 rounded-2xl border-2 border-slate-200 hover:border-marque-500 transition">
+                    <span class="flex justify-between items-center gap-3 mb-3">
+                        <span><bdi class="titre-jeu text-2xl" th:text="|${r.patient.prenom} ${r.patient.nom}|">Prénom Nom</bdi>
+                            <span class="text-sm text-slate-600 whitespace-nowrap" th:text="|${r.patient.age} ans|">7 ans</span></span>
+                        <span th:if="${r.nonLus > 0}" th:text="|${r.nonLus} ${r.nonLus > 1 ? 'nouveaux feedbacks' : 'nouveau feedback'}|"
+                              class="bg-marque-600 text-white text-xs font-bold px-3 py-1 rounded-full">1 nouveau feedback</span>
+                    </span>
+                    <span class="block text-sm text-slate-600" th:if="${r.derniere == null}">Pas encore de séance</span>
+                    <span class="block text-sm text-slate-600" th:if="${r.derniere != null}">
+                        Dernière séance le <span th:text="${#temporals.format(r.derniere.date, 'dd/MM')}">12/12</span>, son
+                        <bdi class="font-bold text-slate-800" th:text="${r.derniere.son}">ch</bdi> :
+                        <strong class="text-slate-800" th:text="${r.derniere.motsLus == 0} ? 'aucun mot analysé' : |${r.derniere.motsReussis} mots réussis sur ${r.derniere.motsLus}|">8 mots sur 10</strong>
+                    </span>
+                    <span class="block text-sm text-slate-600 mt-1">
+                        Rendez-vous : <span th:text="${#strings.isEmpty(r.prochaineSeance)} ? 'à fixer' : ${r.prochaineSeance}">à fixer</span>
+                    </span>
+                </a>
+            </li>
+        </ul>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>
