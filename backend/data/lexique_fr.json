@@ -1,0 +1,3106 @@
+{
+ "langue": "fr",
+ "paires_minimales": [
+  [
+   "chou",
+   "ʃ u",
+   "sou",
+   "s u"
+  ],
+  [
+   "bain",
+   "b ɛ̃",
+   "pain",
+   "p ɛ̃"
+  ],
+  [
+   "rat",
+   "ʁ a",
+   "la",
+   "l a"
+  ],
+  [
+   "cou",
+   "k u",
+   "tout",
+   "t u"
+  ]
+ ],
+ "sons": {
+  "ʃ": {
+   "nom": "ch",
+   "syllabes": [
+    {
+     "mot": "cha",
+     "api": [
+      "ʃ",
+      "a"
+     ]
+    },
+    {
+     "mot": "ché",
+     "api": [
+      "ʃ",
+      "e"
+     ]
+    },
+    {
+     "mot": "chi",
+     "api": [
+      "ʃ",
+      "i"
+     ]
+    },
+    {
+     "mot": "cho",
+     "api": [
+      "ʃ",
+      "o"
+     ]
+    },
+    {
+     "mot": "chou",
+     "api": [
+      "ʃ",
+      "u"
+     ]
+    },
+    {
+     "mot": "chu",
+     "api": [
+      "ʃ",
+      "y"
+     ]
+    },
+    {
+     "mot": "ach",
+     "api": [
+      "a",
+      "ʃ"
+     ]
+    },
+    {
+     "mot": "ich",
+     "api": [
+      "i",
+      "ʃ"
+     ]
+    },
+    {
+     "mot": "ouch",
+     "api": [
+      "u",
+      "ʃ"
+     ]
+    },
+    {
+     "mot": "acha",
+     "api": [
+      "a",
+      "ʃ",
+      "a"
+     ]
+    },
+    {
+     "mot": "icho",
+     "api": [
+      "i",
+      "ʃ",
+      "o"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "chat",
+     "api": [
+      "ʃ",
+      "a"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "chapeau",
+     "api": [
+      "ʃ",
+      "a",
+      "p",
+      "o"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "cheval",
+     "api": [
+      "ʃ",
+      "ə",
+      "v",
+      "a",
+      "l"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "vache",
+     "api": [
+      "v",
+      "a",
+      "ʃ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "bouche",
+     "api": [
+      "b",
+      "u",
+      "ʃ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "mouche",
+     "api": [
+      "m",
+      "u",
+      "ʃ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "chien",
+     "api": [
+      "ʃ",
+      "j",
+      "ɛ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "chocolat",
+     "api": [
+      "ʃ",
+      "ɔ",
+      "k",
+      "ɔ",
+      "l",
+      "a"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "chaussure",
+     "api": [
+      "ʃ",
+      "o",
+      "s",
+      "y",
+      "ʁ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "machine",
+     "api": [
+      "m",
+      "a",
+      "ʃ",
+      "i",
+      "n"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "rocher",
+     "api": [
+      "ʁ",
+      "ɔ",
+      "ʃ",
+      "e"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "poche",
+     "api": [
+      "p",
+      "ɔ",
+      "ʃ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "ruche",
+     "api": [
+      "ʁ",
+      "y",
+      "ʃ"
+     ],
+     "position": [
+      "fin"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Le chat cherche la vache",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "chat",
+       "api": [
+        "ʃ",
+        "a"
+       ]
+      },
+      {
+       "mot": "cherche",
+       "api": [
+        "ʃ",
+        "ɛ",
+        "ʁ",
+        "ʃ"
+       ]
+      },
+      {
+       "mot": "la",
+       "api": [
+        "l",
+        "a"
+       ]
+      },
+      {
+       "mot": "vache",
+       "api": [
+        "v",
+        "a",
+        "ʃ"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Le chien mange du chocolat",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "chien",
+       "api": [
+        "ʃ",
+        "j",
+        "ɛ̃"
+       ]
+      },
+      {
+       "mot": "mange",
+       "api": [
+        "m",
+        "ɑ̃",
+        "ʒ"
+       ]
+      },
+      {
+       "mot": "du",
+       "api": [
+        "d",
+        "y"
+       ]
+      },
+      {
+       "mot": "chocolat",
+       "api": [
+        "ʃ",
+        "ɔ",
+        "k",
+        "ɔ",
+        "l",
+        "a"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "s": {
+   "nom": "s",
+   "syllabes": [
+    {
+     "mot": "sa",
+     "api": [
+      "s",
+      "a"
+     ]
+    },
+    {
+     "mot": "sé",
+     "api": [
+      "s",
+      "e"
+     ]
+    },
+    {
+     "mot": "si",
+     "api": [
+      "s",
+      "i"
+     ]
+    },
+    {
+     "mot": "so",
+     "api": [
+      "s",
+      "o"
+     ]
+    },
+    {
+     "mot": "sou",
+     "api": [
+      "s",
+      "u"
+     ]
+    },
+    {
+     "mot": "su",
+     "api": [
+      "s",
+      "y"
+     ]
+    },
+    {
+     "mot": "as",
+     "api": [
+      "a",
+      "s"
+     ]
+    },
+    {
+     "mot": "is",
+     "api": [
+      "i",
+      "s"
+     ]
+    },
+    {
+     "mot": "ous",
+     "api": [
+      "u",
+      "s"
+     ]
+    },
+    {
+     "mot": "asa",
+     "api": [
+      "a",
+      "s",
+      "a"
+     ]
+    },
+    {
+     "mot": "sta",
+     "api": [
+      "s",
+      "t",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "sac",
+     "api": [
+      "s",
+      "a",
+      "k"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "soleil",
+     "api": [
+      "s",
+      "ɔ",
+      "l",
+      "ɛ",
+      "j"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "souris",
+     "api": [
+      "s",
+      "u",
+      "ʁ",
+      "i"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "tasse",
+     "api": [
+      "t",
+      "a",
+      "s"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "glace",
+     "api": [
+      "g",
+      "l",
+      "a",
+      "s"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "poisson",
+     "api": [
+      "p",
+      "w",
+      "a",
+      "s",
+      "ɔ̃"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "salade",
+     "api": [
+      "s",
+      "a",
+      "l",
+      "a",
+      "d"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "serpent",
+     "api": [
+      "s",
+      "ɛ",
+      "ʁ",
+      "p",
+      "ɑ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "sirop",
+     "api": [
+      "s",
+      "i",
+      "ʁ",
+      "o"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "chaussette",
+     "api": [
+      "ʃ",
+      "o",
+      "s",
+      "ɛ",
+      "t"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "ours",
+     "api": [
+      "u",
+      "ʁ",
+      "s"
+     ],
+     "position": [
+      "fin"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Le sac de Sami",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "sac",
+       "api": [
+        "s",
+        "a",
+        "k"
+       ]
+      },
+      {
+       "mot": "de",
+       "api": [
+        "d",
+        "ə"
+       ]
+      },
+      {
+       "mot": "Sami",
+       "api": [
+        "s",
+        "a",
+        "m",
+        "i"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Sami sort sa salade",
+     "mots": [
+      {
+       "mot": "Sami",
+       "api": [
+        "s",
+        "a",
+        "m",
+        "i"
+       ]
+      },
+      {
+       "mot": "sort",
+       "api": [
+        "s",
+        "ɔ",
+        "ʁ"
+       ]
+      },
+      {
+       "mot": "sa",
+       "api": [
+        "s",
+        "a"
+       ]
+      },
+      {
+       "mot": "salade",
+       "api": [
+        "s",
+        "a",
+        "l",
+        "a",
+        "d"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "k": {
+   "nom": "k",
+   "syllabes": [
+    {
+     "mot": "ca",
+     "api": [
+      "k",
+      "a"
+     ]
+    },
+    {
+     "mot": "ké",
+     "api": [
+      "k",
+      "e"
+     ]
+    },
+    {
+     "mot": "ki",
+     "api": [
+      "k",
+      "i"
+     ]
+    },
+    {
+     "mot": "co",
+     "api": [
+      "k",
+      "o"
+     ]
+    },
+    {
+     "mot": "cou",
+     "api": [
+      "k",
+      "u"
+     ]
+    },
+    {
+     "mot": "ku",
+     "api": [
+      "k",
+      "y"
+     ]
+    },
+    {
+     "mot": "ac",
+     "api": [
+      "a",
+      "k"
+     ]
+    },
+    {
+     "mot": "ic",
+     "api": [
+      "i",
+      "k"
+     ]
+    },
+    {
+     "mot": "oc",
+     "api": [
+      "o",
+      "k"
+     ]
+    },
+    {
+     "mot": "cla",
+     "api": [
+      "k",
+      "l",
+      "a"
+     ]
+    },
+    {
+     "mot": "cra",
+     "api": [
+      "k",
+      "ʁ",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "café",
+     "api": [
+      "k",
+      "a",
+      "f",
+      "e"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "canard",
+     "api": [
+      "k",
+      "a",
+      "n",
+      "a",
+      "ʁ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "coq",
+     "api": [
+      "k",
+      "ɔ",
+      "k"
+     ],
+     "position": [
+      "debut",
+      "fin"
+     ]
+    },
+    {
+     "mot": "école",
+     "api": [
+      "e",
+      "k",
+      "ɔ",
+      "l"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "lac",
+     "api": [
+      "l",
+      "a",
+      "k"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "sac",
+     "api": [
+      "s",
+      "a",
+      "k"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "cochon",
+     "api": [
+      "k",
+      "ɔ",
+      "ʃ",
+      "ɔ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "clé",
+     "api": [
+      "k",
+      "l",
+      "e"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "kiwi",
+     "api": [
+      "k",
+      "i",
+      "w",
+      "i"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "sucre",
+     "api": [
+      "s",
+      "y",
+      "k",
+      "ʁ"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "bec",
+     "api": [
+      "b",
+      "ɛ",
+      "k"
+     ],
+     "position": [
+      "fin"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Le coq court au lac",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "coq",
+       "api": [
+        "k",
+        "ɔ",
+        "k"
+       ]
+      },
+      {
+       "mot": "court",
+       "api": [
+        "k",
+        "u",
+        "ʁ"
+       ]
+      },
+      {
+       "mot": "au",
+       "api": [
+        "o"
+       ]
+      },
+      {
+       "mot": "lac",
+       "api": [
+        "l",
+        "a",
+        "k"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Kim a un kiwi",
+     "mots": [
+      {
+       "mot": "Kim",
+       "api": [
+        "k",
+        "i",
+        "m"
+       ]
+      },
+      {
+       "mot": "a",
+       "api": [
+        "a"
+       ]
+      },
+      {
+       "mot": "un",
+       "api": [
+        "œ̃"
+       ]
+      },
+      {
+       "mot": "kiwi",
+       "api": [
+        "k",
+        "i",
+        "w",
+        "i"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "ʁ": {
+   "nom": "r",
+   "syllabes": [
+    {
+     "mot": "ra",
+     "api": [
+      "ʁ",
+      "a"
+     ]
+    },
+    {
+     "mot": "ré",
+     "api": [
+      "ʁ",
+      "e"
+     ]
+    },
+    {
+     "mot": "ri",
+     "api": [
+      "ʁ",
+      "i"
+     ]
+    },
+    {
+     "mot": "ro",
+     "api": [
+      "ʁ",
+      "o"
+     ]
+    },
+    {
+     "mot": "rou",
+     "api": [
+      "ʁ",
+      "u"
+     ]
+    },
+    {
+     "mot": "ru",
+     "api": [
+      "ʁ",
+      "y"
+     ]
+    },
+    {
+     "mot": "ar",
+     "api": [
+      "a",
+      "ʁ"
+     ]
+    },
+    {
+     "mot": "or",
+     "api": [
+      "o",
+      "ʁ"
+     ]
+    },
+    {
+     "mot": "our",
+     "api": [
+      "u",
+      "ʁ"
+     ]
+    },
+    {
+     "mot": "bra",
+     "api": [
+      "b",
+      "ʁ",
+      "a"
+     ]
+    },
+    {
+     "mot": "tra",
+     "api": [
+      "t",
+      "ʁ",
+      "a"
+     ]
+    },
+    {
+     "mot": "gra",
+     "api": [
+      "g",
+      "ʁ",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "rat",
+     "api": [
+      "ʁ",
+      "a"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "rouge",
+     "api": [
+      "ʁ",
+      "u",
+      "ʒ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "robe",
+     "api": [
+      "ʁ",
+      "ɔ",
+      "b"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "carotte",
+     "api": [
+      "k",
+      "a",
+      "ʁ",
+      "ɔ",
+      "t"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "girafe",
+     "api": [
+      "ʒ",
+      "i",
+      "ʁ",
+      "a",
+      "f"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "poire",
+     "api": [
+      "p",
+      "w",
+      "a",
+      "ʁ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "radis",
+     "api": [
+      "ʁ",
+      "a",
+      "d",
+      "i"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "renard",
+     "api": [
+      "ʁ",
+      "ə",
+      "n",
+      "a",
+      "ʁ"
+     ],
+     "position": [
+      "debut",
+      "fin"
+     ]
+    },
+    {
+     "mot": "arbre",
+     "api": [
+      "a",
+      "ʁ",
+      "b",
+      "ʁ"
+     ],
+     "position": [
+      "milieu",
+      "fin"
+     ]
+    },
+    {
+     "mot": "tigre",
+     "api": [
+      "t",
+      "i",
+      "g",
+      "ʁ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "porte",
+     "api": [
+      "p",
+      "ɔ",
+      "ʁ",
+      "t"
+     ],
+     "position": [
+      "milieu"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Le rat rit",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "rat",
+       "api": [
+        "ʁ",
+        "a"
+       ]
+      },
+      {
+       "mot": "rit",
+       "api": [
+        "ʁ",
+        "i"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Le renard rouge court",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "renard",
+       "api": [
+        "ʁ",
+        "ə",
+        "n",
+        "a",
+        "ʁ"
+       ]
+      },
+      {
+       "mot": "rouge",
+       "api": [
+        "ʁ",
+        "u",
+        "ʒ"
+       ]
+      },
+      {
+       "mot": "court",
+       "api": [
+        "k",
+        "u",
+        "ʁ"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "b": {
+   "nom": "b",
+   "syllabes": [
+    {
+     "mot": "ba",
+     "api": [
+      "b",
+      "a"
+     ]
+    },
+    {
+     "mot": "bé",
+     "api": [
+      "b",
+      "e"
+     ]
+    },
+    {
+     "mot": "bi",
+     "api": [
+      "b",
+      "i"
+     ]
+    },
+    {
+     "mot": "bo",
+     "api": [
+      "b",
+      "o"
+     ]
+    },
+    {
+     "mot": "bou",
+     "api": [
+      "b",
+      "u"
+     ]
+    },
+    {
+     "mot": "bu",
+     "api": [
+      "b",
+      "y"
+     ]
+    },
+    {
+     "mot": "ab",
+     "api": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "mot": "ob",
+     "api": [
+      "o",
+      "b"
+     ]
+    },
+    {
+     "mot": "aba",
+     "api": [
+      "a",
+      "b",
+      "a"
+     ]
+    },
+    {
+     "mot": "bra",
+     "api": [
+      "b",
+      "ʁ",
+      "a"
+     ]
+    },
+    {
+     "mot": "bla",
+     "api": [
+      "b",
+      "l",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "bébé",
+     "api": [
+      "b",
+      "e",
+      "b",
+      "e"
+     ],
+     "position": [
+      "debut",
+      "milieu"
+     ]
+    },
+    {
+     "mot": "ballon",
+     "api": [
+      "b",
+      "a",
+      "l",
+      "ɔ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "bol",
+     "api": [
+      "b",
+      "ɔ",
+      "l"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "bus",
+     "api": [
+      "b",
+      "y",
+      "s"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "robe",
+     "api": [
+      "ʁ",
+      "ɔ",
+      "b"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "tube",
+     "api": [
+      "t",
+      "y",
+      "b"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "banane",
+     "api": [
+      "b",
+      "a",
+      "n",
+      "a",
+      "n"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "bateau",
+     "api": [
+      "b",
+      "a",
+      "t",
+      "o"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "cabane",
+     "api": [
+      "k",
+      "a",
+      "b",
+      "a",
+      "n"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "bleu",
+     "api": [
+      "b",
+      "l",
+      "ø"
+     ],
+     "position": [
+      "debut"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Bébé boit au bol",
+     "mots": [
+      {
+       "mot": "Bébé",
+       "api": [
+        "b",
+        "e",
+        "b",
+        "e"
+       ]
+      },
+      {
+       "mot": "boit",
+       "api": [
+        "b",
+        "w",
+        "a"
+       ]
+      },
+      {
+       "mot": "au",
+       "api": [
+        "o"
+       ]
+      },
+      {
+       "mot": "bol",
+       "api": [
+        "b",
+        "ɔ",
+        "l"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Le bateau est bleu",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "bateau",
+       "api": [
+        "b",
+        "a",
+        "t",
+        "o"
+       ]
+      },
+      {
+       "mot": "est",
+       "api": [
+        "ɛ"
+       ]
+      },
+      {
+       "mot": "bleu",
+       "api": [
+        "b",
+        "l",
+        "ø"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "f": {
+   "nom": "f",
+   "syllabes": [
+    {
+     "mot": "fa",
+     "api": [
+      "f",
+      "a"
+     ]
+    },
+    {
+     "mot": "fé",
+     "api": [
+      "f",
+      "e"
+     ]
+    },
+    {
+     "mot": "fi",
+     "api": [
+      "f",
+      "i"
+     ]
+    },
+    {
+     "mot": "fo",
+     "api": [
+      "f",
+      "o"
+     ]
+    },
+    {
+     "mot": "fou",
+     "api": [
+      "f",
+      "u"
+     ]
+    },
+    {
+     "mot": "fu",
+     "api": [
+      "f",
+      "y"
+     ]
+    },
+    {
+     "mot": "af",
+     "api": [
+      "a",
+      "f"
+     ]
+    },
+    {
+     "mot": "if",
+     "api": [
+      "i",
+      "f"
+     ]
+    },
+    {
+     "mot": "afa",
+     "api": [
+      "a",
+      "f",
+      "a"
+     ]
+    },
+    {
+     "mot": "fla",
+     "api": [
+      "f",
+      "l",
+      "a"
+     ]
+    },
+    {
+     "mot": "fra",
+     "api": [
+      "f",
+      "ʁ",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "feu",
+     "api": [
+      "f",
+      "ø"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "fille",
+     "api": [
+      "f",
+      "i",
+      "j"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "phoque",
+     "api": [
+      "f",
+      "ɔ",
+      "k"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "café",
+     "api": [
+      "k",
+      "a",
+      "f",
+      "e"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "girafe",
+     "api": [
+      "ʒ",
+      "i",
+      "ʁ",
+      "a",
+      "f"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "neuf",
+     "api": [
+      "n",
+      "œ",
+      "f"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "fusée",
+     "api": [
+      "f",
+      "y",
+      "z",
+      "e"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "fourmi",
+     "api": [
+      "f",
+      "u",
+      "ʁ",
+      "m",
+      "i"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "carafe",
+     "api": [
+      "k",
+      "a",
+      "ʁ",
+      "a",
+      "f"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "éléphant",
+     "api": [
+      "e",
+      "l",
+      "e",
+      "f",
+      "ɑ̃"
+     ],
+     "position": [
+      "milieu"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "La fille fait du feu",
+     "mots": [
+      {
+       "mot": "La",
+       "api": [
+        "l",
+        "a"
+       ]
+      },
+      {
+       "mot": "fille",
+       "api": [
+        "f",
+        "i",
+        "j"
+       ]
+      },
+      {
+       "mot": "fait",
+       "api": [
+        "f",
+        "ɛ"
+       ]
+      },
+      {
+       "mot": "du",
+       "api": [
+        "d",
+        "y"
+       ]
+      },
+      {
+       "mot": "feu",
+       "api": [
+        "f",
+        "ø"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "La fourmi aime la fraise",
+     "mots": [
+      {
+       "mot": "La",
+       "api": [
+        "l",
+        "a"
+       ]
+      },
+      {
+       "mot": "fourmi",
+       "api": [
+        "f",
+        "u",
+        "ʁ",
+        "m",
+        "i"
+       ]
+      },
+      {
+       "mot": "aime",
+       "api": [
+        "ɛ",
+        "m"
+       ]
+      },
+      {
+       "mot": "la",
+       "api": [
+        "l",
+        "a"
+       ]
+      },
+      {
+       "mot": "fraise",
+       "api": [
+        "f",
+        "ʁ",
+        "ɛ",
+        "z"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "z": {
+   "nom": "z",
+   "syllabes": [
+    {
+     "mot": "za",
+     "api": [
+      "z",
+      "a"
+     ]
+    },
+    {
+     "mot": "zé",
+     "api": [
+      "z",
+      "e"
+     ]
+    },
+    {
+     "mot": "zi",
+     "api": [
+      "z",
+      "i"
+     ]
+    },
+    {
+     "mot": "zo",
+     "api": [
+      "z",
+      "o"
+     ]
+    },
+    {
+     "mot": "zou",
+     "api": [
+      "z",
+      "u"
+     ]
+    },
+    {
+     "mot": "zu",
+     "api": [
+      "z",
+      "y"
+     ]
+    },
+    {
+     "mot": "aza",
+     "api": [
+      "a",
+      "z",
+      "a"
+     ]
+    },
+    {
+     "mot": "ize",
+     "api": [
+      "i",
+      "z"
+     ]
+    },
+    {
+     "mot": "ouze",
+     "api": [
+      "u",
+      "z"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "zèbre",
+     "api": [
+      "z",
+      "ɛ",
+      "b",
+      "ʁ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "zéro",
+     "api": [
+      "z",
+      "e",
+      "ʁ",
+      "o"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "maison",
+     "api": [
+      "m",
+      "ɛ",
+      "z",
+      "ɔ̃"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "oiseau",
+     "api": [
+      "w",
+      "a",
+      "z",
+      "o"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "rose",
+     "api": [
+      "ʁ",
+      "o",
+      "z"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "valise",
+     "api": [
+      "v",
+      "a",
+      "l",
+      "i",
+      "z"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "cousin",
+     "api": [
+      "k",
+      "u",
+      "z",
+      "ɛ̃"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "douze",
+     "api": [
+      "d",
+      "u",
+      "z"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "fraise",
+     "api": [
+      "f",
+      "ʁ",
+      "ɛ",
+      "z"
+     ],
+     "position": [
+      "fin"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Zoé a une rose",
+     "mots": [
+      {
+       "mot": "Zoé",
+       "api": [
+        "z",
+        "o",
+        "e"
+       ]
+      },
+      {
+       "mot": "a",
+       "api": [
+        "a"
+       ]
+      },
+      {
+       "mot": "une",
+       "api": [
+        "y",
+        "n"
+       ]
+      },
+      {
+       "mot": "rose",
+       "api": [
+        "ʁ",
+        "o",
+        "z"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Le zèbre a douze fraises",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "zèbre",
+       "api": [
+        "z",
+        "ɛ",
+        "b",
+        "ʁ"
+       ]
+      },
+      {
+       "mot": "a",
+       "api": [
+        "a"
+       ]
+      },
+      {
+       "mot": "douze",
+       "api": [
+        "d",
+        "u",
+        "z"
+       ]
+      },
+      {
+       "mot": "fraises",
+       "api": [
+        "f",
+        "ʁ",
+        "ɛ",
+        "z"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "ʒ": {
+   "nom": "j",
+   "syllabes": [
+    {
+     "mot": "ja",
+     "api": [
+      "ʒ",
+      "a"
+     ]
+    },
+    {
+     "mot": "jé",
+     "api": [
+      "ʒ",
+      "e"
+     ]
+    },
+    {
+     "mot": "ji",
+     "api": [
+      "ʒ",
+      "i"
+     ]
+    },
+    {
+     "mot": "jo",
+     "api": [
+      "ʒ",
+      "o"
+     ]
+    },
+    {
+     "mot": "jou",
+     "api": [
+      "ʒ",
+      "u"
+     ]
+    },
+    {
+     "mot": "ju",
+     "api": [
+      "ʒ",
+      "y"
+     ]
+    },
+    {
+     "mot": "age",
+     "api": [
+      "a",
+      "ʒ"
+     ]
+    },
+    {
+     "mot": "ige",
+     "api": [
+      "i",
+      "ʒ"
+     ]
+    },
+    {
+     "mot": "aja",
+     "api": [
+      "a",
+      "ʒ",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "jupe",
+     "api": [
+      "ʒ",
+      "y",
+      "p"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "jardin",
+     "api": [
+      "ʒ",
+      "a",
+      "ʁ",
+      "d",
+      "ɛ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "girafe",
+     "api": [
+      "ʒ",
+      "i",
+      "ʁ",
+      "a",
+      "f"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "gilet",
+     "api": [
+      "ʒ",
+      "i",
+      "l",
+      "ɛ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "jouet",
+     "api": [
+      "ʒ",
+      "u",
+      "ɛ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "bougie",
+     "api": [
+      "b",
+      "u",
+      "ʒ",
+      "i"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "manger",
+     "api": [
+      "m",
+      "ɑ̃",
+      "ʒ",
+      "e"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "orange",
+     "api": [
+      "ɔ",
+      "ʁ",
+      "ɑ̃",
+      "ʒ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "neige",
+     "api": [
+      "n",
+      "ɛ",
+      "ʒ"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "plage",
+     "api": [
+      "p",
+      "l",
+      "a",
+      "ʒ"
+     ],
+     "position": [
+      "fin"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Je joue au jardin",
+     "mots": [
+      {
+       "mot": "Je",
+       "api": [
+        "ʒ",
+        "ə"
+       ]
+      },
+      {
+       "mot": "joue",
+       "api": [
+        "ʒ",
+        "u"
+       ]
+      },
+      {
+       "mot": "au",
+       "api": [
+        "o"
+       ]
+      },
+      {
+       "mot": "jardin",
+       "api": [
+        "ʒ",
+        "a",
+        "ʁ",
+        "d",
+        "ɛ̃"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Jules mange une orange",
+     "mots": [
+      {
+       "mot": "Jules",
+       "api": [
+        "ʒ",
+        "y",
+        "l"
+       ]
+      },
+      {
+       "mot": "mange",
+       "api": [
+        "m",
+        "ɑ̃",
+        "ʒ"
+       ]
+      },
+      {
+       "mot": "une",
+       "api": [
+        "y",
+        "n"
+       ]
+      },
+      {
+       "mot": "orange",
+       "api": [
+        "ɔ",
+        "ʁ",
+        "ɑ̃",
+        "ʒ"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "g": {
+   "nom": "g",
+   "syllabes": [
+    {
+     "mot": "ga",
+     "api": [
+      "g",
+      "a"
+     ]
+    },
+    {
+     "mot": "gué",
+     "api": [
+      "g",
+      "e"
+     ]
+    },
+    {
+     "mot": "gui",
+     "api": [
+      "g",
+      "i"
+     ]
+    },
+    {
+     "mot": "go",
+     "api": [
+      "g",
+      "o"
+     ]
+    },
+    {
+     "mot": "gou",
+     "api": [
+      "g",
+      "u"
+     ]
+    },
+    {
+     "mot": "ag",
+     "api": [
+      "a",
+      "g"
+     ]
+    },
+    {
+     "mot": "ig",
+     "api": [
+      "i",
+      "g"
+     ]
+    },
+    {
+     "mot": "gla",
+     "api": [
+      "g",
+      "l",
+      "a"
+     ]
+    },
+    {
+     "mot": "gra",
+     "api": [
+      "g",
+      "ʁ",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "gâteau",
+     "api": [
+      "g",
+      "a",
+      "t",
+      "o"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "gomme",
+     "api": [
+      "g",
+      "ɔ",
+      "m"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "garçon",
+     "api": [
+      "g",
+      "a",
+      "ʁ",
+      "s",
+      "ɔ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "guitare",
+     "api": [
+      "g",
+      "i",
+      "t",
+      "a",
+      "ʁ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "légume",
+     "api": [
+      "l",
+      "e",
+      "g",
+      "y",
+      "m"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "figue",
+     "api": [
+      "f",
+      "i",
+      "g"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "bague",
+     "api": [
+      "b",
+      "a",
+      "g"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "dragon",
+     "api": [
+      "d",
+      "ʁ",
+      "a",
+      "g",
+      "ɔ̃"
+     ],
+     "position": [
+      "milieu"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "Le garçon a un gâteau",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "garçon",
+       "api": [
+        "g",
+        "a",
+        "ʁ",
+        "s",
+        "ɔ̃"
+       ]
+      },
+      {
+       "mot": "a",
+       "api": [
+        "a"
+       ]
+      },
+      {
+       "mot": "un",
+       "api": [
+        "œ̃"
+       ]
+      },
+      {
+       "mot": "gâteau",
+       "api": [
+        "g",
+        "a",
+        "t",
+        "o"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Gaston a une guitare",
+     "mots": [
+      {
+       "mot": "Gaston",
+       "api": [
+        "g",
+        "a",
+        "s",
+        "t",
+        "ɔ̃"
+       ]
+      },
+      {
+       "mot": "a",
+       "api": [
+        "a"
+       ]
+      },
+      {
+       "mot": "une",
+       "api": [
+        "y",
+        "n"
+       ]
+      },
+      {
+       "mot": "guitare",
+       "api": [
+        "g",
+        "i",
+        "t",
+        "a",
+        "ʁ"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "l": {
+   "nom": "l",
+   "syllabes": [
+    {
+     "mot": "la",
+     "api": [
+      "l",
+      "a"
+     ]
+    },
+    {
+     "mot": "lé",
+     "api": [
+      "l",
+      "e"
+     ]
+    },
+    {
+     "mot": "li",
+     "api": [
+      "l",
+      "i"
+     ]
+    },
+    {
+     "mot": "lo",
+     "api": [
+      "l",
+      "o"
+     ]
+    },
+    {
+     "mot": "lou",
+     "api": [
+      "l",
+      "u"
+     ]
+    },
+    {
+     "mot": "lu",
+     "api": [
+      "l",
+      "y"
+     ]
+    },
+    {
+     "mot": "al",
+     "api": [
+      "a",
+      "l"
+     ]
+    },
+    {
+     "mot": "il",
+     "api": [
+      "i",
+      "l"
+     ]
+    },
+    {
+     "mot": "ol",
+     "api": [
+      "o",
+      "l"
+     ]
+    },
+    {
+     "mot": "bla",
+     "api": [
+      "b",
+      "l",
+      "a"
+     ]
+    },
+    {
+     "mot": "pla",
+     "api": [
+      "p",
+      "l",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "lune",
+     "api": [
+      "l",
+      "y",
+      "n"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "lapin",
+     "api": [
+      "l",
+      "a",
+      "p",
+      "ɛ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "lion",
+     "api": [
+      "l",
+      "j",
+      "ɔ̃"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "lait",
+     "api": [
+      "l",
+      "ɛ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "vélo",
+     "api": [
+      "v",
+      "e",
+      "l",
+      "o"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "fleur",
+     "api": [
+      "f",
+      "l",
+      "œ",
+      "ʁ"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "sel",
+     "api": [
+      "s",
+      "ɛ",
+      "l"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "école",
+     "api": [
+      "e",
+      "k",
+      "ɔ",
+      "l"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "bol",
+     "api": [
+      "b",
+      "ɔ",
+      "l"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "salade",
+     "api": [
+      "s",
+      "a",
+      "l",
+      "a",
+      "d"
+     ],
+     "position": [
+      "milieu"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "La lune est belle",
+     "mots": [
+      {
+       "mot": "La",
+       "api": [
+        "l",
+        "a"
+       ]
+      },
+      {
+       "mot": "lune",
+       "api": [
+        "l",
+        "y",
+        "n"
+       ]
+      },
+      {
+       "mot": "est",
+       "api": [
+        "ɛ"
+       ]
+      },
+      {
+       "mot": "belle",
+       "api": [
+        "b",
+        "ɛ",
+        "l"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Le lion lit",
+     "mots": [
+      {
+       "mot": "Le",
+       "api": [
+        "l",
+        "ə"
+       ]
+      },
+      {
+       "mot": "lion",
+       "api": [
+        "l",
+        "j",
+        "ɔ̃"
+       ]
+      },
+      {
+       "mot": "lit",
+       "api": [
+        "l",
+        "i"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "v": {
+   "nom": "v",
+   "syllabes": [
+    {
+     "mot": "va",
+     "api": [
+      "v",
+      "a"
+     ]
+    },
+    {
+     "mot": "vé",
+     "api": [
+      "v",
+      "e"
+     ]
+    },
+    {
+     "mot": "vi",
+     "api": [
+      "v",
+      "i"
+     ]
+    },
+    {
+     "mot": "vo",
+     "api": [
+      "v",
+      "o"
+     ]
+    },
+    {
+     "mot": "vou",
+     "api": [
+      "v",
+      "u"
+     ]
+    },
+    {
+     "mot": "vu",
+     "api": [
+      "v",
+      "y"
+     ]
+    },
+    {
+     "mot": "av",
+     "api": [
+      "a",
+      "v"
+     ]
+    },
+    {
+     "mot": "iv",
+     "api": [
+      "i",
+      "v"
+     ]
+    },
+    {
+     "mot": "ava",
+     "api": [
+      "a",
+      "v",
+      "a"
+     ]
+    }
+   ],
+   "mots": [
+    {
+     "mot": "vache",
+     "api": [
+      "v",
+      "a",
+      "ʃ"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "vélo",
+     "api": [
+      "v",
+      "e",
+      "l",
+      "o"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "valise",
+     "api": [
+      "v",
+      "a",
+      "l",
+      "i",
+      "z"
+     ],
+     "position": [
+      "debut"
+     ]
+    },
+    {
+     "mot": "avion",
+     "api": [
+      "a",
+      "v",
+      "j",
+      "ɔ̃"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "cheveu",
+     "api": [
+      "ʃ",
+      "ə",
+      "v",
+      "ø"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "lavabo",
+     "api": [
+      "l",
+      "a",
+      "v",
+      "a",
+      "b",
+      "o"
+     ],
+     "position": [
+      "milieu"
+     ]
+    },
+    {
+     "mot": "rêve",
+     "api": [
+      "ʁ",
+      "ɛ",
+      "v"
+     ],
+     "position": [
+      "fin"
+     ]
+    },
+    {
+     "mot": "olive",
+     "api": [
+      "ɔ",
+      "l",
+      "i",
+      "v"
+     ],
+     "position": [
+      "fin"
+     ]
+    }
+   ],
+   "phrases": [
+    {
+     "texte": "La vache voit un vélo",
+     "mots": [
+      {
+       "mot": "La",
+       "api": [
+        "l",
+        "a"
+       ]
+      },
+      {
+       "mot": "vache",
+       "api": [
+        "v",
+        "a",
+        "ʃ"
+       ]
+      },
+      {
+       "mot": "voit",
+       "api": [
+        "v",
+        "w",
+        "a"
+       ]
+      },
+      {
+       "mot": "un",
+       "api": [
+        "œ̃"
+       ]
+      },
+      {
+       "mot": "vélo",
+       "api": [
+        "v",
+        "e",
+        "l",
+        "o"
+       ]
+      }
+     ]
+    },
+    {
+     "texte": "Victor a une valise",
+     "mots": [
+      {
+       "mot": "Victor",
+       "api": [
+        "v",
+        "i",
+        "k",
+        "t",
+        "ɔ",
+        "ʁ"
+       ]
+      },
+      {
+       "mot": "a",
+       "api": [
+        "a"
+       ]
+      },
+      {
+       "mot": "une",
+       "api": [
+        "y",
+        "n"
+       ]
+      },
+      {
+       "mot": "valise",
+       "api": [
+        "v",
+        "a",
+        "l",
+        "i",
+        "z"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ }
+}

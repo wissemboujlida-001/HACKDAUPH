@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+
+# Données personnelles des enfants : JAMAIS sur GitHub
+**/data/enfants/
+**/data/audio_cache/
+**/data/recordings/*.wav
+**/data/recordings/*.mp3
+**/data/recordings/*.m4a
+**/data/recordings/*.webm
+**/data/recordings/*.ogg
+**/data/recordings/resultats.csv
+
+# Journaux d'exécution (chemins du PC, traces)
+*.log
+lancer_log.txt
+installer_log.txt
+*.tmp
+
+# Java / Spring Boot et outils
+target/
+*.class
+.idea/
+.vscode/
+node_modules/
+dist/
+build/
