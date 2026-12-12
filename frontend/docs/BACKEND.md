@@ -66,7 +66,32 @@ Un parent compare les orthophonistes et donne une note de 1 à 5, avec un commen
 - Seul un parent dont l'enfant est suivi peut noter. La page le vérifie avec `PatientService.orthophonistesDe(compte)`, qui renvoie aussi à un orthophoniste sa propre fiche.
 - Un seul avis par parent et par orthophoniste. Le modifier efface la réponse, car elle concernait l'ancien texte.
 - Le nom du parent n'est jamais affiché, car il révélerait que son enfant est suivi. Le back-end garde le lien entre l'avis et le compte sans le transmettre aux pages.
-- `Reputation` calcule la moyenne et le classement. Pour le classement, chaque orthophoniste reçoit 3 avis fictifs à 3,5 : un seul avis à 5 étoiles ne suffit pas pour être premier. La moyenne affichée reste la vraie. Ceux qui n'ont pas encore d'avis sont à la fin, sans rang.
+- `Reputation` calcule la moyenne et le classement. Pour le classement, chaque orthophoniste reçoit 3 avis fictifs à 3,5 : un seul avis à 5 étoiles ne suffit pas pour être premier. La moyenne affichée reste la vraie. Sur la page « Avis », ceux qui n'ont pas encore d'avis sont à la fin, sans rang.
+
+### Choix de l'orthophoniste dans Nutq Plus : classement par recommandation
+
+Après avoir créé son compte, un orthophoniste remplit son profil (ville, débuts, diplôme, spécialités, langues).
+Dès qu'il est enregistré, les parents qui choisissent Nutq Plus le trouvent dans la liste (`parents/choix`),
+classée par `Recommandation` :
+
+| Critère | Points | Quand il compte |
+|---|---|---|
+| Avis des parents (moyenne prudente de `Reputation`, 3,5 sans avis) | 40 | toujours |
+| Spécialité demandée (« Articulation » par défaut, c'est le travail de Nutq) | 20 | si le parent en choisit une |
+| Parle la langue de l'enfant (langue des dernières séances pour un enfant déjà inscrit) | 20 | si le parent en choisit une |
+| Cabinet dans la ville choisie | 10 | si le parent en choisit une |
+| Diplôme vérifié | 10 | toujours |
+
+- Le score est ramené sur 100. Ceux qui ne parlent pas la langue choisie sont montrés à part, à la fin.
+  À score égal : le plus d'avis, puis l'ordre alphabétique.
+- Chaque orthophoniste a sa liste « Pourquoi cette place » (✓ pour, ✗ contre, • neutre, toujours avec un texte),
+  et la page explique le barème. Aucun orthophoniste ne paie pour monter. Un nouveau sans avis a sa chance.
+- Les critères viennent de la page (`langue`, `besoin`, `ville`) et ne sont pas enregistrés. Seules les valeurs
+  proposées par la page sont gardées.
+- Un profil pas encore vérifié est proposé, avec « Diplôme pas encore vérifié » et 10 points de moins.
+  Avec de vraies familles, ne proposer que les diplômes vérifiés (voir `PatientService.orthophonistes()`).
+- **Tests :** `RecommandationTest`.
+
 
 ### Création d'un compte parent
 
@@ -169,7 +194,7 @@ La page reçoit ce JSON (classe `ResultatAnalyse`) :
 
 ## Comptes : base de données et vérification de l'e-mail ou du téléphone
 
-Les comptes des parents et des orthophonistes sont dans une base de données H2 (fichier `data/nutq-base.mv.db`,
+Les comptes des parents et des orthophonistes, les profils des orthophonistes et les avis des parents sont dans une base de données H2 (fichier `data/nutq-base.mv.db`,
 ignoré par Git), avec Spring JDBC. Classes du dossier `compte` :
 
 | Classe | Rôle |
@@ -179,6 +204,8 @@ ignoré par Git), avec Spring JDBC. Classes du dossier `compte` :
 | `MotsDePasse` | Mots de passe hachés (PBKDF2-HMAC-SHA256, sel aléatoire) ; empreinte des codes |
 | `VerificationContact` | Code à 6 chiffres : valable 15 minutes, 5 essais, nouveau code après 30 secondes |
 | `EnvoiCode` | Envoi par e-mail (SMTP de `spring.mail.*`) ; sans envoi possible et en démonstration, le code s'affiche |
+| `OrthophonistesEnBase` | La table `fiche_orthophoniste` : les profils publics, gardés par `PatientDemo` |
+| `AvisEnBase` | La table `avis` : l'`AvisService` utilisé par le site (avis de démonstration ajoutés au premier démarrage) |
 
 - **Parcours :** création du compte → page « Vérifiez votre compte » → bon code → le compte s'ouvre.
   Un compte non vérifié ne peut pas se connecter : la connexion renvoie vers la page du code et en envoie un nouveau.

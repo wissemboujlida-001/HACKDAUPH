@@ -656,9 +656,10 @@ class ParcoursTest {
             .andExpect(content().string(containsString("Zoé")))
             .andExpect(content().string(containsString("Elle explique tout clairement"))) // un avis
             .andReturn().getResponse().getContentAsString();
-        // Du mieux classé au moins bien classé, puis celui qui n'a pas d'avis
+        // Classés par recommandation (articulation proposée par défaut) : Hatem n'a pas encore d'avis,
+        // mais il est spécialisé en articulation, pas Karim (voir RecommandationTest)
         int precedent = -1;
-        for (String nom : List.of("Amel Ben Ali", "Sonia Mejri", "Karim Trabelsi", "Hatem Jlassi")) {
+        for (String nom : List.of("Amel Ben Ali", "Sonia Mejri", "Hatem Jlassi", "Karim Trabelsi")) {
             assertTrue(page.indexOf(nom) > precedent, nom);
             precedent = page.indexOf(nom);
         }

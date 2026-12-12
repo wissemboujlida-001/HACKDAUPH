@@ -1,7 +1,9 @@
 package tn.nutq.web.demo;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
+import tn.nutq.web.compte.OrthophonistesEnBase;
 import tn.nutq.web.model.Compte;
 import tn.nutq.web.model.Inscription;
 import tn.nutq.web.model.Orthophoniste;
@@ -16,7 +18,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/** DÉMO : quatre patients inventés. Les enfants inscrits restent en mémoire et disparaissent au redémarrage. */
+/**
+ * DÉMO : quatre patients inventés. Les enfants inscrits restent en mémoire et disparaissent au redémarrage.
+ * Les fiches des orthophonistes sont gardées dans la base de données quand elle est active (OrthophonistesEnBase) :
+ * un orthophoniste qui crée son compte et remplit son profil reste proposé aux parents après un redémarrage.
+ */
 @Service
 @Profile("!backend")
 public class PatientDemo implements PatientService {
@@ -65,6 +71,24 @@ public class PatientDemo implements PatientService {
         return new Fiche(new Orthophoniste(id, nom, profil, true), compte);
     }
 
+    /** null si la base de données n'est pas utilisée (nutq.comptes.base=false) : tout reste en mémoire. */
+    private final OrthophonistesEnBase base;
+
+    public PatientDemo(ObjectProvider<OrthophonistesEnBase> base) {
+        this.base = base.getIfAvailable();
+        if (this.base != null) {
+            fiches.forEach(f -> this.base.ajouterSiAbsente(new OrthophonistesEnBase.Fiche(f.orthophoniste(), f.compte())));
+            fiches.clear();
+            this.base.toutes().forEach(f -> fiches.add(new Fiche(f.orthophoniste(), f.compte())));
+        }
+    }
+
+    private void garder(Fiche fiche) {
+        if (base != null) {
+            base.enregistrer(new OrthophonistesEnBase.Fiche(fiche.orthophoniste(), fiche.compte()));
+        }
+    }
+
     private final SecureRandom hasard = new SecureRandom();
     private int dernierNumero = 4;
     private final List<Dossier> dossiers = new ArrayList<>(List.of(
@@ -110,10 +134,19 @@ public class PatientDemo implements PatientService {
             if (fiches.get(i).compte().equals(compte.identifiant())) {
                 boolean memeParcours = ancien.profil().debut() == profil.debut() && ancien.profil().diplome().equals(profil.diplome());
                 fiches.set(i, new Fiche(new Orthophoniste(ancien.id(), ancien.nom(), profil, ancien.verifie() && memeParcours), compte.identifiant()));
+                garder(fiches.get(i));
                 return;
             }
         }
-        fiches.add(new Fiche(new Orthophoniste("o" + (fiches.size() + 1), compte.nom(), profil, false), compte.identifiant()));
+        fiches.add(new Fiche(new Orthophoniste(nouvelId(), compte.nom(), profil, false), compte.identifiant()));
+        garder(fiches.get(fiches.size() - 1));
+    }
+
+    /** o1, o2… : le numéro suivant le plus grand déjà pris. */
+    private String nouvelId() {
+        int plusGrand = fiches.stream().map(f -> f.orthophoniste().id())
+            .filter(id -> id.matches("o\\d{1,9}")).mapToInt(id -> Integer.parseInt(id.substring(1))).max().orElse(0);
+        return "o" + (plusGrand + 1);
     }
 
     private Fiche ficheDe(String orthophonisteId) {
