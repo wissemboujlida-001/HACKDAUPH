@@ -676,3 +676,32 @@ def test_api_pour_spring_boot(monkeypatch):
     assert client.post("/bilan", json={"essais": essais}).status_code == 401
     assert client.post("/bilan", json={"essais": essais}, headers={"X-Cle-Serveur": "spring"}).status_code == 200
     assert client.get("/sante").status_code == 200
+
+
+def test_parcours_trois_niveaux(monkeypatch):
+    """Parcours d'un son : syllabes, puis mots, puis phrases ; lignes lisibles par le frontend (LecteurProgramme)."""
+    client = _api_sans_modele(monkeypatch, [])
+    sons = client.get("/parcours/sons").json()
+    assert {"langue": "fr", "son": "ch"} in sons and {"langue": "ar", "son": "ش"} in sons
+    niveaux = {}
+    for niveau in (1, 2, 3):
+        r = client.get("/parcours", params={"langue": "fr", "son": "ch", "niveau": niveau, "graine": 4})
+        assert r.status_code == 200, r.text
+        p = r.json()
+        assert (p["son"], p["cle"], p["niveau"], p["niveaux"]) == ("ch", "ʃ", niveau, 3)
+        assert 1 <= len(p["lignes"]) <= 8                                    # 8 exercices au plus par séance
+        for ligne in p["lignes"]:
+            assert ligne and not set("/()") & set(ligne) and len(ligne.split()) <= 10
+        niveaux[niveau] = p["lignes"]
+    assert all(len(l.split()) == 2 for l in niveaux[1])                     # 2 syllabes par exercice
+    assert all(len(l.split()) == 1 for l in niveaux[2])                     # 1 mot par exercice
+    assert any(len(l.split()) > 1 for l in niveaux[3])                      # des phrases
+    assert niveaux[3][-1] in {"Le chat cherche la vache", "Le chien mange du chocolat"}
+    # Même graine, même séance ; autre graine, autre ordre
+    meme = client.get("/parcours", params={"langue": "fr", "son": "ʃ", "niveau": 2, "graine": 4}).json()["lignes"]
+    autre = client.get("/parcours", params={"langue": "fr", "son": "ch", "niveau": 2, "graine": 5}).json()["lignes"]
+    assert meme == niveaux[2] and autre != niveaux[2]
+    ar = client.get("/parcours", params={"langue": "ar", "son": "ش", "niveau": 3}).json()
+    assert ar["son"] == "ش" and any(" " in l for l in ar["lignes"])
+    assert client.get("/parcours", params={"langue": "fr", "son": "θ"}).status_code == 404
+    assert client.get("/parcours", params={"langue": "fr", "son": "ch", "niveau": 4}).status_code == 422

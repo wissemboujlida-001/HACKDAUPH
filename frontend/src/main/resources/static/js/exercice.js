@@ -7,6 +7,27 @@ let volumeMax = null; // null si le volume ne peut pas être mesuré
 const DUREE_MAX = 60000;      // arrêt automatique si l'enfant oublie d'arrêter
 const VOLUME_SILENCE = 0.005; // en dessous, le micro n'a rien capté
 
+// Nutq Plus, avec l'accord des parents : l'enregistreur de la bouche (nutq-enregistreur.js) remplace le micro seul.
+// Il filme seulement la zone de la bouche et garde le moment où l'enfant parle. Sans caméra, on revient au micro seul.
+let cameraBouche = null;
+let cameraPrete = false;
+if (document.body.dataset.filmer === 'true' && window.NutqEnregistreur) {
+    cameraBouche = NutqEnregistreur.creer(document.getElementById('camera-bouche'), {
+        langue: getLangueActive(),
+        maxSecondes: 30,
+        filmer: true,
+        boutonInterne: false,
+        onEnregistrement: ({ audio, video }) => {
+            changerEtat('analyse');
+            envoyerAuBackend(audio, 'lecture.wav', video);
+        }
+    });
+    cameraBouche.pret.then(ok => {
+        cameraPrete = ok;
+        if (!ok) cameraBouche = null;
+    });
+}
+
 function getLangueActive() {
     return document.body.getAttribute('data-lang') || 'fr';
 }
@@ -68,6 +89,19 @@ function ecouterMaVoix() {
 // --- Enregistrer la lecture ---
 
 async function toggleEnregistrement() {
+    if (cameraBouche && cameraPrete) {
+        if (isRecording) {
+            changerEtat('analyse');
+            cameraBouche.arreter(); // envoie l'audio et la vidéo de la bouche (onEnregistrement)
+        } else {
+            window.speechSynthesis.cancel();
+            changerEtat('ecoute');
+            document.getElementById('feedback-zone').classList.add('hidden');
+            document.querySelectorAll('.mot-item').forEach(element => colorerMot(element, 'neutre'));
+            cameraBouche.demarrer();
+        }
+        return;
+    }
     if (isRecording) {
         mediaRecorder.stop();
         changerEtat('analyse');
@@ -141,15 +175,20 @@ async function envoyerAudioAuBackend() {
     const type = mediaRecorder.mimeType || 'audio/webm';
     const audioBlob = new Blob(audioChunks, { type });
     const extension = type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm';
+    await envoyerAuBackend(audioBlob, 'lecture.' + extension, null);
+}
 
+// video : la bouche filmée (Nutq Plus, avec l'accord des parents), sinon null
+async function envoyerAuBackend(audioBlob, nomFichier, video) {
     // Sauvegarde locale pour le bouton "Écouter ma voix"
     if (lastRecordedAudioUrl) URL.revokeObjectURL(lastRecordedAudioUrl);
     lastRecordedAudioUrl = URL.createObjectURL(audioBlob);
     document.getElementById('btn-ma-voix').disabled = false;
 
     const formData = new FormData();
-    formData.append('audio', audioBlob, 'lecture.' + extension);
+    formData.append('audio', audioBlob, nomFichier);
     formData.append('etape', document.body.getAttribute('data-etape'));
+    if (video && video.size) formData.append('video', video, 'bouche.webm');
 
     try {
         const response = await fetch('/api/analyser-audio', { method: 'POST', body: formData });
@@ -169,6 +208,8 @@ function afficherMessage(message, astuce) {
     astuceEl.innerText = astuce || '';
     astuceEl.classList.toggle('hidden', !astuce);
     document.getElementById('schema-bouche-box')?.classList.add('hidden');
+    afficherFautes([]);
+    afficherVideoConseil(null);
     document.getElementById('etoiles-exercice').classList.add('hidden');
     document.getElementById('etoiles-message').innerText = '';
     document.getElementById('feedback-zone').classList.remove('hidden');
@@ -206,8 +247,41 @@ function afficherResultats(data) {
 
     afficherMessage(data.feedbackMessage, data.astuceTactile);
     afficherEtoiles(data.etoiles, data.etoilesSeance);
+    afficherFautes(data.messagesFautes || []);
+    afficherVideoConseil(data.videoConseil);
     document.getElementById('schema-bouche-box')?.classList.toggle('hidden', !data.erreurDetectee);
     montrerFeedback();
+}
+
+// Chaque faute, dite simplement : l'enfant sait quelle lettre reprendre
+function afficherFautes(messages) {
+    const liste = document.getElementById('feedback-fautes');
+    if (!liste) return;
+    liste.replaceChildren(...messages.map(message => {
+        const ligne = document.createElement('li');
+        ligne.textContent = message;
+        return ligne;
+    }));
+    liste.classList.toggle('hidden', messages.length === 0);
+}
+
+// Nutq Plus : la vidéo YouTube choisie pour cette faute (lecteur youtube-nocookie)
+function afficherVideoConseil(video) {
+    const zone = document.getElementById('video-conseil');
+    if (!zone) return;
+    const lecteur = document.getElementById('video-conseil-lecteur');
+    const adresse = video && /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]+$/.test(video.urlIntegration)
+        ? video.urlIntegration : null;
+    if (!adresse) {
+        zone.classList.add('hidden');
+        lecteur.removeAttribute('src');
+        return;
+    }
+    if (lecteur.getAttribute('src') !== adresse) lecteur.src = adresse;
+    const source = document.getElementById('video-conseil-source');
+    source.textContent = video.titre || 'la vidéo';
+    source.href = /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//.test(video.url || '') ? video.url : 'https://www.youtube.com/';
+    zone.classList.remove('hidden');
 }
 
 // Le serveur renvoie le meilleur résultat de l'exercice : les étoiles ne baissent jamais.

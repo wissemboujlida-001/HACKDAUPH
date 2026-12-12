@@ -3,6 +3,7 @@ package tn.nutq.web.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tn.nutq.web.bouche.AccordsVideo;
+import tn.nutq.web.bouche.VideosBouche;
 import tn.nutq.web.jeu.Badge;
 import tn.nutq.web.jeu.Carte;
 import tn.nutq.web.jeu.Coffre;
@@ -20,11 +23,13 @@ import tn.nutq.web.jeu.Progression;
 import tn.nutq.web.jeu.Recompense;
 import tn.nutq.web.jeu.ReponseLecture;
 import tn.nutq.web.model.Aides;
+import tn.nutq.web.model.FeedbackSeance;
 import tn.nutq.web.model.Mot;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.Programme;
 import tn.nutq.web.model.ResultatAnalyse;
 import tn.nutq.web.model.Seance;
+import tn.nutq.web.moteur.Parcours;
 import tn.nutq.web.securite.AccesEspaces;
 import tn.nutq.web.securite.AppareilEnfant;
 import tn.nutq.web.service.AnalyseVocaleService;
@@ -33,6 +38,7 @@ import tn.nutq.web.service.ProgrammeService;
 import tn.nutq.web.service.ProgressionService;
 import tn.nutq.web.service.SuiviService;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +51,8 @@ public class EnfantController {
     private static final String SEANCE = "seance-";
     private static final String LANGUE = "langue";
     private static final String AIDES = "aides";
+    /** Changement de niveau du parcours à la fin de la séance, montré dans le bilan. */
+    private static final String PASSAGE = "passage-";
 
     private static final String CARTE = "redirect:/enfant";
     /** En dessous, la page demande seulement de relire (même seuil dans exercice.js). */
@@ -56,16 +64,24 @@ public class EnfantController {
     private final ProgressionService progressions;
     private final PatientService patients;
     private final AppareilEnfant appareil;
+    private final AccordsVideo accords;
+    private final VideosBouche videos;
+    /** Présent quand le moteur IA est branché (nutq.moteur.actif=true). */
+    private final ObjectProvider<Parcours> parcours;
 
     public EnfantController(ProgrammeService programmes, AnalyseVocaleService analyse, SuiviService suivi,
                             ProgressionService progressions, PatientService patients,
-                            AppareilEnfant appareil) {
+                            AppareilEnfant appareil, AccordsVideo accords, VideosBouche videos,
+                            ObjectProvider<Parcours> parcours) {
         this.programmes = programmes;
         this.analyse = analyse;
         this.suivi = suivi;
         this.progressions = progressions;
         this.patients = patients;
         this.appareil = appareil;
+        this.accords = accords;
+        this.videos = videos;
+        this.parcours = parcours;
     }
 
     @ModelAttribute("enfantNom")
@@ -112,6 +128,12 @@ public class EnfantController {
         model.addAttribute("aides", aides(session));
         model.addAttribute("progression", progressions.progression(joueur(session).id()));
         model.addAttribute("badges", Badge.values());
+        Parcours p = parcours.getIfAvailable();
+        if (p != null && p.suit(joueur(session).id(), seance.getLangue())
+                && p.etat(joueur(session).id(), seance.getLangue()).son().equals(seance.getProgramme().son())) {
+            model.addAttribute("niveauParcours", p.etat(joueur(session).id(), seance.getLangue()));
+            model.addAttribute("niveauProchain", seance.isTerminee()); // la séance finie montre déjà le niveau suivant
+        }
         return "enfant/carte";
     }
 
@@ -147,6 +169,7 @@ public class EnfantController {
         model.addAttribute("totalEtapes", seance.getProgramme().total());
         model.addAttribute("derniere", seance.estDerniere(etape));
         model.addAttribute("mots", seance.getProgramme().exercice(etape));
+        model.addAttribute("filmer", filmer(joueur(session)));
         return "enfant/exercice";
     }
 
@@ -164,8 +187,14 @@ public class EnfantController {
         Seance seance = seanceCourante(session);
         if (seance.terminer()) {
             String patientId = joueur(session).id();
-            suivi.envoyerFeedback(patientId, seance.feedback());
+            FeedbackSeance feedback = seance.feedback();
+            suivi.envoyerFeedback(patientId, feedback);
             seance.setRecompense(recompenser(seance, patientId));
+            Parcours p = parcours.getIfAvailable();
+            if (p != null) {
+                p.terminer(patientId, seance.getProgramme(), feedback)
+                    .ifPresent(passage -> session.setAttribute(cle(session, PASSAGE + seance.getId()), passage));
+            }
         }
         return "redirect:/bilan";
     }
@@ -181,22 +210,29 @@ public class EnfantController {
         model.addAttribute("langue", seance.getLangue());
         model.addAttribute("motsReussis", seance.getMotsReussis());
         model.addAttribute("sonTravaille", seance.getProgramme().son());
+        model.addAttribute("passage", session.getAttribute(cle(session, PASSAGE + seance.getId())));
         return "enfant/bilan";
     }
 
-    // 5. Analyse audio appelée par exercice.js
+    // 5. Analyse audio appelée par exercice.js. video : la bouche filmée (Nutq Plus, avec l'accord du parent)
     @PostMapping("/api/analyser-audio")
     @ResponseBody
     public ReponseLecture analyserAudio(
             @RequestParam("audio") MultipartFile audio,
             @RequestParam(name = "etape", defaultValue = "1") int etapeDemandee,
+            @RequestParam(name = "video", required = false) MultipartFile video,
             HttpSession session) {
 
         Seance seance = seanceCourante(session);
         int etape = seance.getProgramme().borner(etapeDemandee);
         List<Mot> mots = seance.getProgramme().exercice(etape);
+        Patient joueur = joueur(session);
 
-        ResultatAnalyse resultat = analyse.analyser(audio, seance.getLangue(), etape, seance.nouvelEssai(etape), mots);
+        boolean plus = plus(joueur);
+        ResultatAnalyse resultat = analyse.analyser(audio, seance.getLangue(), etape, seance.nouvelEssai(etape), mots, plus);
+        if (!plus) {
+            resultat = resultat.sansVideo(); // la vidéo YouTube fait partie de Nutq Plus
+        }
         List<String> reussis = new ArrayList<>();
         List<String> aRevoir = new ArrayList<>();
         for (int i = 0; i < mots.size(); i++) {
@@ -204,8 +240,26 @@ public class EnfantController {
         }
         if (resultat.confiance() >= CONFIANCE_MINIMALE) {
             seance.enregistrer(etape, reussis, aRevoir);
+            // Comme l'avis de l'IA, la vidéo gardée est celle du dernier essai analysé
+            if (video != null && !video.isEmpty() && filmer(joueur)) {
+                try {
+                    videos.enregistrer(joueur.id(), seance.getId(), etape, video.getBytes());
+                } catch (IOException e) {
+                    // la vidéo est un plus pour l'orthophoniste : l'exercice continue sans elle
+                }
+            }
         }
         return new ReponseLecture(resultat, seance.etoiles(etape), seance.getTotalEtoiles());
+    }
+
+    /** La bouche n'est filmée qu'avec Nutq Plus et l'accord écrit du parent. */
+    private boolean filmer(Patient joueur) {
+        return plus(joueur) && accords.donne(joueur.id());
+    }
+
+    /** Nutq Plus, d'après la fiche actuelle : le parent a pu changer de formule pendant que l'enfant jouait. */
+    private boolean plus(Patient joueur) {
+        return patients.parIdentifiant(joueur.identifiant()).map(Patient::isSuivi).orElse(joueur.isSuivi());
     }
 
     private Recompense recompenser(Seance seance, String patientId) {

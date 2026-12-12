@@ -6,24 +6,15 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
-from nutq.bouche import nom_du_son
 from nutq.lexique import charger
 from nutq.suivi import Essai, Seance
 
 from .. import bilans
 from ..modeles import BilanLettres, DemandeBilan
+from ..parcours import trouver_son
 from ..securite import langue_valide
 
 routeur = APIRouter(tags=["Orthophonie (sans mémoire)"])
-
-
-def trouver_son(langue: str, saisie: str) -> str | None:
-    """Le son tapé par l'orthophoniste : « ch », « ʃ », « ش », « /ʃ/ »... -> clé du lexique (« ʃ »)."""
-    texte = saisie.strip().strip("/").strip().lower()
-    for son, infos in charger(langue)["sons"].items():
-        if texte in {son.lower(), str(infos.get("nom", "")).lower(), nom_du_son(son, langue).lower()}:
-            return son
-    return None
 
 
 @routeur.get("/propositions", response_model=list[str],

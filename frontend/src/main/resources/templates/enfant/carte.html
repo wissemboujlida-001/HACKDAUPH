@@ -30,6 +30,13 @@
                 <a th:href="@{/enfant(langue='ar')}" th:aria-current="${seance.langue == 'ar'} ? 'true'" lang="ar">العربية</a>
             </nav>
             <p class="text-center font-bold mt-3"><span th:text="${enfantNom}">Youssef</span>, ton son : <bdi class="bg-white rounded-lg px-3 py-1 text-marque-800 font-extrabold" th:text="${seance.programme.son}">ch</bdi></p>
+            <!-- Parcours du moteur IA : syllabes, puis mots, puis phrases -->
+            <p th:if="${niveauParcours != null}" class="text-center font-bold mt-2">
+                <span class="bg-white rounded-full px-4 py-1 inline-flex items-center gap-2 shadow-sm">
+                    <span aria-hidden="true">🧗</span>
+                    <span th:text="|${niveauProchain ? 'Prochaine séance : niveau' : 'Niveau'} ${niveauParcours.niveau} sur 3 : ${niveauParcours.nomNiveau}|">Niveau 1 sur 3 : les syllabes</span>
+                </span>
+            </p>
         </div>
 
         <!-- La carte se lit de bas en haut, du départ au coffre -->

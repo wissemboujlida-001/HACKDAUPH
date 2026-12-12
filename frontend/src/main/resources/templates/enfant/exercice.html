@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(|Étape ${etape}|)}"></head>
-<body class="min-h-screen flex flex-col justify-between text-slate-800" th:data-lang="${seance.langue}" th:data-etape="${etape}">
+<body class="min-h-screen flex flex-col justify-between text-slate-800" th:data-lang="${seance.langue}" th:data-etape="${etape}" th:data-filmer="${filmer}">
 
     <header th:replace="~{fragments/layout :: entete(~{::progression}, 'carte')}"></header>
 
@@ -50,6 +50,12 @@
                 </button>
             </div>
 
+            <!-- Nutq Plus, avec l'accord des parents : la caméra suit la bouche, seule cette zone est filmée pendant la lecture -->
+            <div th:if="${filmer}" class="mt-6 flex flex-col items-center gap-2">
+                <div id="camera-bouche" class="flex justify-center"></div>
+                <p class="text-sm text-slate-600">🎥 Pendant que tu lis, ta bouche est filmée pour ton orthophoniste. Tes parents sont d'accord.</p>
+            </div>
+
             <!-- Commandes : écouter, lire, se réécouter -->
             <div class="flex justify-center items-start gap-5 md:gap-10 mt-6" dir="ltr">
                 <button type="button" onclick="ecouterPhraseComplete()" class="commande">
@@ -85,12 +91,25 @@
                     <p id="feedback-message" dir="auto" class="text-lg font-extrabold text-slate-800"></p>
                     <p id="feedback-astuce" class="font-medium text-marque-800 bg-marque-50 inline-block px-3 py-1 rounded-lg"></p>
                     <p id="etoiles-message" class="text-sm font-bold text-amber-800"></p>
+                    <!-- Chaque faute, dite simplement : « Dans « chat », tu as dit « s » au lieu de « ch ». » -->
+                    <ul id="feedback-fautes" class="hidden list-disc ps-5 text-slate-700 font-semibold" dir="auto"></ul>
                 </div>
 
                 <form th:action="@{/exercice/suite}" method="post">
                     <input type="hidden" name="etape" th:value="${etape}">
                     <button type="submit" class="btn-jeu whitespace-nowrap" th:text="${derniere} ? 'Ouvrir le coffre' : 'Continuer'">Continuer</button>
                 </form>
+            </div>
+
+            <!-- Nutq Plus : une vidéo YouTube choisie pour corriger cette faute (lecteur sans cookie, source affichée) -->
+            <div id="video-conseil" class="hidden mt-4 pt-4 border-t border-slate-100 text-left">
+                <h2 class="text-lg font-extrabold mb-2">📺 Regarde cette vidéo pour t'aider</h2>
+                <div class="relative w-full overflow-hidden rounded-2xl bg-slate-900" style="aspect-ratio: 16 / 9">
+                    <iframe id="video-conseil-lecteur" class="absolute inset-0 w-full h-full" title="Vidéo pour corriger la prononciation"
+                            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen
+                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                </div>
+                <p class="text-sm text-slate-600 mt-2" dir="auto">Source : <a id="video-conseil-source" class="underline" target="_blank" rel="noopener noreferrer"></a> (YouTube)</p>
             </div>
 
             <!-- Double schéma de la bouche, visible si erreur. Ces dessins ne valent que pour le son « ch ». -->
@@ -119,6 +138,7 @@
 
     <footer th:replace="~{fragments/layout :: pied}"></footer>
 
+    <script th:if="${filmer}" th:src="@{/nutq/enregistreur/nutq-enregistreur.js}"></script>
     <script th:src="@{/js/exercice.js}"></script>
 </body>
 </html>

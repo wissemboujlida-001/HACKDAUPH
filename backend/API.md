@@ -58,6 +58,8 @@ l'en-tête `X-Cle-Serveur` à chaque appel (sinon : 401). `/sante`, `/docs` et `
 | fiche patient : lettres difficiles | `POST /bilan` | lettres difficiles + fautes fréquentes, à partir des `details` gardés de chaque essai |
 | bouton « Écouter » (aujourd'hui la voix de l'appareil) | `GET /voix?texte=…&langue=ar` | voix modèle **tunisienne** (ar) / voix d'enfant (fr), MP3 — utile car la voix arabe manque souvent sur les appareils |
 | encadré `schema-bouche-box` | `videoConseil` dans la réponse d'`/analyser` | vidéo YouTube qui corrige **cette** faute (`<iframe src="urlIntegration">`) |
+| séances de l'enfant, niveau par niveau | `GET /parcours?langue=fr&son=ch&niveau=1&graine=0` | les exercices d'une séance : niveau 1 syllabes, 2 mots, 3 phrases (lignes au format de `LecteurProgramme`) |
+| choix du son par le parent | `GET /parcours/sons` | les sons du parcours, dans l'ordre, pour les deux langues |
 | — | `GET /sante` | le moteur répond ? |
 | — | `GET /lexique/{langue}` | tous les sons du lexique, avec syllabes, mots et phrases |
 | — | `GET /videos-youtube/suggestion?langue=ar&son=k&sonDit=w` | vidéo pour une erreur donnée |
@@ -192,6 +194,9 @@ await fetch(`${API}/patients/lina_07/seances/${seance}/terminer`, { method: "POS
 
 ## L'enregistreur de la bouche (offre payante, à inclure dans la page d'exercice)
 
+> **Déjà branché dans le frontend** (`frontend/src/main/resources/static/nutq/`) : la page d'exercice garde son
+> bouton « Je lis » et pilote l'enregistreur avec `boutonInterne: false`, `rec.demarrer()` et `rec.arreter()`.
+
 Seulement si le parent est abonné **et** a donné son accord écrit. La page envoie la vidéo à Spring Boot
 avec l'audio ; Spring Boot la garde pour l'orthophoniste et n'envoie que l'audio au moteur.
 Pour la démo sur un seul ordinateur, la page peut charger le script depuis l'API (CORS autorise
@@ -209,7 +214,9 @@ dans le dossier voisin `../face_mesh/`).
     langue: "fr", maxSecondes: 8,            // 20 pour une phrase
     filmer: accord.accord,                   // GET /patients/{p}/accord-video ; false = micro seul
     onEnregistrement: ({ audio, video }) => envoyerEssai(audio, video),
+    boutonInterne: true,                     // false : la page garde son bouton et appelle rec.demarrer() / rec.arreter()
   });
+  // rec.pret.then(ok => ...) : true quand la caméra et le micro sont ouverts, false s'ils sont refusés
   // rec.fermer() en quittant l'écran : libère la caméra et le micro
 </script>
 ```

@@ -3,6 +3,7 @@ package tn.nutq.web.controller;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -13,11 +14,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tn.nutq.web.bouche.AccordsVideo;
+import tn.nutq.web.bouche.VideosBouche;
 import tn.nutq.web.model.Avancement;
 import tn.nutq.web.model.Compte;
 import tn.nutq.web.model.Inscription;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.Reputation;
+import tn.nutq.web.moteur.Parcours;
 import tn.nutq.web.saisie.LecteurInscription;
 import tn.nutq.web.saisie.LecteurProgramme;
 import tn.nutq.web.securite.AccesEspaces;
@@ -46,10 +50,15 @@ public class ParentController {
     private final ProgrammeService programmes;
     private final PropositionService propositions;
     private final AppareilEnfant appareil;
+    private final AccordsVideo accords;
+    private final VideosBouche videos;
+    /** Présent quand le moteur IA est branché (nutq.moteur.actif=true) : séances par niveaux, son par son. */
+    private final ObjectProvider<Parcours> parcours;
 
     public ParentController(PatientService patients, SuiviService suivi, ProgressionService progressions,
                             AvisService avis, ProgrammeService programmes, PropositionService propositions,
-                            AppareilEnfant appareil) {
+                            AppareilEnfant appareil, AccordsVideo accords, VideosBouche videos,
+                            ObjectProvider<Parcours> parcours) {
         this.patients = patients;
         this.suivi = suivi;
         this.progressions = progressions;
@@ -57,6 +66,9 @@ public class ParentController {
         this.programmes = programmes;
         this.propositions = propositions;
         this.appareil = appareil;
+        this.accords = accords;
+        this.videos = videos;
+        this.parcours = parcours;
     }
 
     /** Sans choix : l'enfant qui vient de jouer sur cet appareil, sinon le premier. */
@@ -80,8 +92,15 @@ public class ParentController {
         patients.orthophonistesDe(compte).stream().filter(o -> o.nom().equals(enfant.orthophoniste())).findFirst()
             .ifPresent(o -> model.addAttribute("reputation", new Reputation(o, avis.avis(o.id()))));
         if (!enfant.isSuivi()) {
-            model.addAttribute("sons", SONS);
+            model.addAttribute("sons", sons());
             model.addAttribute("programmes", List.of(programmes.programme(enfant.id(), "fr"), programmes.programme(enfant.id(), "ar")));
+            Parcours p = parcours.getIfAvailable();
+            if (p != null) {
+                model.addAttribute("niveaux", List.of(p.etat(enfant.id(), "fr"), p.etat(enfant.id(), "ar")));
+            }
+        } else {
+            model.addAttribute("accordVideo", accords.date(enfant.id()).orElse(null));
+            model.addAttribute("texteAccordVideo", AccordsVideo.TEXTE);
         }
         model.addAttribute("infos", suivi.infosParents(enfant.id()));
         model.addAttribute("bilansParents", suivi.bilansParents(enfant.id()));
@@ -220,12 +239,19 @@ public class ParentController {
     public String preparerSeance(@PathVariable("id") String enfantId, @RequestParam("son") String choix,
                                  @SessionAttribute(AccesEspaces.COMPTE) Compte compte, RedirectAttributes messages) {
         Patient enfant = enfantDe(compte, enfantId);
-        if (enfant.isSuivi() || !SONS.contains(choix)) {
+        if (enfant.isSuivi() || !sons().contains(choix)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND); // les mots d'un enfant suivi viennent de son orthophoniste
         }
         messages.addFlashAttribute("sonChoisi", choix);
         String langue = choix.substring(0, 2);
         String son = choix.substring(3);
+        Parcours p = parcours.getIfAvailable();
+        if (p != null && p.choixDesParents().contains(choix)) {
+            // Moteur IA branché : l'enfant commence ce son au niveau 1, puis monte de niveau en réussissant
+            p.choisirSon(enfant.id(), langue, son);
+            messages.addFlashAttribute("seancePrete", true);
+            return "redirect:/parents?enfant=" + enfant.id() + "#seance";
+        }
         List<String> lignes = new ArrayList<>(propositions.proposer(langue, son, "mots"));
         lignes.addAll(propositions.proposer(langue, son, "phrases"));
         try {
@@ -235,6 +261,35 @@ public class ParentController {
             messages.addFlashAttribute("erreurSeance", true); // rien à proposer, ou trop de lignes
         }
         return "redirect:/parents?enfant=" + enfant.id() + "#seance";
+    }
+
+    /**
+     * Nutq Plus : le parent donne ou retire son accord pour filmer la bouche de l'enfant pendant les exercices.
+     * Retirer l'accord supprime aussitôt toutes les vidéos de l'enfant.
+     */
+    @PostMapping("/parents/enfants/{id}/video-bouche")
+    public String accordVideo(@PathVariable("id") String enfantId,
+                              @RequestParam(name = "accord", defaultValue = "false") boolean accord,
+                              @SessionAttribute(AccesEspaces.COMPTE) Compte compte, RedirectAttributes messages) {
+        Patient enfant = enfantDe(compte, enfantId);
+        if (!enfant.isSuivi()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND); // fait partie de Nutq Plus
+        }
+        if (accord) {
+            accords.donner(enfant.id());
+        } else {
+            accords.retirer(enfant.id());
+            videos.supprimer(enfant.id());
+        }
+        messages.addFlashAttribute("accordVideoChange", true);
+        return "redirect:/parents?enfant=" + enfant.id() + "#video-bouche";
+    }
+
+    /** Sons que le parent peut choisir : ceux du moteur IA s'il est branché. */
+    private List<String> sons() {
+        Parcours p = parcours.getIfAvailable();
+        List<String> duMoteur = p == null ? List.of() : p.choixDesParents();
+        return duMoteur.isEmpty() ? SONS : duMoteur;
     }
 
     /** L'orthophoniste a déjà créé la fiche : le parent la rejoint avec le code reçu au cabinet. */

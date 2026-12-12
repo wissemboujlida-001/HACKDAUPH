@@ -14,6 +14,7 @@ __pycache__/
 **/data/recordings/*.webm
 **/data/recordings/*.ogg
 **/data/recordings/resultats.csv
+**/data/videos-bouche/
 
 # Journaux d'exécution (chemins du PC, traces)
 *.log

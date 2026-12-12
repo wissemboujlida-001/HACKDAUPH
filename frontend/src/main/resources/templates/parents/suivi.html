@@ -71,10 +71,13 @@
                         </div>
                         <button type="submit" class="btn" style="min-height: 2.9rem"><svg th:replace="~{fragments/adulte :: ico('ia')}"></svg>Préparer avec l'IA</button>
                     </form>
+                    <p th:if="${niveaux != null}" class="discret mt-3">L'IA prépare chaque séance avec les mots du moteur Nutq : d'abord les syllabes, puis les mots, puis les phrases.
+                        Votre enfant passe au niveau suivant quand il réussit 8 mots sur 10, et peut réessayer autant qu'il veut.</p>
                     <p th:if="${seancePrete}" role="status" class="ok mt-4">Les nouveaux mots sont prêts. Relisez-les avant de faire jouer votre enfant.</p>
                     <p th:if="${erreurSeance}" role="alert" class="erreur mt-4">L'IA n'a rien proposé pour ce son. Les mots n'ont pas changé.</p>
-                    <div th:each="p : ${programmes}" class="mt-5">
-                        <p class="discret mb-2"><span th:text="${p.langue == 'ar'} ? 'En arabe' : 'En français'">En français</span>, son <strong><bdi th:text="${p.son}">ch</bdi></strong></p>
+                    <div th:each="p, sp : ${programmes}" class="mt-5" th:with="niveau=${niveaux != null and niveaux[sp.index].son == p.son} ? ${niveaux[sp.index]} : null">
+                        <p class="discret mb-2"><span th:text="${p.langue == 'ar'} ? 'En arabe' : 'En français'">En français</span>, son <strong><bdi th:text="${p.son}">ch</bdi></strong>
+                            <span th:if="${niveau != null}" th:text="|· niveau ${niveau.niveau} sur 3 : ${niveau.nomNiveau}|">· niveau 1 sur 3 : les syllabes</span></p>
                         <ul class="etiqs" th:lang="${p.langue}" th:dir="${p.langue == 'ar'} ? 'rtl' : 'ltr'">
                             <li th:each="exercice : ${p.exercices}" class="mot calme"><th:block th:each="m, st : ${exercice}" th:text="${m.complet + (st.last ? '' : ' ')}">mot</th:block></li>
                         </ul>
@@ -110,6 +113,26 @@
                     <a th:if="${reputation != null}" th:href="@{/parents/orthophonistes/{id}(id=${reputation.orthophoniste.id})}" class="btn second petit print:hidden">Donner ou lire un avis</a>
                 </section>
 
+                <!-- Nutq Plus : accord écrit du parent pour filmer la bouche pendant les exercices -->
+                <section th:if="${enfant.suivi}" id="video-bouche" class="bloc space-y-3 text-sm print:hidden scroll-mt-4">
+                    <h2 style="font-size: 1rem">Vidéo de la bouche</h2>
+                    <p>Avec votre accord, la caméra filme seulement la bouche de <bdi th:text="${enfant.prenom}">Lina</bdi> pendant la lecture.
+                        Son orthophoniste regarde ces vidéos pour voir comment il place ses lèvres et sa langue.</p>
+                    <p th:if="${accordVideoChange}" role="status" class="ok">C'est enregistré.</p>
+                    <form th:if="${accordVideo == null}" th:action="@{/parents/enfants/{id}/video-bouche(id=${enfant.id})}" method="post" class="space-y-3">
+                        <label class="flex gap-2 items-start"><input type="checkbox" name="accord" value="true" required style="margin-top: .2rem">
+                            <span th:text="${texteAccordVideo}">J'accepte que la bouche de mon enfant soit filmée.</span></label>
+                        <button type="submit" class="btn petit">Donner mon accord</button>
+                    </form>
+                    <th:block th:if="${accordVideo != null}">
+                        <p class="ok">Accord donné le <span th:text="${#temporals.format(accordVideo, 'dd/MM/yyyy à HH:mm')}">12/12/2026</span></p>
+                        <form th:action="@{/parents/enfants/{id}/video-bouche(id=${enfant.id})}" method="post">
+                            <input type="hidden" name="accord" value="false">
+                            <button type="submit" class="btn second petit">Retirer mon accord et supprimer les vidéos</button>
+                        </form>
+                    </th:block>
+                </section>
+
                 <!-- Formule gratuite -->
                 <section th:unless="${enfant.suivi}" class="bloc fonce print:hidden space-y-4" style="border: 0">
                     <h2 style="font-size: 1.3rem">Passer à Nutq <span class="plus">Plus</span></h2>
@@ -121,7 +144,8 @@
                 <!-- Confidentialité Loi 2004-63 -->
                 <section class="bloc space-y-2 text-sm">
                     <h2 class="flex items-center gap-2" style="font-size: 1rem"><svg th:replace="~{fragments/adulte :: ico('bouclier')}"></svg>Protection des données</h2>
-                    <p>Aucun enregistrement audio brut n'est stocké sur un serveur externe (loi 2004-63).</p>
+                    <p>La voix de votre enfant est analysée puis oubliée : aucun enregistrement audio n'est gardé (loi 2004-63).</p>
+                    <p th:if="${enfant.suivi}">Vidéo de la bouche : seulement avec votre accord, gardée sur le serveur de Nutq pour son orthophoniste, et supprimée dès que vous retirez votre accord.</p>
                     <p class="ok" style="font-size: .875rem">Consentement actif</p>
                 </section>
             </aside>

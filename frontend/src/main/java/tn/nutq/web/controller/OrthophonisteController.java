@@ -1,6 +1,10 @@
 package tn.nutq.web.controller;
 
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +16,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tn.nutq.web.bouche.VideosBouche;
 import tn.nutq.web.model.Avancement;
 import tn.nutq.web.model.Compte;
 import tn.nutq.web.model.FeedbackSeance;
@@ -51,16 +56,18 @@ public class OrthophonisteController {
     private final PropositionService propositions;
     private final ProgressionService progressions;
     private final AvisService avis;
+    private final VideosBouche videos;
 
     public OrthophonisteController(PatientService patients, SuiviService suivi, ProgrammeService programmes,
                                    PropositionService propositions, ProgressionService progressions,
-                                   AvisService avis) {
+                                   AvisService avis, VideosBouche videos) {
         this.patients = patients;
         this.suivi = suivi;
         this.programmes = programmes;
         this.propositions = propositions;
         this.progressions = progressions;
         this.avis = avis;
+        this.videos = videos;
     }
 
     /** Une ligne de la liste. derniere vaut null si l'enfant n'a pas encore joué. attendParent : code pas encore utilisé. */
@@ -185,9 +192,24 @@ public class OrthophonisteController {
     public String pageVerification(@PathVariable("id") String id, @PathVariable("seance") String seanceId,
                                    @SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
         Patient patient = patientDe(compte, id);
+        FeedbackSeance seance = seanceDe(patient, seanceId);
         model.addAttribute("patient", patient);
-        model.addAttribute("seance", seanceDe(patient, seanceId));
+        model.addAttribute("seance", seance);
+        model.addAttribute("videos", videos.etapes(patient.id(), seance.id()));
         return "orthophoniste/verification";
+    }
+
+    /** Vidéo de la bouche pendant un exercice (Nutq Plus, avec l'accord du parent). etape : à partir de 1. */
+    @GetMapping("/patients/{id}/seances/{seance}/videos/{etape}")
+    public ResponseEntity<Resource> videoBouche(@PathVariable("id") String id, @PathVariable("seance") String seanceId,
+                                                @PathVariable("etape") int etape,
+                                                @SessionAttribute(AccesEspaces.COMPTE) Compte compte) {
+        Patient patient = patientDe(compte, id);
+        FeedbackSeance seance = seanceDe(patient, seanceId);
+        return videos.video(patient.id(), seance.id(), etape)
+            .map(f -> ResponseEntity.ok().contentType(MediaType.parseMediaType("video/webm"))
+                .<Resource>body(new FileSystemResource(f)))
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     /** choix : « mot-{ligne}-{mot} » vaut « reussi » ou « a-revoir ». Un mot sans réponse garde son résultat. */

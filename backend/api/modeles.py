@@ -28,6 +28,21 @@ class MotDetail(BaseModel):
     fautes: list[FauteDetail]
 
 
+class SonDuParcours(BaseModel):
+    langue: Literal["fr", "ar"]
+    son: str = Field(description="nom simple du son : « ch », « ش »")
+
+
+class ProgrammeNiveau(BaseModel):
+    """Une séance du parcours : un exercice par ligne, au format du frontend (LecteurProgramme)."""
+    langue: Literal["fr", "ar"]
+    son: str = Field(description="nom simple du son : « ch », « ش »")
+    cle: str = Field(description="le son en API, clé du lexique : « ʃ »")
+    niveau: int = Field(description="1 syllabes, 2 mots, 3 phrases")
+    niveaux: int
+    lignes: list[str]
+
+
 class VideoConseil(BaseModel):
     """Vidéo YouTube qui explique comment corriger LA faute (à intégrer avec un lecteur YouTube)."""
     idYoutube: str

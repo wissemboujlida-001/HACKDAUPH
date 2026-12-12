@@ -1,0 +1,324 @@
+package tn.nutq.web;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import tn.nutq.web.bouche.VideosBouche;
+import tn.nutq.web.model.FeedbackSeance;
+import tn.nutq.web.service.SuiviService;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Le site branché au moteur IA (nutq.moteur.actif=true), avec un faux moteur Python sur un port libre :
+ * niveaux du parcours, fautes dites à l'enfant, vidéo YouTube et vidéo de la bouche réservées à Nutq Plus.
+ */
+@SpringBootTest(properties = {"nutq.moteur.actif=true",
+    "nutq.demo.parent.identifiant=parent", "nutq.demo.parent2.identifiant=parent2",
+    "nutq.demo.orthophoniste.identifiant=orthophoniste", "nutq.demo.orthophoniste2.identifiant=orthophoniste2"})
+@AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+class MoteurTest {
+
+    private static final String YOUSSEF = "p1"; // Nutq Plus, parent « parent », orthophoniste « orthophoniste »
+
+    private static HttpServer moteur;
+    private static Path videos;
+    /** Ce que le site a envoyé au faux moteur lors de la dernière analyse. */
+    private static final AtomicReference<String> derniereOffre = new AtomicReference<>();
+    private static final AtomicReference<String> derniersMots = new AtomicReference<>();
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private SuiviService suivi;
+    @Autowired
+    private VideosBouche videosBouche;
+
+    @Value("${nutq.demo.parent.mot-de-passe}")
+    private String motDePasseParent;
+    @Value("${nutq.demo.orthophoniste.mot-de-passe}")
+    private String motDePasseOrtho;
+
+    private final MockHttpSession parent = new MockHttpSession();
+    private final MockHttpSession enfant = new MockHttpSession();
+    private final MockHttpSession ortho = new MockHttpSession();
+
+    @DynamicPropertySource
+    static void moteurFactice(DynamicPropertyRegistry proprietes) throws IOException {
+        moteur = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        moteur.createContext("/parcours/sons", e -> repondre(e, 200, """
+            [{"langue":"fr","son":"ch"},{"langue":"fr","son":"s"},{"langue":"ar","son":"ش"}]"""));
+        moteur.createContext("/parcours", MoteurTest::parcours);
+        moteur.createContext("/propositions", e -> repondre(e, 200, "[\"chapeau\",\"cheval\"]"));
+        moteur.createContext("/analyser", MoteurTest::analyser);
+        moteur.start();
+        videos = Files.createTempDirectory("nutq-videos");
+        proprietes.add("nutq.ai.engine.url", () -> "http://127.0.0.1:" + moteur.getAddress().getPort());
+        proprietes.add("nutq.videos.dossier", () -> videos.toString());
+    }
+
+    @AfterAll
+    static void arreter() {
+        moteur.stop(0);
+    }
+
+    /** Niveau 1 : syllabes, 2 : mots, 3 : phrases (lignes au format de LecteurProgramme). */
+    private static void parcours(HttpExchange e) throws IOException {
+        Map<String, String> q = requete(e.getRequestURI().getRawQuery());
+        String son = q.get("son");
+        String lignes = switch (q.get("niveau")) {
+            case "1" -> son.equals("s") ? "\"sa so\",\"si su\"" : "\"cha cho\",\"chi chu\"";
+            case "2" -> son.equals("s") ? "\"sac\",\"soleil\"" : "\"chat\",\"vache\"";
+            default -> "\"chat\",\"Le chat dort\"";
+        };
+        repondre(e, 200, """
+            {"langue":"%s","son":"%s","cle":"x","niveau":%s,"niveaux":3,"lignes":[%s]}"""
+            .formatted(q.get("langue"), son, q.get("niveau"), lignes));
+    }
+
+    /** Audio « SILENCE » : aucune voix (422). Audio « FAUTE » : le premier mot est raté. Sinon tout est réussi. */
+    private static void analyser(HttpExchange e) throws IOException {
+        String corps = new String(e.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        String offre = champ(corps, "offre");
+        String mots = champ(corps, "mots");
+        derniereOffre.set(offre);
+        derniersMots.set(mots);
+        if (corps.contains("SILENCE")) {
+            repondre(e, 422, "{\"detail\":\"aucune voix\"}");
+            return;
+        }
+        int nombre = mots.split("\",\"").length;
+        boolean faute = corps.contains("FAUTE");
+        StringBuilder statuts = new StringBuilder();
+        for (int i = 0; i < nombre; i++) {
+            statuts.append(i == 0 ? "" : ",").append(faute && i == 0 ? "\"erreur\"" : "\"ok\"");
+        }
+        String video = faute && "payante".equals(offre)
+            ? "{\"idYoutube\":\"nUu2udV0PKU\",\"url\":\"https://www.youtube.com/watch?v=nUu2udV0PKU\","
+              + "\"urlIntegration\":\"https://www.youtube-nocookie.com/embed/nUu2udV0PKU\",\"titre\":\"Le son ch\","
+              + "\"son\":\"ʃ\",\"sonDit\":\"s\",\"precise\":true,\"choisieParOrthophoniste\":false}"
+            : "null";
+        repondre(e, 200, """
+            {"offre":"%s","confiance":0.95,"motsStatuts":[%s],"feedbackMessage":"%s","astuceTactile":"Astuce",
+             "erreurDetectee":%s,"details":[],"messagesFautes":[%s],"videoConseil":%s}"""
+            .formatted(offre, statuts, faute ? "Presque !" : "Bravo !", faute,
+                faute ? "\"Dans « chat », tu as dit « s » au lieu de « ch ».\"" : "", video));
+    }
+
+    private static String champ(String corps, String nom) {
+        int debut = corps.indexOf("name=\"" + nom + "\"");
+        if (debut < 0) {
+            return "";
+        }
+        int valeur = corps.indexOf("\r\n\r\n", debut) + 4;
+        return corps.substring(valeur, corps.indexOf("\r\n", valeur));
+    }
+
+    private static Map<String, String> requete(String brute) {
+        Map<String, String> q = new HashMap<>();
+        for (String paire : brute.split("&")) {
+            String[] kv = paire.split("=", 2);
+            q.put(URLDecoder.decode(kv[0], StandardCharsets.UTF_8), URLDecoder.decode(kv[1], StandardCharsets.UTF_8));
+        }
+        return q;
+    }
+
+    private static void repondre(HttpExchange e, int code, String json) throws IOException {
+        byte[] octets = json.getBytes(StandardCharsets.UTF_8);
+        e.getResponseHeaders().set("Content-Type", "application/json");
+        e.sendResponseHeaders(code, octets.length);
+        e.getResponseBody().write(octets);
+        e.close();
+    }
+
+    @Test
+    void laFormuleGratuiteMonteDeNiveauEtDitLesFautesSansVideo() throws Exception {
+        // Le parent inscrit un enfant avec la formule gratuite
+        connecter(parent, "parent", motDePasseParent);
+        mvc.perform(post("/parents/inscription").session(parent).param("prenom", "Zaid").param("nom", "Test")
+            .param("naissance", LocalDate.now().minusYears(8).toString()));
+        String page = mvc.perform(post("/parents/inscription/formule").param("accord", "true").session(parent))
+            .andReturn().getResponse().getRedirectedUrl();
+        String id = page.substring(page.indexOf("enfant=") + 7);
+
+        // Les sons viennent du moteur ; l'enfant commence au niveau 1, les syllabes
+        mvc.perform(get(page).session(parent))
+            .andExpect(content().string(containsString("Français : s")))
+            .andExpect(content().string(containsString("niveau 1 sur 3 : les syllabes")))
+            .andExpect(content().string(containsString("cha cho")));
+        mvc.perform(post("/parents/enfants/" + id + "/seance").param("son", "fr-s").session(parent))
+            .andExpect(redirectedUrl(page + "#seance"));
+        mvc.perform(get(page).session(parent)).andExpect(content().string(containsString("sa so")));
+        mvc.perform(post("/parents/enfants/" + id + "/seance").param("son", "fr-x").session(parent)).andExpect(status().isNotFound());
+        mvc.perform(post("/parents/enfants/" + id + "/video-bouche").param("accord", "true").session(parent))
+            .andExpect(status().isNotFound()); // la vidéo de la bouche fait partie de Nutq Plus
+
+        // L'enfant joue sur l'appareil du parent : il voit sa faute, sans vidéo YouTube, puis réessaie et réussit
+        MockHttpSession enfant = parent;
+        mvc.perform(post("/parents/jouer").param("enfant", id).session(enfant)).andExpect(redirectedUrl("/enfant"));
+        mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(containsString("Niveau 1 sur 3 : les syllabes")));
+        mvc.perform(get("/exercice").session(enfant))
+            .andExpect(content().string(containsString("data-mot=\"sa\"")))
+            .andExpect(content().string(not(containsString("camera-bouche"))));
+        analyser(enfant, 1, "FAUTE")
+            .andExpect(jsonPath("$.messagesFautes[0]").value("Dans « chat », tu as dit « s » au lieu de « ch »."))
+            .andExpect(jsonPath("$.videoConseil").value(nullValue()))
+            .andExpect(jsonPath("$.motsStatuts[0]").value("erreur"));
+        assertEquals("gratuite", derniereOffre.get());
+        assertEquals("[\"sa\",\"so\"]", derniersMots.get());
+        analyser(enfant, 1, "OK").andExpect(jsonPath("$.etoiles").value(3));
+        analyser(enfant, 2, "OK");
+        mvc.perform(post("/bilan").session(enfant)).andExpect(redirectedUrl("/bilan"));
+        mvc.perform(get("/bilan").session(enfant)).andExpect(content().string(containsString("Niveau réussi")));
+
+        // Séance suivante : niveau 2, les mots
+        mvc.perform(get("/enfant").session(enfant))
+            .andExpect(content().string(containsString("Prochaine séance : niveau 2 sur 3 : les mots")));
+        mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(enfant));
+        mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(containsString("Niveau 2 sur 3 : les mots")));
+        mvc.perform(get("/exercice").session(enfant)).andExpect(content().string(containsString("data-mot=\"sac\"")));
+    }
+
+    @Test
+    void uneSeanceRateeResteAuMemeNiveau() throws Exception {
+        entrer(enfant, "youssef-2741");
+        mvc.perform(post("/enfant/nouvelle").param("langue", "ar").session(enfant));
+        mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(containsString("Niveau 1 sur 3")));
+        analyser(enfant, 1, "FAUTE");
+        mvc.perform(post("/exercice/suite").param("etape", "2").session(enfant));
+        mvc.perform(get("/bilan").session(enfant))
+            .andExpect(content().string(containsString("Encore une séance à ce niveau")));
+        mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(containsString("Prochaine séance : niveau 1 sur 3")));
+    }
+
+    @Test
+    void nutqPlusVideoYoutubeEtBoucheFilmeeAvecLAccordDuParent() throws Exception {
+        // Sans accord : pas de caméra, mais la vidéo YouTube de Nutq Plus
+        entrer(enfant, "youssef-2741");
+        mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(enfant));
+        mvc.perform(get("/exercice").session(enfant)).andExpect(content().string(not(containsString("camera-bouche"))));
+        analyser(enfant, 1, "FAUTE")
+            .andExpect(jsonPath("$.videoConseil.urlIntegration").value("https://www.youtube-nocookie.com/embed/nUu2udV0PKU"))
+            .andExpect(jsonPath("$.videoConseil.titre").value("Le son ch"));
+        assertEquals("payante", derniereOffre.get());
+
+        // Le parent donne son accord écrit
+        connecter(parent, "parent", motDePasseParent);
+        String page = "/parents?enfant=" + YOUSSEF;
+        mvc.perform(get(page).session(parent)).andExpect(content().string(containsString("Donner mon accord")));
+        mvc.perform(post("/parents/enfants/" + YOUSSEF + "/video-bouche").param("accord", "true").session(parent))
+            .andExpect(redirectedUrl(page + "#video-bouche"));
+        mvc.perform(get(page).session(parent)).andExpect(content().string(containsString("Accord donné le")));
+
+        // La caméra s'ouvre ; la vidéo du dernier essai analysé est gardée pour l'orthophoniste
+        mvc.perform(get("/exercice").session(enfant))
+            .andExpect(content().string(containsString("id=\"camera-bouche\"")))
+            .andExpect(content().string(containsString("/nutq/enregistreur/nutq-enregistreur.js")));
+        byte[] bouche = "WEBM-bouche".getBytes(StandardCharsets.UTF_8);
+        mvc.perform(multipart("/api/analyser-audio")
+                .file(new MockMultipartFile("audio", "lecture.wav", "audio/wav", "OK".getBytes(StandardCharsets.UTF_8)))
+                .file(new MockMultipartFile("video", "bouche.webm", "video/webm", bouche))
+                .param("etape", "1").session(enfant))
+            .andExpect(status().isOk());
+        // Pas de voix : la vidéo n'est pas gardée. Puis un essai analysé sans vidéo.
+        mvc.perform(multipart("/api/analyser-audio")
+                .file(new MockMultipartFile("audio", "lecture.wav", "audio/wav", "SILENCE".getBytes(StandardCharsets.UTF_8)))
+                .file(new MockMultipartFile("video", "bouche.webm", "video/webm", bouche))
+                .param("etape", "2").session(enfant))
+            .andExpect(jsonPath("$.confiance").value(0.0));
+        analyser(enfant, 2, "OK");
+        mvc.perform(post("/bilan").session(enfant));
+        FeedbackSeance seance = suivi.feedbacks(YOUSSEF).get(0);
+        assertEquals(java.util.Set.of(1), videosBouche.etapes(YOUSSEF, seance.id()));
+
+        connecter(ortho, "orthophoniste", motDePasseOrtho);
+        String verification = "/orthophoniste/patients/" + YOUSSEF + "/seances/" + seance.id();
+        mvc.perform(get(verification).session(ortho))
+            .andExpect(content().string(containsString(verification + "/videos/1")))
+            .andExpect(content().string(containsString("Pas de vidéo de la bouche")));
+        byte[] recue = mvc.perform(get(verification + "/videos/1").session(ortho))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith("video/webm"))
+            .andReturn().getResponse().getContentAsByteArray();
+        assertArrayEquals(bouche, recue);
+        mvc.perform(get(verification + "/videos/2").session(ortho)).andExpect(status().isNotFound());
+        mvc.perform(get(verification + "/videos/1").session(parent)).andExpect(status().is3xxRedirection()); // espace orthophoniste
+
+        // Le parent retire son accord : les vidéos sont supprimées et la caméra ne s'ouvre plus
+        mvc.perform(post("/parents/enfants/" + YOUSSEF + "/video-bouche").param("accord", "false").session(parent));
+        assertTrue(videosBouche.etapes(YOUSSEF, seance.id()).isEmpty());
+        mvc.perform(get("/exercice").session(enfant)).andExpect(content().string(not(containsString("camera-bouche"))));
+    }
+
+    @Test
+    void sansVoixLEnfantRelitEtLesMotsDeLOrthophonistePassentAvant() throws Exception {
+        MockHttpSession adam = new MockHttpSession();
+        entrer(adam, "adam-9162");
+        mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(adam));
+        analyser(adam, 1, "SILENCE") // niveau 1 : « cha cho »
+            .andExpect(jsonPath("$.confiance").value(0.0))
+            .andExpect(jsonPath("$.motsStatuts.length()").value(2));
+        entrer(enfant, "youssef-2741");
+
+        connecter(ortho, "orthophoniste", motDePasseOrtho);
+        mvc.perform(post("/orthophoniste/propositions").param("langue", "fr").param("son", "ch").param("type", "mots").session(ortho))
+            .andExpect(jsonPath("$[0]").value("chapeau"));
+        mvc.perform(post("/orthophoniste/patients/" + YOUSSEF + "/programme").param("langue", "fr").param("son", "r")
+            .param("exercices", "rou/g(e)\nLe ra(t) rit").session(ortho));
+        mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(enfant));
+        mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(not(containsString("sur 3 :"))));
+        mvc.perform(get("/exercice").session(enfant)).andExpect(content().string(containsString("data-mot=\"rouge\"")));
+    }
+
+    private void connecter(MockHttpSession session, String identifiant, String motDePasse) throws Exception {
+        mvc.perform(post("/connexion").param("identifiant", identifiant).param("motDePasse", motDePasse)
+            .param("espace", "orthophoniste").session(session));
+    }
+
+    private void entrer(MockHttpSession session, String identifiant) throws Exception {
+        mvc.perform(post("/enfant/entree").param("identifiant", identifiant).session(session)).andExpect(redirectedUrl("/enfant"));
+    }
+
+    private ResultActions analyser(MockHttpSession session, int etape, String audio) throws Exception {
+        return mvc.perform(multipart("/api/analyser-audio")
+                .file(new MockMultipartFile("audio", "lecture.webm", "audio/webm", audio.getBytes(StandardCharsets.UTF_8)))
+                .param("etape", String.valueOf(etape)).session(session))
+            .andExpect(status().isOk());
+    }
+}

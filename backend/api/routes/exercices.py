@@ -8,7 +8,8 @@ from nutq.bouche import nom_du_son
 from nutq.lexique import charger
 from nutq.voix import audio_du_texte
 
-from ..modeles import VideoConseil
+from .. import parcours
+from ..modeles import ProgrammeNiveau, SonDuParcours, VideoConseil
 from ..securite import langue_valide
 
 routeur = APIRouter(tags=["Exercices"])
@@ -26,6 +27,27 @@ def lexique(langue: str) -> dict:
             "phrases": [{"texte": p["texte"], "mots": [m["mot"] for m in p["mots"]]} for p in infos["phrases"]],
         })
     return {"langue": langue, "sons": sons}
+
+
+@routeur.get("/parcours/sons", response_model=list[SonDuParcours],
+             summary="Les sons du parcours, dans l'ordre, pour les deux langues")
+def sons_du_parcours() -> list[SonDuParcours]:
+    return [SonDuParcours(langue=langue, son=son) for langue in ("fr", "ar") for son in parcours.sons(langue)]
+
+
+@routeur.get("/parcours", response_model=ProgrammeNiveau,
+             summary="Les exercices d'une séance pour un son et un niveau (1 syllabes, 2 mots, 3 phrases)")
+def programme_du_niveau(langue: str, son: str = Query(..., description="« ch », « ʃ », « ش »..."),
+                        niveau: int = Query(1, ge=1, le=parcours.NIVEAUX),
+                        graine: int = Query(0, ge=0, description="numéro de la séance : change l'ordre des exercices")
+                        ) -> ProgrammeNiveau:
+    """404 si le son n'est pas dans le lexique. Les lignes suivent le format du frontend : un exercice par ligne."""
+    langue_valide(langue)
+    cle = parcours.trouver_son(langue, son)
+    if cle is None:
+        raise HTTPException(404, f"son inconnu : {son}")
+    return ProgrammeNiveau(langue=langue, son=parcours.nom(langue, cle), cle=cle, niveau=niveau,
+                           niveaux=parcours.NIVEAUX, lignes=parcours.lignes(langue, cle, niveau, graine))
 
 
 @routeur.get("/voix", summary="Le texte lu par la voix modèle (MP3)",

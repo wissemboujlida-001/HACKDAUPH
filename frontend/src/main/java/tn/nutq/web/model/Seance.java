@@ -12,6 +12,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.IntStream;
 
 /**
@@ -21,6 +22,8 @@ import java.util.stream.IntStream;
  */
 public class Seance implements Serializable {
 
+    /** Devient l'id du feedback envoyé à la fin : relie les vidéos de la bouche à la séance que vérifie l'orthophoniste. */
+    private final String id = UUID.randomUUID().toString();
     private final Programme programme;
     private final Map<Integer, Integer> essaisParEtape = new HashMap<>();
     private final Map<Integer, List<String>> aRevoirParEtape = new HashMap<>();
@@ -124,13 +127,14 @@ public class Seance implements Serializable {
                 essaisParEtape.getOrDefault(etape, 0), aRevoirParEtape.containsKey(etape),
                 aRevoirParEtape.getOrDefault(etape, List.of())));
         }
-        return new FeedbackSeance(LocalDateTime.now(), programme.langue(), programme.son(), lignes);
+        return new FeedbackSeance(id, LocalDateTime.now(), programme.langue(), programme.son(), List.copyOf(lignes), false);
     }
 
     public synchronized List<String> getMotsReussis() { return new ArrayList<>(motsReussis); }
     public synchronized boolean isTerminee() { return terminee; }
     public synchronized Recompense getRecompense() { return recompense; }
     public synchronized void setRecompense(Recompense recompense) { this.recompense = recompense; }
+    public String getId() { return id; }
     public Programme getProgramme() { return programme; }
     public String getLangue() { return programme.langue(); }
 }

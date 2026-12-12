@@ -57,7 +57,7 @@ Depuis la fiche d'un patient, l'orthophoniste ouvre une séance et confirme ou c
 
 - `avisIa` garde l'avis de l'IA, `motsARevoir` contient la décision finale. Conserver les deux permet de mesurer les erreurs de l'IA.
 - Le bilan, les mots à revoir et l'espace parents utilisent toujours `motsARevoir`. Les étoiles de l'enfant ne changent pas.
-- Le bouton « Écouter » est désactivé. Pour l'activer, le back-end doit conserver l'enregistrement du dernier essai analysé de chaque exercice, avec l'accord du parent et une durée limitée.
+- Avec Nutq Plus et l'accord du parent, chaque exercice montre la vidéo de la bouche du dernier essai analysé (voir « Vidéo de la bouche » plus haut). Le back-end devra en limiter la durée de conservation.
 
 ### Avis sur les orthophonistes
 
@@ -167,11 +167,43 @@ La page reçoit ce JSON (classe `ResultatAnalyse`) :
 - L'audio arrive en webm, mp4 ou ogg selon le navigateur. Il faut le convertir si le moteur attend du wav.
 - L'adresse prévue pour le moteur Python est dans `application.properties` (`nutq.ai.engine.url`). Elle n'est pas encore utilisée.
 
+## Moteur IA Python branché (`nutq.moteur.actif=true`)
+
+Le dossier `backend` du dépôt contient le moteur IA (FastAPI). Avec `nutq.moteur.actif=true`, quatre classes du
+dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux autres services :
+
+| Classe | Route du moteur | Rôle |
+|---|---|---|
+| `AnalyseVocaleMoteur` | `POST /analyser` | vraie analyse de la voix ; fautes dites à l'enfant (`messagesFautes`) ; vidéo YouTube (`videoConseil`) pour Nutq Plus seulement |
+| `PropositionMoteur` | `GET /propositions` | mots, syllabes et phrases du lexique vérifié à la main |
+| `ProgrammeMoteur` + `Parcours` | `GET /parcours`, `GET /parcours/sons` | séances par niveaux : 1 syllabes, 2 mots, 3 phrases ; 80 % de mots réussis ouvre le niveau suivant, puis le son suivant |
+| `MoteurClient` | — | les appels HTTP, avec l'en-tête `X-Cle-Serveur` si `nutq.moteur.cle` est défini |
+
+- **Lancer :** `backend\lancer_api.bat` (port 8000), puis dans VS Code « Lancer Nutq avec le moteur IA ».
+- **Niveaux :** le parent choisit le son (formule gratuite) et l'enfant repart du niveau 1. Les mots choisis par
+  l'orthophoniste passent toujours avant le parcours. La carte et le bilan de l'enfant affichent le niveau.
+- **Moteur arrêté :** l'analyse répond 503 (la page propose de réessayer, aucun faux résultat) ; les programmes et
+  les propositions reviennent à la démonstration.
+- **Tests :** `MoteurTest` lance un faux moteur sur un port libre et vérifie tout le parcours.
+
+### Vidéo de la bouche (Nutq Plus, avec l'accord écrit du parent)
+
+- Le parent donne ou retire son accord sur sa page (`POST /parents/enfants/{id}/video-bouche`, `AccordsVideo`).
+  Retirer l'accord supprime toutes les vidéos de l'enfant.
+- Avec l'accord, la page d'exercice ouvre la caméra (`static/nutq/enregistreur`, MediaPipe dans `static/nutq/face_mesh`) :
+  seule la bouche est filmée, pendant que l'enfant parle. La vidéo part avec l'audio vers `POST /api/analyser-audio`
+  (champ `video`) ; seul l'audio va au moteur.
+- `VideosBouche` garde la vidéo du dernier essai analysé de chaque exercice dans `nutq.videos.dossier`
+  (`data/videos-bouche`, ignoré par Git), rangée par patient et par séance (l'id de `Seance` devient celui du feedback).
+- L'orthophoniste la regarde sur « Vérifier la séance » (`GET /orthophoniste/patients/{id}/seances/{seance}/videos/{n}`).
+- À faire par le back-end : conserver l'accord (date et texte), limiter la durée de conservation des vidéos.
+
 ## Appels faits par les pages
 
 | Adresse | Paramètres | Réponse |
 |---|---|---|
-| `POST /api/analyser-audio` | `audio` (fichier), `etape` | JSON ci-dessus |
+| `POST /api/analyser-audio` | `audio` (fichier), `etape`, `video` (facultatif : la bouche, Nutq Plus avec accord) | JSON ci-dessus, plus `messagesFautes` et `videoConseil` |
+| `POST /parents/enfants/{id}/video-bouche` | `accord` (`true` ou `false`) | Retour à la page (Nutq Plus) |
 | `POST /orthophoniste/propositions` | `langue`, `son`, `type` (`mots` ou `phrases`) | Liste JSON de lignes |
 | `POST /connexion` | `identifiant`, `motDePasse`, `espace` | Ouvre l'espace du compte, ou retour avec une erreur |
 | `POST /inscription` | `nom`, `identifiant`, `motDePasse`, `espace` (`parent` ou `orthophoniste`) | Inscription de l'enfant ou profil, ou retour avec une erreur |
