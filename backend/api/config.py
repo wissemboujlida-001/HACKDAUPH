@@ -22,3 +22,11 @@ ORIGINES_FRONTEND = [o.strip() for o in os.environ.get(
 TAILLE_MAX_AUDIO = 15 * 1024 * 1024      # 15 Mo
 TAILLE_MAX_VIDEO = 30 * 1024 * 1024      # 30 Mo
 LANGUES = ("fr", "ar")
+
+# Clé partagée entre Spring Boot et ce moteur (en-tête « X-Cle-Serveur »). Si elle est définie, seules les
+# requêtes qui la portent sont acceptées : les offres payantes ne peuvent pas être contournées depuis le navigateur.
+CLE_SERVEUR = os.environ.get("NUTQ_CLE_SERVEUR", "")
+
+# Offres : « gratuite » = exercices, niveaux, fautes affichées, nouvel essai ;
+#          « payante » = en plus, vidéo YouTube de correction, vidéo de la bouche, suivi par un orthophoniste.
+OFFRES = {"gratuite": "gratuite", "payante": "payante", "premium": "payante"}

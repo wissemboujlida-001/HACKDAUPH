@@ -595,6 +595,11 @@ def test_api_details_pour_le_suivi(monkeypatch):
     r = client.post("/analyser", files={"audio": ("a.webm", b"x", "audio/webm")},
                     data={"langue": "fr", "mots": '["chat"]', "etape": "1", "essai": "1"})
     assert r.status_code == 200, r.text
+    gratuit = r.json()                                                       # offre gratuite : les fautes, pas de vidéo
+    assert gratuit["offre"] == "gratuite" and gratuit["videoConseil"] is None
+    assert gratuit["messagesFautes"] == ["Dans « chat », tu as dit « s » au lieu de « ch »."]
+    r = client.post("/analyser", files={"audio": ("a.webm", b"x", "audio/webm")},
+                    data={"langue": "fr", "mots": '["chat"]', "offre": "payante"})
     j = r.json()
     assert j["motsStatuts"] == ["erreur"] and j["erreurDetectee"]          # l'existant ne change pas
     mot = j["details"][0]
@@ -603,6 +608,9 @@ def test_api_details_pour_le_suivi(monkeypatch):
     assert (f["son"], f["lettre"], f["sonDit"], f["lettreDite"], f["operation"], f["position"]) == \
         ("ʃ", "ch", "s", "s", "substitution", 0)
     assert j["videoConseil"]["idYoutube"] == "nUu2udV0PKU" and j["videoConseil"]["urlIntegration"].endswith("nUu2udV0PKU")
+    assert j["details"][0]["fautes"][0]["message"] == gratuit["messagesFautes"][0]
+    assert client.post("/analyser", files={"audio": ("a.webm", b"x", "audio/webm")},
+                       data={"langue": "fr", "mots": '["chat"]', "offre": "vip"}).status_code == 422
 
 
 def test_api_parcours_complet(monkeypatch, tmp_path):
@@ -611,23 +619,28 @@ def test_api_parcours_complet(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "DOSSIER_ENFANTS", tmp_path)
     client = _api_sans_modele(monkeypatch, ["s", "a"])
     s = client.post("/patients/lina/seances").json()["seance"]
-    essai = lambda video: client.post(f"/patients/lina/seances/{s}/essais",
-                                      files={"audio": ("v.wav", b"x", "audio/wav"),
-                                             **({"video": ("b.webm", b"\x1aE\xdf\xa3video", "video/webm")} if video else {})},
-                                      data={"langue": "fr", "mots": '["chat"]', "son": "ʃ"})
+    essai = lambda video, offre="payante": client.post(
+        f"/patients/lina/seances/{s}/essais",
+        files={"audio": ("v.wav", b"x", "audio/wav"),
+               **({"video": ("b.webm", b"\x1aE\xdf\xa3video", "video/webm")} if video else {})},
+        data={"langue": "fr", "mots": '["chat"]', "son": "ʃ", "offre": offre})
     r = essai(True).json()                                                   # pas encore d'accord : vidéo refusée
     assert r["essai"] == 1 and not r["videoEnregistree"] and "accord" in r["raisonVideo"]
     assert client.post("/patients/lina/accord-video", json={"donnePar": "Mme B.", "accordEcrit": True}).json()["accord"]
+    r = essai(True, "gratuite").json()                                      # offre gratuite : jamais de vidéo
+    assert r["essai"] == 2 and not r["videoEnregistree"] and "payante" in r["raisonVideo"] and r["videoConseil"] is None
     r = essai(True).json()
-    assert r["essai"] == 2 and r["videoEnregistree"]
+    assert r["essai"] == 3 and r["videoEnregistree"] and r["videoConseil"]
     seances = client.get("/patients/lina/seances").json()
-    nom = seances[0]["essais"][1]["video"]
+    nom = seances[0]["essais"][2]["video"]
     assert client.get(f"/patients/lina/videos/{nom}").content == b"\x1aE\xdf\xa3video"
     bilan = client.get("/patients/lina/bilan").json()
     ch = bilan["lettresDifficiles"][0]
-    assert (ch["lettre"], ch["dite"], ch["fausse"], ch["aLaPlace"][0]["lettre"]) == ("ch", 2, 2, "s")
-    assert bilan["fautesFrequentes"][0]["fois"] == 2
-    assert client.post(f"/patients/lina/seances/{s}/terminer").json()["nbEssais"] == 2
+    assert (ch["lettre"], ch["dite"], ch["fausse"], ch["aLaPlace"][0]["lettre"]) == ("ch", 3, 3, "s")
+    assert bilan["fautesFrequentes"][0]["fois"] == 3
+    chat = bilan["motsDifficiles"][0]
+    assert (chat["mot"], chat["dit"], chat["rate"], chat["fautes"][0]["lettre"], chat["fautes"][0]["fois"]) == ("chat", 3, 3, "ch", 3)
+    assert client.post(f"/patients/lina/seances/{s}/terminer").json()["nbEssais"] == 3
     assert essai(False).status_code == 409                                  # séance terminée
     assert client.delete("/patients/lina/videos").json()["supprimees"] == 1
     assert client.get(f"/patients/lina/videos/{nom}").status_code == 404
@@ -655,3 +668,11 @@ def test_api_pour_spring_boot(monkeypatch):
     ch = b["lettresDifficiles"][0]
     assert (b["nbSeances"], ch["lettre"], ch["dite"], ch["fausse"], ch["aLaPlace"][0]["lettre"]) == (2, "ch", 2, 2, "s")
     assert b["fautesFrequentes"][0]["fois"] == 2 and b["fautesFrequentes"][0]["mots"] == ["chat"]
+    m = b["motsDifficiles"][0]
+    assert (m["mot"], m["dit"], m["rate"], m["reussite"], m["fautes"][0]["lettreDite"]) == ("chat", 2, 2, 0, "s")
+    # clé partagée entre Spring Boot et le moteur : sans elle, le navigateur ne peut pas appeler l'API
+    from api import config
+    monkeypatch.setattr(config, "CLE_SERVEUR", "spring")
+    assert client.post("/bilan", json={"essais": essais}).status_code == 401
+    assert client.post("/bilan", json={"essais": essais}, headers={"X-Cle-Serveur": "spring"}).status_code == 200
+    assert client.get("/sante").status_code == 200

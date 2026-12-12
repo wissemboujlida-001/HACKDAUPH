@@ -30,6 +30,25 @@ Navigateur (pages Thymeleaf, exercice.js)  ──►  Spring Boot (comptes, pati
 Spring Boot garde les données ; le moteur Python **analyse et oublie** (routes « sans mémoire »).
 Un mode autonome (le Python garde aussi les séances : routes `/patients/...`) existe pour la démo.
 
+## Offres : gratuite et payante
+
+Spring Boot sait si le parent est abonné ; il l'indique au moteur avec le champ **`offre`**
+(`gratuite` par défaut, ou `payante`). Le moteur ne renvoie que ce que l'offre permet.
+
+| Service | Gratuite | Payante | Où |
+|---|:---:|:---:|---|
+| Exercices, niveaux, étoiles, nouvel essai jusqu'à réussir | ✅ | ✅ | Spring Boot (programme, étapes, `etoiles`) |
+| Savoir ses fautes : statut par mot + chaque faute expliquée (« Dans « chat », tu as dit « s » au lieu de « ch ». ») | ✅ | ✅ | `/analyser` → `motsStatuts`, `messagesFautes`, `details` |
+| Astuce pour placer la bouche (`astuceTactile`) | ✅ | ✅ | `/analyser` |
+| **Vidéo YouTube** qui corrige la faute | — | ✅ | `/analyser` → `videoConseil` (null en gratuite) |
+| **Vidéo de la bouche** pendant la prononciation (avec l'accord du parent) | — | ✅ | enregistreur dans la page → Spring Boot la garde |
+| **Suivi par un orthophoniste** : vidéos, statistiques des fautes **par mot** et **par lettre**, progrès | — | ✅ | Spring Boot (comptes) + `POST /bilan` → `motsDifficiles`, `lettresDifficiles` |
+
+Important : c'est **Spring Boot** qui décide de l'offre. Pour qu'un navigateur ne puisse pas demander
+`offre=payante` lui-même, le moteur ne doit être appelé **que par Spring Boot** : lancer l'API sur
+`127.0.0.1` (c'est le cas de `lancer_api.bat`) et définir `NUTQ_CLE_SERVEUR` ; Spring Boot envoie alors
+l'en-tête `X-Cle-Serveur` à chaque appel (sinon : 401). `/sante`, `/docs` et `/static/` restent libres.
+
 ## Les routes utilisées par le frontend Spring Boot
 
 | Appel du frontend (Spring Boot) | Route Python | Rôle |
@@ -51,6 +70,7 @@ Un mode autonome (le Python garde aussi les séances : routes `/patients/...`) e
 | `langue` | `fr` ou `ar` |
 | `mots` | liste JSON des mots attendus, dans l'ordre : `["Le","chat","dort"]` (sans les `/` ni les `( )` du programme) |
 | `etape`, `essai` | entiers à partir de 1 (le message change au 2ᵉ essai) |
+| `offre` | `gratuite` (par défaut) ou `payante` : la vidéo YouTube n'est renvoyée qu'en `payante` |
 
 Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au navigateur, et **garde le champ
 `details`** de chaque essai : c'est ce qu'il renverra à `/bilan`.
@@ -59,6 +79,7 @@ Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au na
 
 ```json
 {
+  "offre": "payante",
   "confiance": 0.91,
   "motsStatuts": ["erreur"],
   "feedbackMessage": "Attention, regarde bien le mot « chat ».",
@@ -68,8 +89,10 @@ Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au na
     "mot": "chat", "statut": "erreur", "motSaute": false,
     "sonsAttendus": ["ʃ", "a"], "entendu": ["s", "a"],
     "fautes": [{"son": "ʃ", "lettre": "ch", "sonDit": "s", "lettreDite": "s",
-                "operation": "substitution", "typeErreur": "ch → s (langue trop en avant)", "position": 0}]
+                "operation": "substitution", "typeErreur": "ch → s (langue trop en avant)", "position": 0,
+                "message": "Dans « chat », tu as dit « s » au lieu de « ch »."}]
   }],
+  "messagesFautes": ["Dans « chat », tu as dit « s » au lieu de « ch »."],
   "videoConseil": {
     "idYoutube": "nUu2udV0PKU", "url": "https://www.youtube.com/watch?v=nUu2udV0PKU",
     "urlIntegration": "https://www.youtube-nocookie.com/embed/nUu2udV0PKU",
@@ -79,7 +102,8 @@ Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au na
 }
 ```
 
-- Afficher : `feedbackMessage`, le mot en couleurs (`details[].fautes[].position` dans `sonsAttendus`),
+- Offre gratuite : `videoConseil` vaut toujours `null` ; tout le reste est là (l'enfant sait ses fautes).
+- Afficher : `feedbackMessage`, `messagesFautes` (une ligne par faute), le mot en couleurs (`details[].fautes[].position` dans `sonsAttendus`),
   `astuceTactile`, puis la vidéo : `<iframe src="{videoConseil.urlIntegration}">` (null s'il n'y a pas de
   vidéo vraiment adaptée : ne rien afficher dans ce cas).
 - `operation` : `substitution` (une autre lettre dite), `oubli` (`sonDit` = null), `ajout` (`son` = null).
@@ -92,13 +116,18 @@ En mode autonome, la réponse d'un essai (`/patients/.../essais`) contient en pl
 { "essais": [ { "langue": "fr", "seance": "2026-12-12T10:15", "details": [ ...champ details reçu de /analyser... ] } ] }
 ```
 
-Réponse : `{ "nbSeances", "nbEssais", "lettresDifficiles": [...], "fautesFrequentes": [...] }`
+Réponse : `{ "nbSeances", "nbEssais", "lettresDifficiles": [...], "motsDifficiles": [...], "fautesFrequentes": [...] }`.
+`motsDifficiles[i]` : `{ "mot": "chat", "dit": 9, "rate": 5, "saute": 0, "reussite": 44,
+"fautes": [{ "lettre": "ch", "lettreDite": "s", "operation": "substitution", "fois": 5 }], "debut": 0, "fin": 67 }`
+— les statistiques des fautes **pour chaque mot**, pour l'orthophoniste (offre payante).
 (même forme que plus bas dans « Côté orthophoniste »). Rien n'est gardé côté Python.
 
 ### Exemple Java (Spring Boot 3, `RestClient`)
 
 ```java
-RestClient nutq = RestClient.create("http://localhost:8000");
+RestClient nutq = RestClient.builder().baseUrl("http://127.0.0.1:8000")
+        .defaultHeader("X-Cle-Serveur", cleServeur)              // si NUTQ_CLE_SERVEUR est défini
+        .build();
 
 MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
 form.add("audio", new MultipartInputStreamFileResource(fichier.getInputStream(), fichier.getOriginalFilename()));
@@ -106,6 +135,7 @@ form.add("langue", seance.getLangue());
 form.add("mots", objectMapper.writeValueAsString(motsDeLEtape));   // ["Le","chat","dort"]
 form.add("etape", etape);
 form.add("essai", numeroEssai);
+form.add("offre", parent.isAbonne() ? "payante" : "gratuite");     // décidé par Spring Boot, jamais par le navigateur
 JsonNode resultat = nutq.post().uri("/analyser").contentType(MediaType.MULTIPART_FORM_DATA)
         .body(form).retrieve().body(JsonNode.class);
 // 422 = audio illisible ou sans voix : demander à l'enfant de relire (jamais un faux résultat)
@@ -160,7 +190,16 @@ const resultat = await (await fetch(`${API}/patients/lina_07/seances/${seance}/e
 await fetch(`${API}/patients/lina_07/seances/${seance}/terminer`, { method: "POST" });
 ```
 
-## L'enregistreur de la bouche (à inclure dans le frontend)
+## L'enregistreur de la bouche (offre payante, à inclure dans la page d'exercice)
+
+Seulement si le parent est abonné **et** a donné son accord écrit. La page envoie la vidéo à Spring Boot
+avec l'audio ; Spring Boot la garde pour l'orthophoniste et n'envoie que l'audio au moteur.
+Pour la démo sur un seul ordinateur, la page peut charger le script depuis l'API (CORS autorise
+`localhost:8080`). En production, l'API n'est pas joignable depuis le navigateur : servir les fichiers par
+Spring Boot (copier `backend/static/enregistreur/` dans `static/nutq/enregistreur/` et
+`backend/nutq/composants/camera_bouche/` dans `static/nutq/face_mesh/` : le script trouve le modèle tout seul
+dans le dossier voisin `../face_mesh/`).
+
 
 ```html
 <script src="http://localhost:8000/static/enregistreur/nutq-enregistreur.js"></script>

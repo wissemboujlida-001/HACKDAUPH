@@ -73,6 +73,19 @@ def _feedback(fr: bool, essai: int, mot_fautif: str | None) -> str:
             else f"اِقْتَرَبْتَ! نُعِيدُ كَلِمَةَ « {mot_fautif} ».")
 
 
+def message_faute(mot: str, f: Erreur, langue: str) -> str:
+    """La faute dite simplement à l'enfant, dans sa langue."""
+    a = nom_du_son(f.attendu, langue) if f.attendu else ""
+    e = nom_du_son(f.entendu, langue) if f.entendu else ""
+    if langue == "ar":
+        quoi = (f"نَسِيتَ « {a} »" if f.operation == "oubli" else f"أَضَفْتَ « {e} »" if f.operation == "ajout"
+                else f"قُلْتَ « {e} » بَدَلَ « {a} »")
+        return f"فِي « {mot} »، {quoi}."
+    quoi = (f"tu as oublié « {a} »" if f.operation == "oubli" else f"tu as ajouté « {e} »" if f.operation == "ajout"
+            else f"tu as dit « {e} » au lieu de « {a} »")
+    return f"Dans « {mot} », {quoi}."
+
+
 def details(resultat: ResultatPhrase, mots_api: list[dict], statuts: list[str], langue: str) -> list[MotDetail]:
     """Le détail mot par mot : sons attendus, ce qui a été compris, et chaque faute avec sa lettre."""
     sortie = []
@@ -82,7 +95,8 @@ def details(resultat: ResultatPhrase, mots_api: list[dict], statuts: list[str], 
             sonsAttendus=[s for s in attendu["api"] if normaliser(s, langue)], entendu=list(m.entendu),
             fautes=[FauteDetail(son=f.attendu, lettre=nom_du_son(f.attendu, langue) if f.attendu else None,
                                 sonDit=f.entendu, lettreDite=nom_du_son(f.entendu, langue) if f.entendu else None,
-                                operation=f.operation, typeErreur=f.type_erreur, position=f.position)
+                                operation=f.operation, typeErreur=f.type_erreur, position=f.position,
+                                message=message_faute(m.mot, f, langue))
                     for f in m.fautes]))
     return sortie
 
@@ -104,9 +118,10 @@ def video_conseil(langue: str, mot: ResultatMot | None) -> VideoConseil | None:
     return None
 
 
-def analyser_audio(contenu: bytes, langue: str, mots: list[str], essai: int
+def analyser_audio(contenu: bytes, langue: str, mots: list[str], essai: int, offre: str = "gratuite"
                    ) -> tuple[ReponseAnalyse, ResultatPhrase, list[dict]]:
-    """Décode l'audio (webm, ogg, mp4 ou wav), reconnaît les sons et compare aux mots attendus."""
+    """Décode l'audio (webm, ogg, mp4 ou wav), reconnaît les sons et compare aux mots attendus.
+    Offre gratuite : les fautes. Offre payante : en plus, la vidéo YouTube qui corrige la faute."""
     try:
         wav = convertir_en_wav(contenu)
     except AudioIllisible as exc:
@@ -125,13 +140,16 @@ def analyser_audio(contenu: bytes, langue: str, mots: list[str], essai: int
     fr = langue == "fr"
     statuts: list[Literal["ok", "erreur"]] = ["ok" if m.mot_reussi else "erreur" for m in resultat.mots]
     premier_fautif = next((m for m, s in zip(resultat.mots, statuts) if s == "erreur"), None)
+    det = details(resultat, mots_api, statuts, langue)
     reponse = ReponseAnalyse(
+        offre=offre,
         confiance=round(float(np.mean([s.proba for s in sons])), 3),
         motsStatuts=statuts,
         feedbackMessage=_feedback(fr, essai, premier_fautif.mot if premier_fautif else None),
         astuceTactile=_conseil(premier_fautif.fautes, fr) if premier_fautif else "",
         erreurDetectee=premier_fautif is not None,
-        details=details(resultat, mots_api, statuts, langue),
-        videoConseil=video_conseil(langue, premier_fautif),
+        details=det,
+        messagesFautes=[f.message for m in det for f in m.fautes][:6],
+        videoConseil=video_conseil(langue, premier_fautif) if offre == "payante" else None,
     )
     return reponse, resultat, mots_api

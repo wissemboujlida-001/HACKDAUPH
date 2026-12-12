@@ -7,7 +7,7 @@
  *     maxSecondes: 8,            // arrêt automatique (8 s pour un mot, 20 s pour une phrase)
  *     filmer: true,              // false = micro seul (pas d'accord du parent)
  *     onEnregistrement: ({ audio, video, secondes }) => { ... },  // audio : Blob WAV ; video : Blob webm ou null
- *     api: "http://localhost:8000/" // seulement si ce fichier est copié dans le frontend au lieu d'être chargé depuis l'API
+ *     modele: "/nutq/face_mesh/"   // facultatif : où sont les fichiers face_mesh (par défaut ../face_mesh/)
  *   });
  *   rec.fermer();                // libère la caméra et le micro
  *
@@ -20,8 +20,10 @@
 (function () {
   "use strict";
   const SCRIPT = document.currentScript;
-  const BASE_API = SCRIPT ? new URL("../../", SCRIPT.src).href : "/";            // http://hote:8000/
-  let baseModele = BASE_API + "static/face_mesh/";                                // option « api » pour changer
+  // Les fichiers du modèle de visage sont dans le dossier « face_mesh » voisin de celui de ce script :
+  //   API Python : /static/enregistreur/nutq-enregistreur.js -> /static/face_mesh/
+  //   Spring Boot : /nutq/enregistreur/nutq-enregistreur.js  -> /nutq/face_mesh/
+  let baseModele = SCRIPT ? new URL("../face_mesh/", SCRIPT.src).href : "/static/face_mesh/";
 
   const TEXTES = {
     fr: { pret: "🎥 Appuie et parle", micro: "🎙️ Appuie et parle", stop: "⏹️ J'ai fini",
@@ -132,7 +134,7 @@
   // ---- Un enregistreur dans un élément de la page -------------------------------------------------------------
   function creer(conteneur, options) {
     const o = Object.assign({ langue: "fr", maxSecondes: 8, filmer: true, onEnregistrement: () => {} }, options || {});
-    if (o.api && !detecteurPromesse) baseModele = o.api.replace(/\/?$/, "/") + "static/face_mesh/";   // fichier copié dans le frontend
+    if (o.modele && !detecteurPromesse) baseModele = o.modele.replace(/\/?$/, "/");   // autre emplacement du modèle
     const T = TEXTES[o.langue] || TEXTES.fr;
     conteneur.innerHTML = `
       <div class="nutq-rec" dir="${o.langue === "ar" ? "rtl" : "ltr"}" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;font-family:system-ui,sans-serif">
