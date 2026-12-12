@@ -161,6 +161,52 @@ def fautes_frequentes(seances: list["Seance"]) -> list[dict]:
                   key=lambda c: -c["fois"])
 
 
+_PONCTUATION = ".,;:!?؟،«»\"'()[]"
+
+
+def _mot_propre(mot: str) -> str:
+    return mot.strip(_PONCTUATION + " ").strip()
+
+
+def bilan_des_mots(seances: list["Seance"]) -> list[dict]:
+    """Pour l'orthophoniste : chaque mot dit, combien de fois il a été raté, quelles fautes l'enfant y fait
+    (« ch » dit « s »), combien de fois il a été sauté en lisant, et l'évolution première -> dernière séance."""
+    par_mot: dict[tuple, dict] = {}
+    for numero, s in enumerate([s for s in seances if s.essais], start=1):
+        for e in s.essais:
+            mots = [m for m in (_mot_propre(x) for x in e.texte.split()) if m]
+            rates: dict[str, list[dict]] = defaultdict(list)
+            sautes = set()
+            for d in e.details:
+                m = _mot_propre(d.get("mot") or "")
+                if d.get("operation") == "saute":
+                    sautes.add(m)
+                elif m:
+                    rates[m].append(d)
+            for m in dict.fromkeys(mots):                       # chaque mot une fois par essai
+                b = par_mot.setdefault((e.langue, m), {"langue": e.langue, "mot": m, "dit": 0, "rate": 0, "saute": 0,
+                                                       "confusions": Counter(), "par_seance": defaultdict(lambda: [0, 0])})
+                b["dit"] += 1
+                b["par_seance"][numero][1] += 1
+                if m in sautes:
+                    b["saute"] += 1
+                if rates.get(m) or m in sautes:
+                    b["rate"] += 1
+                    b["par_seance"][numero][0] += 1
+                for d in rates.get(m, []):
+                    b["confusions"][(d.get("attendu"), d.get("entendu"), d.get("operation"))] += 1
+    lignes = []
+    for b in par_mot.values():
+        vues = sorted(n for n, (_, t) in b["par_seance"].items() if t)
+        taux = lambda n: round(100 * (1 - b["par_seance"][n][0] / b["par_seance"][n][1]))
+        lignes.append({"langue": b["langue"], "mot": b["mot"], "dit": b["dit"], "rate": b["rate"], "saute": b["saute"],
+                       "reussite": round(100 * (1 - b["rate"] / b["dit"])),
+                       "confusions": [{"attendu": a, "entendu": e, "operation": o, "fois": n}
+                                      for (a, e, o), n in b["confusions"].most_common()],
+                       "debut": taux(vues[0]), "fin": taux(vues[-1]), "nb_seances": len(vues)})
+    return sorted(lignes, key=lambda l: (-l["rate"], l["reussite"], -l["dit"]))
+
+
 class Suivi:
     """Toutes les séances d'un patient."""
 

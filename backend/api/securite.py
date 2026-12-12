@@ -42,3 +42,14 @@ def langue_valide(langue: str) -> str:
     if langue not in config.LANGUES:
         raise HTTPException(422, "langue doit être 'fr' ou 'ar'")
     return langue
+
+
+def offre_valide(offre: str) -> str:
+    """« gratuite » (par défaut) ou « payante » — décidée par Spring Boot selon l'abonnement du parent."""
+    if offre not in config.OFFRES:
+        raise HTTPException(422, "offre doit être 'gratuite' ou 'payante'")
+    return config.OFFRES[offre]
+
+
+def payante(offre: str) -> bool:
+    return offre_valide(offre) == "payante"

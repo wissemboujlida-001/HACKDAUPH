@@ -16,6 +16,7 @@ class FauteDetail(BaseModel):
     operation: Literal["substitution", "oubli", "ajout"]
     typeErreur: str = Field(description="ex. « ch → s (langue trop en avant) »")
     position: int = Field(description="place du son dans sonsAttendus, -1 = avant le mot")
+    message: str = Field(description="la faute dite à l'enfant, dans sa langue : « Dans « chat », tu as dit « s » au lieu de « ch ». »")
 
 
 class MotDetail(BaseModel):
@@ -40,13 +41,15 @@ class VideoConseil(BaseModel):
 
 
 class ReponseAnalyse(BaseModel):
+    offre: Literal["gratuite", "payante"] = Field(description="offre appliquée à cette réponse")
     confiance: float = Field(description="confiance moyenne du modèle dans ce qu'il a entendu (0 à 1)")
     motsStatuts: list[Literal["ok", "erreur"]]
     feedbackMessage: str
     astuceTactile: str
     erreurDetectee: bool
     details: list[MotDetail] = []
-    videoConseil: VideoConseil | None = None
+    messagesFautes: list[str] = Field(default=[], description="les fautes à afficher à l'enfant (toutes offres)")
+    videoConseil: VideoConseil | None = Field(default=None, description="offre payante seulement")
 
 
 class ReponseEssai(ReponseAnalyse):
@@ -127,6 +130,20 @@ class FauteFrequente(BaseModel):
     mots: list[str]
 
 
+class MotBilan(BaseModel):
+    """Statistiques d'un mot pour l'orthophoniste : combien de fois dit, raté, et quelles fautes."""
+    langue: str
+    mot: str
+    dit: int
+    rate: int
+    saute: int = Field(description="fois où le mot a été sauté en lisant une phrase")
+    reussite: int = Field(description="pourcentage")
+    fautes: list[dict] = Field(description="[{lettre, lettreDite, operation, fois}] : les fautes faites dans ce mot")
+    debut: int
+    fin: int
+    nbSeances: int
+
+
 class PointProgression(BaseModel):
     seance: str
     son: str
@@ -140,6 +157,7 @@ class Bilan(BaseModel):
     nbEssais: int
     tauxGlobal: float
     lettresDifficiles: list[LettreBilan]
+    motsDifficiles: list[MotBilan]
     fautesFrequentes: list[FauteFrequente]
     progression: list[PointProgression]
 
@@ -190,4 +208,5 @@ class BilanLettres(BaseModel):
     nbSeances: int
     nbEssais: int
     lettresDifficiles: list[LettreBilan]
+    motsDifficiles: list[MotBilan]
     fautesFrequentes: list[FauteFrequente]

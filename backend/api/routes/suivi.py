@@ -12,12 +12,12 @@ from fastapi.responses import FileResponse
 from nutq import camera, youtube
 from nutq.bouche import nom_du_son
 from nutq.phonetics import normaliser
-from nutq.suivi import Essai, Seance, Suivi, bilan_des_lettres, details_fautes, fautes_frequentes, maintenant
+from nutq.suivi import Essai, Seance, Suivi, details_fautes, maintenant
 
-from .. import config, moteur
-from ..modeles import (Accord, Bilan, ChoixVideo, DemandeAccord, EssaiSuivi, FauteFrequente, LettreBilan, Notes,
+from .. import bilans, config, moteur
+from ..modeles import (Accord, Bilan, ChoixVideo, DemandeAccord, EssaiSuivi, Notes,
                        PatientResume, PointProgression, ReponseEssai, ResumeSeance, SeanceCreee, SeanceSuivi)
-from ..securite import langue_valide, orthophoniste, patient_valide, seance_valide, video_valide
+from ..securite import langue_valide, offre_valide, orthophoniste, patient_valide, seance_valide, video_valide
 
 routeur = APIRouter(tags=["Suivi des patients"])
 ORTHO = [Depends(orthophoniste)]
@@ -72,8 +72,10 @@ async def envoyer_essai(patient: str, seance: str,
                         langue: str = Form(...), mots: str = Form(..., description='liste JSON, ex. ["chat"]'),
                         son: str = Form("", description="son travaillé (API), ex. « ʃ »"),
                         niveau: str = Form("mot", description="syllabe | mot | phrase"),
-                        texte: str = Form("", description="texte affiché (par défaut : les mots)")) -> ReponseEssai:
+                        texte: str = Form("", description="texte affiché (par défaut : les mots)"),
+                        offre: str = Form("gratuite", description="gratuite | payante")) -> ReponseEssai:
     langue_valide(langue)
+    offre = offre_valide(offre)
     sv = _suivi(patient)
     s = _seance(sv, seance)
     if s.terminee:
@@ -83,11 +85,13 @@ async def envoyer_essai(patient: str, seance: str,
         raise HTTPException(413, "audio trop gros")
     liste = moteur.liste_mots(mots)
     numero = len(s.essais) + 1
-    reponse, resultat, mots_api = moteur.analyser_audio(contenu, langue, liste, numero)
+    reponse, resultat, mots_api = moteur.analyser_audio(contenu, langue, liste, numero, offre)
 
-    # la vidéo de la bouche : seulement avec l'accord écrit du parent
+    # la vidéo de la bouche : offre payante, et seulement avec l'accord écrit du parent
     nom_video, enregistree, raison = "", False, ""
-    if video is not None:
+    if video is not None and offre != "payante":
+        raison = "vidéo de la bouche : offre payante seulement"
+    elif video is not None:
         octets = await video.read()
         if not octets:
             raison = "vidéo vide"
@@ -168,24 +172,15 @@ def notes(patient: str, seance: str, corps: Notes) -> SeanceSuivi:
 
 
 @routeur.get("/patients/{patient}/bilan", response_model=Bilan, dependencies=ORTHO,
-             summary="Progrès, lettres difficiles et fautes les plus fréquentes")
+             summary="Progrès, lettres et mots difficiles, fautes les plus fréquentes")
 def bilan(patient: str) -> Bilan:
     sv = _suivi(patient)
     toutes = [s for s in sv.seances() if s.essais]
     essais = [e for s in toutes for e in s.essais]
-    lettres = [LettreBilan(langue=b["langue"], son=b["son"], lettre=nom_du_son(b["son"], b["langue"]),
-                           dite=b["essais"], fausse=b["fautes"], reussite=b["reussite"],
-                           aLaPlace=[{"son": x, "lettre": nom_du_son(x, b["langue"]), "fois": n} for x, n in b["a_la_place"]],
-                           oubliee=b["oublis"], mots=b["mots"], debut=b["debut"], fin=b["fin"], nbSeances=b["nb_seances"])
-               for b in bilan_des_lettres(toutes)]
-    fautes = [FauteFrequente(langue=c["langue"], son=c["attendu"], sonDit=c["entendu"], operation=c["operation"] or "",
-                             lettre=nom_du_son(c["attendu"], c["langue"]) if c["attendu"] else None,
-                             lettreDite=nom_du_son(c["entendu"], c["langue"]) if c["entendu"] else None,
-                             typeErreur=c["type"] or "", fois=c["fois"], mots=c["mots"])
-              for c in fautes_frequentes(toutes)]
     return Bilan(patient=patient, nbSeances=len(toutes), nbEssais=len(essais),
                  tauxGlobal=round(sum(e.resultat == "reussi" for e in essais) / len(essais), 3) if essais else 0.0,
-                 lettresDifficiles=lettres, fautesFrequentes=fautes,
+                 lettresDifficiles=bilans.lettres(toutes), motsDifficiles=bilans.mots(toutes),
+                 fautesFrequentes=bilans.fautes(toutes),
                  progression=[PointProgression(**p) for p in sv.progression()])
 
 

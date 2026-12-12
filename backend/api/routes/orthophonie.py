@@ -1,15 +1,17 @@
 """Routes sans mémoire pour un serveur qui garde lui-même les données (le Spring Boot du frontend) :
 - /propositions : mots, syllabes ou phrases à proposer à l'orthophoniste pour un son ;
-- /bilan : lettres difficiles et fautes fréquentes, calculées à partir des essais que le serveur a gardés."""
+- /bilan : lettres difficiles, mots difficiles et fautes fréquentes, calculés à partir des essais gardés
+  par le serveur (offre payante : suivi par l'orthophoniste)."""
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 
 from nutq.bouche import nom_du_son
 from nutq.lexique import charger
-from nutq.suivi import Essai, Seance, bilan_des_lettres, fautes_frequentes
+from nutq.suivi import Essai, Seance
 
-from ..modeles import BilanLettres, DemandeBilan, FauteFrequente, LettreBilan
+from .. import bilans
+from ..modeles import BilanLettres, DemandeBilan
 from ..securite import langue_valide
 
 routeur = APIRouter(tags=["Orthophonie (sans mémoire)"])
@@ -41,7 +43,7 @@ def propositions(langue: str, son: str = Query(..., description="« ch », « ʃ
 
 
 @routeur.post("/bilan", response_model=BilanLettres,
-              summary="Lettres difficiles et fautes fréquentes à partir des essais gardés par le serveur")
+              summary="Lettres et mots difficiles, fautes fréquentes, à partir des essais gardés par le serveur")
 def bilan(demande: DemandeBilan) -> BilanLettres:
     """Envoyer, pour chaque essai gardé, le champ `details` reçu de /analyser (+ langue et séance).
     Rien n'est gardé ici : le calcul est fait puis oublié."""
@@ -64,15 +66,5 @@ def bilan(demande: DemandeBilan) -> BilanLettres:
         s.essais.append(Essai(e.seance, e.langue, "", "mot", " ".join(m.mot for m in e.details), resultat,
                               sons=sons, details=det))
     seances = [par_seance[k] for k in sorted(par_seance)]
-    lettres = [LettreBilan(langue=b["langue"], son=b["son"], lettre=nom_du_son(b["son"], b["langue"]),
-                           dite=b["essais"], fausse=b["fautes"], reussite=b["reussite"],
-                           aLaPlace=[{"son": x, "lettre": nom_du_son(x, b["langue"]), "fois": n} for x, n in b["a_la_place"]],
-                           oubliee=b["oublis"], mots=b["mots"], debut=b["debut"], fin=b["fin"], nbSeances=b["nb_seances"])
-               for b in bilan_des_lettres(seances)]
-    fautes = [FauteFrequente(langue=c["langue"], son=c["attendu"], sonDit=c["entendu"], operation=c["operation"] or "",
-                             lettre=nom_du_son(c["attendu"], c["langue"]) if c["attendu"] else None,
-                             lettreDite=nom_du_son(c["entendu"], c["langue"]) if c["entendu"] else None,
-                             typeErreur=c["type"] or "", fois=c["fois"], mots=c["mots"])
-              for c in fautes_frequentes(seances)]
-    return BilanLettres(nbSeances=len(seances), nbEssais=len(demande.essais), lettresDifficiles=lettres,
-                        fautesFrequentes=fautes)
+    return BilanLettres(nbSeances=len(seances), nbEssais=len(demande.essais), lettresDifficiles=bilans.lettres(seances),
+                        motsDifficiles=bilans.mots(seances), fautesFrequentes=bilans.fautes(seances))
