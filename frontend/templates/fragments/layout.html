@@ -22,7 +22,7 @@
 
 <body>
 
-<!-- centre : contenu optionnel (ex. la progression), ~{} si vide. lien : 'accueil', 'patients' (fiche d'un patient), 'parents' (inscription), 'carte' (pendant un exercice) ou 'aucun' -->
+<!-- centre : contenu optionnel (ex. la progression), ~{} si vide. lien : 'accueil', 'patients' (fiche d'un patient), 'parents' (inscription), 'orthophonistes' (avis sur l'un d'eux), 'carte' (pendant un exercice) ou 'aucun' -->
 <header th:fragment="entete(centre, lien)" id="entete-nutq"
         class="bg-white border-b border-slate-200 print:hidden">
     <div class="max-w-5xl mx-auto px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-x-4 gap-y-3">
@@ -39,6 +39,10 @@
         <a th:if="${lien == 'parents'}" th:href="@{/parents}"
            class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-full text-sm transition">
             ← Espace parents
+        </a>
+        <a th:if="${lien == 'orthophonistes'}" th:href="@{/parents/orthophonistes}"
+           class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-full text-sm transition">
+            ← Orthophonistes
         </a>
         <a th:if="${lien == 'patients'}" th:href="@{/orthophoniste}"
            class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-full text-sm transition">
@@ -126,7 +130,7 @@
 
 <footer th:fragment="pied" class="text-center px-4 py-5 text-xs text-slate-500">
     Aucun chronomètre • À chaque enfant son propre rythme.<br>
-    Version de démonstration : l'analyse de la voix et le suivi sont simulés.
+    Version de démonstration : l'analyse de la voix, le suivi, les avis et les profils sont simulés.
 </footer>
 
 </body>

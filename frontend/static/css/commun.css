@@ -36,6 +36,22 @@ h1, h2, h3, .titre-jeu, .btn-jeu { font-family: 'Baloo Bhaijaan 2', 'Lexend', sa
 .btn-jeu:hover, .espace-enfant:hover .btn-jeu { background: #0B6570; }
 .btn-jeu:active, .espace-enfant:active .btn-jeu { transform: translateY(4px); box-shadow: 0 0 0 #0A434C; }
 
+/* Avis sur les orthophonistes. --note : moyenne de 0 à 5, les étoiles se remplissent en partie */
+.note { display: inline-block; font-size: 1.25rem; line-height: 1.2; color: transparent; white-space: nowrap;
+    background: linear-gradient(90deg, #D97706 calc(var(--note) * 20%), #CBD5E1 0); -webkit-background-clip: text; background-clip: text; }
+.note.grande { font-size: 1.75rem; }
+.rang { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 3.25rem; height: 3.25rem; border-radius: 50%;
+    background: #E2E8F0; color: #334155; font-family: 'Baloo Bhaijaan 2', 'Lexend', sans-serif; font-weight: 800; font-size: 1.2rem; }
+.rang.premier { background: #FDBF44; color: #0A434C; }
+.notation { display: inline-flex; }
+.notation label { position: relative; padding: 0 .2rem; font-size: 2.75rem; line-height: 1; color: #CBD5E1; cursor: pointer; }
+.notation input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+/* L'étoile choisie et toutes celles d'avant */
+.notation label:has(input:checked), .notation label:has(~ label input:checked) { color: #D97706; }
+.notation:hover label { color: #CBD5E1; }
+.notation label:hover, .notation label:has(~ label:hover) { color: #F59E0B; }
+.notation label:has(input:focus-visible) { outline: 3px solid #0E7C87; border-radius: .5rem; }
+
 /* Accueil */
 .espace-enfant { display: flex; align-items: center; gap: 1.5rem; padding: 1.5rem; background: #D5F1F2; border: 3px solid #6FC9CF; border-radius: 2rem; transition: border-color .15s; }
 .espace-enfant:hover { border-color: #0E7C87; }

@@ -13,13 +13,28 @@
                     <h1 class="text-2xl md:text-3xl font-extrabold">Mes patients</h1>
                 </div>
             </div>
-            <form th:action="@{/deconnexion}" method="post">
+            <form th:action="@{/deconnexion}" method="post" class="flex flex-wrap gap-2">
+                <a th:href="@{/orthophoniste/ajout}" class="bg-marque-600 hover:bg-marque-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition">+ Ajouter un patient</a>
+                <a th:href="@{/orthophoniste/profil}" class="bg-white border border-marque-300 hover:bg-marque-50 text-marque-800 font-bold py-2.5 px-5 rounded-xl text-sm transition">Mon profil</a>
                 <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-xl text-sm transition">Se déconnecter</button>
             </form>
         </div>
 
+        <p th:if="${reputation == null}" class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-5">
+            <strong>Votre profil est vide.</strong> Les parents ne peuvent pas encore vous choisir.
+            <a th:href="@{/orthophoniste/profil}" class="font-bold underline">Remplir mon profil</a>
+        </p>
+        <a th:if="${reputation != null}" th:href="@{/orthophoniste/avis}"
+           class="flex flex-wrap justify-between items-center gap-3 bg-white p-5 rounded-2xl border-2 border-slate-200 hover:border-marque-500 transition">
+            <span class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <strong>Avis des parents</strong>
+                <span th:replace="~{fragments/avis :: moyenne(${reputation})}"></span>
+            </span>
+            <span class="text-sm font-bold text-marque-700">Lire et répondre →</span>
+        </a>
+
         <p th:if="${#lists.isEmpty(patients)}" class="bg-white p-6 rounded-2xl border border-slate-200 text-slate-600">
-            Aucun patient n'est encore relié à votre compte.
+            Aucun patient n'est encore relié à votre compte. Cliquez sur « Ajouter un patient » pour commencer.
         </p>
 
         <ul class="grid gap-4 md:grid-cols-2">
@@ -31,6 +46,7 @@
                             <span class="text-sm text-slate-600 whitespace-nowrap" th:text="|${r.patient.age} ans|">7 ans</span></span>
                         <span th:if="${r.nonLus > 0}" th:text="|${r.nonLus} ${r.nonLus > 1 ? 'nouveaux feedbacks' : 'nouveau feedback'}|"
                               class="bg-marque-600 text-white text-xs font-bold px-3 py-1 rounded-full">1 nouveau feedback</span>
+                        <span th:if="${r.attendParent}" class="bg-amber-100 text-amber-900 text-xs font-bold px-3 py-1 rounded-full">En attente du parent</span>
                     </span>
                     <span class="block text-sm text-slate-600" th:if="${r.derniere == null}">Pas encore de séance</span>
                     <span class="block text-sm text-slate-600" th:if="${r.derniere != null}">

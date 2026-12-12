@@ -32,9 +32,10 @@
             </p>
             <button type="submit" class="w-full bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3 rounded-xl transition">Se connecter</button>
 
-            <p th:if="${espace == 'parent'}" class="text-center text-sm mt-5">Pas encore de compte ?
-                <a th:href="@{/inscription}" class="font-bold text-marque-700 underline">Créer un compte parent</a>
-            </p>
+            <div class="text-center text-sm mt-6">Pas encore de compte ?
+                <a th:if="${espace == 'parent'}" th:href="@{/inscription}" class="block w-full text-center border-2 border-marque-600 text-marque-700 hover:bg-marque-50 font-extrabold py-3 rounded-xl transition mt-2">Créer un compte parent</a>
+                <a th:if="${espace == 'orthophoniste'}" th:href="@{/inscription(espace='orthophoniste')}" class="block w-full text-center border-2 border-marque-600 text-marque-700 hover:bg-marque-50 font-extrabold py-3 rounded-xl transition mt-2">Créer un compte orthophoniste</a>
+            </div>
             <p class="text-center text-sm mt-5">
                 <a th:if="${espace == 'parent'}" th:href="@{/connexion(espace='orthophoniste')}" class="font-bold text-marque-700 underline">Je suis orthophoniste</a>
                 <a th:if="${espace == 'orthophoniste'}" th:href="@{/connexion(espace='parent')}" class="font-bold text-marque-700 underline">Je suis un parent</a>

@@ -8,6 +8,7 @@
     <main class="max-w-3xl w-full mx-auto px-4 my-auto py-8">
         <div class="text-center mb-7">
             <h1 class="text-4xl md:text-5xl font-extrabold">Bien prononcer, en jouant</h1>
+            <p class="inline-block bg-amber-100 text-amber-900 font-bold px-4 py-1 rounded-full mt-3">Pour les enfants de 6 à 12 ans</p>
             <p th:if="${joueur == null}" class="text-lg text-slate-600 mt-2">Qui es-tu ?</p>
             <p th:if="${joueur != null}" class="text-lg text-slate-600 mt-2">Bonjour <bdi class="font-bold text-slate-800" th:text="${joueur.prenom}">Lina</bdi> !</p>
         </div>

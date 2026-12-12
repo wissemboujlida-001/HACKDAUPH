@@ -7,6 +7,14 @@ html { scroll-padding-top: 5rem; }
 .apercu .muette { color: #94A3B8; font-weight: 400; }
 .apercu .illisible { color: #BE123C; text-decoration: underline wavy; }
 
+/* Cases à cocher du profil */
+.puce { position: relative; cursor: pointer; }
+.puce input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.puce span { display: block; padding: .5rem 1rem; border: 2px solid #CBD5E1; border-radius: 999px; font-size: .875rem; font-weight: 700; color: #475569; background: #FFF; }
+.puce input:checked + span { border-color: #0E7C87; background: #D5F1F2; color: #0A434C; }
+.puce input:checked + span::before { content: "✓ "; }
+.puce input:focus-visible + span { outline: 3px solid #16919C; outline-offset: 2px; }
+
 /* Vérification d'une séance par l'orthophoniste */
 .verif { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .75rem 0; border-top: 1px solid #E2E8F0; margin-top: .75rem; }
 .verif + .verif { margin-top: 0; }

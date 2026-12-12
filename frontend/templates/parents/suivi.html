@@ -17,6 +17,7 @@
             </div>
             <form th:action="@{/deconnexion}" method="post" class="print:hidden flex flex-wrap gap-2">
                 <a th:href="@{/parents/inscription}" class="bg-white border border-marque-300 hover:bg-marque-50 text-marque-800 font-bold py-2.5 px-5 rounded-xl text-sm transition">Inscrire un enfant</a>
+                <a th:href="@{/parents/orthophonistes}" class="bg-white border border-marque-300 hover:bg-marque-50 text-marque-800 font-bold py-2.5 px-5 rounded-xl text-sm transition">Orthophonistes</a>
                 <button type="submit" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-xl text-sm transition">Se déconnecter</button>
             </form>
         </div>
@@ -50,6 +51,10 @@
             <div>
                 <span class="text-sm font-bold text-marque-700">Suivi Orthophonique</span>
                 <h2 class="font-extrabold text-lg text-slate-800" th:text="${enfant.orthophoniste}">Dr. Amel Ben Ali</h2>
+                <p th:if="${reputation != null}" class="print:hidden flex flex-wrap items-center gap-x-3 my-1">
+                    <span th:replace="~{fragments/avis :: moyenne(${reputation})}"></span>
+                    <a th:href="@{/parents/orthophonistes/{id}(id=${reputation.orthophoniste.id})}" class="text-sm font-bold text-marque-700 underline py-1">Donner ou lire un avis</a>
+                </p>
                 <p class="text-sm text-slate-600">Prochain rendez-vous : <strong th:text="${#strings.isEmpty(infos.prochaineSeance)} ? 'à fixer' : ${infos.prochaineSeance}">Mercredi</strong></p>
             </div>
             <button onclick="window.print()" class="print:hidden bg-marque-600 hover:bg-marque-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm flex items-center gap-2 transition">

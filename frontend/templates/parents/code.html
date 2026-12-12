@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Utiliser mon code')}"></head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'parents')}"></header>
+
+    <main class="max-w-xl w-full mx-auto px-4 py-6 my-auto">
+        <form th:action="@{/parents/code}" method="post" class="bg-white rounded-3xl p-6 md:p-8 border border-slate-200 shadow-sm space-y-5">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-extrabold">Utiliser mon code</h1>
+                <p class="text-sm text-slate-600 mt-1">Il est sur la feuille donnée par votre orthophoniste.</p>
+            </div>
+            <div>
+                <label for="code" class="block text-sm font-bold mb-1">Code</label>
+                <input id="code" name="code" th:value="${param.code}" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                       class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-xl font-bold tracking-widest uppercase">
+            </div>
+            <div>
+                <label for="naissance" class="block text-sm font-bold mb-1">Date de naissance de l'enfant</label>
+                <input type="date" id="naissance" name="naissance" th:value="${param.naissance}" required th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}"
+                       class="w-full border-2 border-slate-200 rounded-xl px-4 py-3">
+            </div>
+            <label class="flex items-start gap-3 text-sm cursor-pointer">
+                <input type="checkbox" name="accord" value="true" required class="w-5 h-5 mt-0.5 flex-none accent-marque-600">
+                <span>Je suis le parent ou le responsable légal de cet enfant. J'accepte que sa voix soit analysée pendant les exercices et que ses résultats soient transmis à son orthophoniste.</span>
+            </label>
+
+            <p th:if="${erreur}" role="alert" class="text-sm font-bold text-rose-700" th:text="${erreur}">Erreur</p>
+            <button type="submit" class="w-full bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3 rounded-xl transition">Suivre mon enfant</button>
+            <p class="text-center text-sm"><a th:href="@{/parents/inscription}" class="font-bold text-marque-700 underline">Je n'ai pas de code</a></p>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

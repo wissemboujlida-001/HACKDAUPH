@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Créer un compte parent')}"></head>
+<head th:replace="~{fragments/layout :: head('Créer un compte')}"></head>
 <body class="min-h-screen flex flex-col justify-between text-slate-800">
     <header th:replace="~{fragments/layout :: entete(~{}, 'accueil')}"></header>
 
@@ -8,10 +8,12 @@
         <form th:action="@{/inscription}" method="post"
               class="bg-white rounded-3xl p-6 md:p-8 max-w-sm w-full shadow-lg border border-slate-200">
             <div class="text-center mb-6">
-                <div class="flex justify-center mb-3"><span th:replace="~{fragments/layout :: icone('parent')}"></span></div>
-                <h1 class="text-xl font-extrabold">Créer un compte parent</h1>
-                <p class="text-sm text-slate-600 mt-1">Ensuite, vous pourrez inscrire votre enfant.</p>
+                <div class="flex justify-center mb-3"><span th:replace="~{fragments/layout :: icone(${espace})}"></span></div>
+                <p th:if="${espace == 'orthophoniste'}" class="text-sm font-bold text-marque-700">Étape 1 sur 2</p>
+                <h1 class="text-xl font-extrabold" th:text="${espace == 'orthophoniste'} ? 'Créer un compte orthophoniste' : 'Créer un compte parent'">Créer un compte parent</h1>
+                <p class="text-sm text-slate-600 mt-1" th:text="${espace == 'orthophoniste'} ? 'Ensuite, vous saisirez votre diplôme et votre expérience.' : 'Ensuite, vous pourrez inscrire votre enfant de 6 à 12 ans.'">Ensuite</p>
             </div>
+            <input type="hidden" name="espace" th:value="${espace}">
 
             <label for="nom" class="block text-sm font-bold mb-1">Votre prénom et votre nom</label>
             <input id="nom" name="nom" th:value="${param.nom}" required maxlength="40" autocomplete="name" dir="auto"
@@ -32,9 +34,14 @@
             </label>
 
             <p th:if="${erreur}" role="alert" class="text-sm font-bold text-rose-700 mb-4" th:text="${erreur}">Erreur</p>
-            <button type="submit" class="w-full bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3 rounded-xl transition">Créer mon compte</button>
+            <button type="submit" class="w-full bg-marque-600 hover:bg-marque-700 text-white font-extrabold py-3 rounded-xl transition"
+                    th:text="${espace == 'orthophoniste'} ? 'Saisir mes informations' : 'Créer mon compte'">Créer mon compte</button>
 
-            <p class="text-center text-sm mt-5"><a th:href="@{/connexion}" class="font-bold text-marque-700 underline">J'ai déjà un compte</a></p>
+            <p class="text-center text-sm mt-5"><a th:href="@{/connexion(espace=${espace})}" class="font-bold text-marque-700 underline">J'ai déjà un compte</a></p>
+            <p class="text-center text-sm mt-5">
+                <a th:if="${espace == 'orthophoniste'}" th:href="@{/inscription}" class="font-bold text-marque-700 underline">Je suis un parent</a>
+                <a th:unless="${espace == 'orthophoniste'}" th:href="@{/inscription(espace='orthophoniste')}" class="font-bold text-marque-700 underline">Je suis orthophoniste</a>
+            </p>
         </form>
     </main>
 

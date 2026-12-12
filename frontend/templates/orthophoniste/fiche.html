@@ -13,7 +13,13 @@
                     <p class="text-sm text-slate-600" th:text="|${patient.age} ans|">7 ans</p>
                 </div>
             </div>
-            <p th:replace="~{fragments/layout :: identifiant(${patient})}"></p>
+            <div th:unless="${attendParent}"><p th:replace="~{fragments/layout :: identifiant(${patient})}"></p></div>
+        </div>
+
+        <div th:if="${attendParent}" class="print:hidden bg-marque-50 border border-marque-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+            <p class="flex-1 text-sm text-slate-700"><strong class="block text-base text-slate-800">En attente du parent</strong>
+                Vous pouvez déjà préparer les mots. <bdi th:text="${patient.prenom}">Lina</bdi> pourra jouer quand son parent aura utilisé le code et donné son accord.</p>
+            <a th:href="@{/orthophoniste/patients/{id}/invitation(id=${patient.id})}" class="bg-marque-600 hover:bg-marque-700 text-white text-center font-bold py-2.5 px-5 rounded-xl text-sm transition">Voir le code du parent</a>
         </div>
 
         <p class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 text-sm">
