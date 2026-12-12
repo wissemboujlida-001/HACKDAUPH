@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Barre des espaces adultes. espace : 'parents' ou 'orthophoniste'. actif : l'onglet de la page, '' si aucun -->
+<header th:fragment="barre(espace, actif)" id="entete-nutq" class="barre print:hidden">
+    <div class="barre-int">
+        <a th:href="@{/}" class="barre-logo" aria-label="Nutq, retour à l'accueil"><img th:src="@{/img/logo-nutq.png}" alt="Nutq نطق" width="562" height="216"></a>
+        <nav class="onglets" th:if="${espace == 'parents'}" aria-label="Espace parents">
+            <a th:href="@{/parents}" th:aria-current="${actif == 'suivi'} ? 'page'">Suivi</a>
+            <a th:href="@{/parents/orthophonistes}" th:aria-current="${actif == 'orthophonistes'} ? 'page'">Orthophonistes</a>
+            <a th:href="@{/parents/inscription}" th:aria-current="${actif == 'inscription'} ? 'page'">Inscrire un enfant</a>
+        </nav>
+        <nav class="onglets" th:if="${espace == 'orthophoniste'}" aria-label="Espace orthophoniste">
+            <a th:href="@{/orthophoniste}" th:aria-current="${actif == 'patients'} ? 'page'">Patients</a>
+            <a th:href="@{/orthophoniste/avis}" th:aria-current="${actif == 'avis'} ? 'page'">Avis</a>
+            <a th:href="@{/orthophoniste/profil}" th:aria-current="${actif == 'profil'} ? 'page'">Mon profil</a>
+        </nav>
+        <form th:action="@{/deconnexion}" method="post" class="barre-compte">
+            <span class="nom" th:text="${session.compte.nom}">Nom</span>
+            <button type="submit" class="lien">Se déconnecter</button>
+        </form>
+    </div>
+</header>
+
+<!-- Barre de l'accueil et des pages de connexion -->
+<header th:fragment="publique" id="entete-nutq" class="barre">
+    <div class="barre-int">
+        <a th:href="@{/}" class="barre-logo" aria-label="Nutq, retour à l'accueil"><img th:src="@{/img/logo-nutq.png}" alt="Nutq نطق" width="562" height="216"></a>
+        <nav class="onglets" style="margin-left: auto" aria-label="Entrer dans un espace">
+            <a th:href="@{/enfant}">Enfant</a>
+            <a th:href="@{/parents}">Parents</a>
+            <a th:href="@{/orthophoniste}">Orthophonistes</a>
+        </nav>
+    </div>
+</header>
+
+<svg th:fragment="ico(nom)" class="ico" viewBox="0 0 24 24" aria-hidden="true">
+    <path th:if="${nom == 'ok'}" d="M5 12.5l4.5 4.5L19 7.5"/>
+    <path th:if="${nom == 'plus'}" d="M12 5v14M5 12h14"/>
+    <path th:if="${nom == 'suite'}" d="M9 5l7 7-7 7"/>
+    <path th:if="${nom == 'retour'}" d="M15 5l-7 7 7 7"/>
+    <path th:if="${nom == 'date'}" d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 10h16M8 3v4M16 3v4"/>
+    <path th:if="${nom == 'message'}" d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.5h8M8 13h5"/>
+    <path th:if="${nom == 'imprimer'}" d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/>
+    <path th:if="${nom == 'jouer'}" d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>
+    <path th:if="${nom == 'ia'}" d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM18.5 15.5v5M16 18h5"/>
+    <path th:if="${nom == 'bouclier'}" d="M12 3l7.5 3v5.5c0 4.6-3.2 7.9-7.5 9.5-4.3-1.6-7.5-4.9-7.5-9.5V6zM9 12l2.2 2.2L15.3 10"/>
+    <path th:if="${nom == 'info'}" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 7.8v.1"/>
+    <path th:if="${nom == 'chercher'}" d="M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.5 15.5L20 20"/>
+    <path th:if="${nom == 'maison'}" d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>
+</svg>
+
+<!-- Étapes de l'inscription d'un enfant. n : l'étape de la page -->
+<ol th:fragment="etapes(n)" class="etapes" aria-label="Étapes de l'inscription">
+    <li th:each="nom, st : ${ {'Enfant', 'Formule', 'Orthophoniste'} }" th:classappend="${st.count < n} ? 'faite'" th:aria-current="${st.count == n} ? 'step'" th:text="${nom}">Enfant</li>
+</ol>
+
+<!-- À côté des formulaires de connexion et de création de compte -->
+<section th:fragment="presentation(espace)" class="porte-texte fonce">
+    <th:block th:if="${espace != 'orthophoniste'}">
+        <h2 class="mb-6" style="font-size: 1.9rem">Voyez ses progrès après chaque séance</h2>
+        <ul class="points">
+            <li><svg th:replace="~{:: ico('ok')}"></svg>Un jeu de lecture en français et en arabe, sans chronomètre</li>
+            <li><svg th:replace="~{:: ico('ok')}"></svg>Gratuit avec l'aide de l'IA</li>
+            <li><svg th:replace="~{:: ico('ok')}"></svg>Un orthophoniste que vous choisissez, avec Nutq Plus</li>
+        </ul>
+    </th:block>
+    <th:block th:if="${espace == 'orthophoniste'}">
+        <h2 class="mb-6" style="font-size: 1.9rem">Vos patients s'entraînent entre deux rendez-vous</h2>
+        <ul class="points">
+            <li><svg th:replace="~{:: ico('ok')}"></svg>Vous choisissez les mots de chaque enfant</li>
+            <li><svg th:replace="~{:: ico('ok')}"></svg>Vous recevez le résultat de chaque séance</li>
+            <li><svg th:replace="~{:: ico('ok')}"></svg>Vous corrigez l'avis de l'IA, mot par mot</li>
+        </ul>
+    </th:block>
+</section>
+
+<!-- Progrès, commun aux deux espaces. a : avancement, p : progression du jeu, ajout : propose d'ajouter les mots à revoir au programme -->
+<div th:fragment="progres(a, p, ajout)" class="progres">
+    <div>
+        <h3>Dernières séances</h3>
+        <p th:if="${a.seances == 0}" class="discret mt-2">Pas encore de séance terminée.</p>
+        <p th:if="${a.seances > 0}" class="discret mt-1">Mots réussis à chaque séance, de la plus ancienne à la plus récente.</p>
+        <ol th:if="${a.seances > 0}" class="graphe">
+            <li th:each="i : ${#numbers.sequence(a.recentes.size() - 1, 0, -1)}" th:with="f=${a.recentes[i]}">
+                <span class="sr-only" th:text="${f.motsLus == 0} ? 'Aucun mot analysé' : |${f.motsReussis} mots réussis sur ${f.motsLus}|">8 mots réussis sur 10</span>
+                <span class="valeur" aria-hidden="true" th:text="${f.motsLus == 0} ? '–' : |${f.motsReussis}/${f.motsLus}|">8/10</span>
+                <span class="tige" aria-hidden="true"><i th:style="|height: ${f.pourcentage}%|"></i></span>
+                <span th:text="${#temporals.format(f.date, 'dd/MM')}">12/12</span>
+                <span class="son">son <bdi th:text="${f.son}">ch</bdi></span>
+                <span th:if="${f.verifiee}" class="etiq verifie" title="Vérifié par l'orthophoniste"><svg th:replace="~{:: ico('ok')}"></svg><span class="sr-only">Vérifié par l'orthophoniste</span></span>
+            </li>
+        </ol>
+    </div>
+    <div class="space-y-6">
+        <div>
+            <h3 class="mb-2">Mots à revoir</h3>
+            <p th:if="${#lists.isEmpty(a.motsARevoir)}" class="discret" th:text="${a.seances == 0} ? 'Ils apparaîtront après la première séance.' : 'Aucun en ce moment.'">Aucun</p>
+            <div class="etiqs">
+                <th:block th:each="m : ${a.motsARevoir}">
+                    <button th:if="${ajout}" type="button" th:lang="${m.langue}" th:data-langue="${m.langue}" th:data-mot="${m.mot}" th:text="|+ ${m.mot}|" class="btn-revoir mot">mot</button>
+                    <span th:unless="${ajout}" th:lang="${m.langue}" th:text="${m.mot}" class="mot">mot</span>
+                </th:block>
+            </div>
+            <p th:if="${ajout and !#lists.isEmpty(a.motsARevoir)}" id="revoir-message" role="status" class="aide">Cliquez sur un mot pour l'ajouter à la prochaine séance.</p>
+        </div>
+        <div>
+            <h3 class="mb-2">Dans le jeu</h3>
+            <div th:replace="~{fragments/layout :: niveau(${p})}"></div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

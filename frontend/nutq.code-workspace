@@ -1,0 +1,48 @@
+{
+    // Espace de travail Nutq : ouvrir ce fichier dans VS Code, puis F5 pour lancer le site.
+    "folders": [
+        { "name": "Nutq", "path": "." }
+    ],
+
+    // Extensions proposées à l'ouverture du projet
+    "extensions": {
+        "recommendations": [
+            "vscjava.vscode-java-pack"
+        ]
+    },
+
+    "settings": {
+        // Accents français et voyelles arabes
+        "files.encoding": "utf8",
+        "[properties]": { "files.encoding": "utf8" },
+
+        "java.configuration.updateBuildConfiguration": "automatic",
+        "java.compile.nullAnalysis.mode": "disabled",
+
+        // Explorateur : on masque les fichiers générés et on regroupe les fichiers annexes
+        "files.exclude": { "target": true },
+        "explorer.fileNesting.enabled": true,
+        "explorer.fileNesting.patterns": {
+            "pom.xml": "mvnw, mvnw.cmd, .gitignore"
+        }
+    },
+
+    // F5 : démarre le serveur et ouvre le navigateur quand il est prêt
+    "launch": {
+        "version": "0.2.0",
+        "configurations": [
+            {
+                "type": "java",
+                "name": "Lancer Nutq",
+                "request": "launch",
+                "mainClass": "tn.nutq.web.NutqApplication",
+                "console": "integratedTerminal",
+                "serverReadyAction": {
+                    "pattern": "Tomcat started on port ([0-9]+)",
+                    "uriFormat": "http://localhost:%s",
+                    "action": "openExternally"
+                }
+            }
+        ]
+    }
+}

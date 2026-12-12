@@ -1,0 +1,214 @@
+# Brancher le back-end de Nutq
+
+L'interface fonctionne aujourd'hui avec des données de démonstration. Ce document décrit ce que le back-end doit fournir pour les remplacer, sans modifier les pages.
+
+## Qui s'occupe de quoi
+
+Chemins à partir de `src/main/java/tn/nutq/web`, sauf `resources` (`src/main/resources`).
+
+| Dossier | Contenu | Équipe |
+|---|---|---|
+| `resources/templates`, `resources/static` | Pages, style, scripts | Front-end |
+| `controller` | Lien entre les pages et les services | Front-end |
+| `saisie` | Lecture de la saisie de l'orthophoniste | Front-end |
+| `jeu` | Règles du jeu : étoiles, niveaux, badges, coupes, carte | Front-end |
+| `model` | Données échangées | Les deux : prévenir l'autre équipe avant de changer |
+| `service` | Interfaces à fournir | Les deux : c'est le contrat |
+| `demo` | Fausses données | À remplacer par le back-end |
+
+## Comment brancher
+
+1. Créer une classe pour chacune des 8 interfaces du dossier `service`, avec `@Service` et `@Profile("backend")`. Elle peut lire une base de données ou appeler une API distante.
+2. Lancer le site avec le profil `backend` : `--spring.profiles.active=backend`. Les classes de `demo` sont alors désactivées.
+
+Sans ce profil, le site reste en démonstration. Avec ce profil, il ne démarre pas tant qu'une des 8 classes manque.
+
+## Les 8 interfaces
+
+| Interface | Rôle | Utilisée par |
+|---|---|---|
+| `CompteService` | Vérifier un identifiant et un mot de passe, créer un compte parent ou orthophoniste | Parents, orthophoniste |
+| `PatientService` | Inscrire les enfants dans la base de données, les relier à leurs parents et à leur orthophoniste, les retrouver par leur identifiant. Passer un enfant à Nutq Plus. Conserver le profil des orthophonistes | Tous |
+| `ProgrammeService` | Lire et enregistrer les mots donnés à l'enfant | Enfant, orthophoniste, parents (formule gratuite) |
+| `PropositionService` | L'IA propose des mots ou des phrases | Orthophoniste, parents (formule gratuite) |
+| `AnalyseVocaleService` | L'IA compare la voix aux mots attendus | Enfant |
+| `ProgressionService` | Conserver les étoiles, les coupes et les badges | Enfant |
+| `SuiviService` | Feedbacks de séance, message et rendez-vous, observations | Orthophoniste, parents |
+| `AvisService` | Notes et commentaires des parents, réponses des orthophonistes | Parents, orthophoniste |
+
+Le détail de chaque méthode est en commentaire dans les interfaces.
+
+### Connexion
+
+`CompteService.verifier(identifiant, motDePasse)` renvoie le compte et son rôle (`PARENT` ou `ORTHOPHONISTE`), ou rien si la connexion est refusée. Le rôle détermine l'espace ouvert, et `AccesEspaces` bloque l'autre. L'espace enfant s'ouvre avec l'identifiant de l'enfant, ou depuis l'espace parents.
+
+Les comptes de démonstration sont dans `application.properties`, en clair. Le back-end doit stocker des mots de passe hachés et limiter les essais répétés.
+
+### Qui ouvre le site
+
+Le parent l'ouvre la première fois pour créer son compte et inscrire l'enfant. Ensuite, l'enfant l'ouvre seul.
+
+- `AppareilEnfant` garde l'identifiant de l'enfant dans un cookie (`nutq-joueur`, 180 jours, illisible par JavaScript). « Ce n'est pas moi » et « Changer de joueur » l'effacent. Le back-end pourra y mettre un jeton aléatoire à la place de l'identifiant.
+- Dès que l'espace enfant s'ouvre, l'adulte connecté sur le même navigateur est déconnecté.
+
+### Vérification de l'IA par l'orthophoniste
+
+Depuis la fiche d'un patient, l'orthophoniste ouvre une séance et confirme ou corrige chaque mot. La page appelle `SuiviService.enregistrerVerification(patientId, seance)`.
+
+- `avisIa` garde l'avis de l'IA, `motsARevoir` contient la décision finale. Conserver les deux permet de mesurer les erreurs de l'IA.
+- Le bilan, les mots à revoir et l'espace parents utilisent toujours `motsARevoir`. Les étoiles de l'enfant ne changent pas.
+- Le bouton « Écouter » est désactivé. Pour l'activer, le back-end doit conserver l'enregistrement du dernier essai analysé de chaque exercice, avec l'accord du parent et une durée limitée.
+
+### Avis sur les orthophonistes
+
+Un parent compare les orthophonistes et donne une note de 1 à 5, avec un commentaire facultatif (500 caractères). L'orthophoniste peut répondre, mais pas supprimer un avis.
+
+- Seul un parent dont l'enfant est suivi peut noter. La page le vérifie avec `PatientService.orthophonistesDe(compte)`, qui renvoie aussi à un orthophoniste sa propre fiche.
+- Un seul avis par parent et par orthophoniste. Le modifier efface la réponse, car elle concernait l'ancien texte.
+- Le nom du parent n'est jamais affiché, car il révélerait que son enfant est suivi. Le back-end garde le lien entre l'avis et le compte sans le transmettre aux pages.
+- `Reputation` calcule la moyenne et le classement. Pour le classement, chaque orthophoniste reçoit 3 avis fictifs à 3,5 : un seul avis à 5 étoiles ne suffit pas pour être premier. La moyenne affichée reste la vraie. Ceux qui n'ont pas encore d'avis sont à la fin, sans rang.
+
+### Création d'un compte parent
+
+Depuis la page `/inscription`, `LecteurCompte` vérifie la saisie, puis la page appelle `CompteService.creerParent(nom, identifiant, motDePasse)`. Le back-end enregistre le compte avec un mot de passe haché et refuse un identifiant déjà pris. Le parent est connecté aussitôt.
+
+### Compte et profil d'un orthophoniste
+
+Depuis `/inscription?espace=orthophoniste`, la page appelle `CompteService.creerOrthophoniste`, puis ouvre le profil. `LecteurProfil` le vérifie et la page appelle `PatientService.enregistrerProfil(compte, profil)`, à la création comme à chaque modification.
+
+| Donnée | Règle |
+|---|---|
+| `ville`, `diplome`, `presentation` | 60, 120 et 600 caractères au maximum |
+| `debut` | Année des débuts, pour que l'expérience affichée reste juste |
+| `specialites`, `langues` | Au moins une, dans les listes de `ProfilOrthophoniste` |
+
+- Sans profil, l'orthophoniste n'apparaît pas chez les parents et ne peut pas ajouter de patient.
+- **N'importe qui peut remplir ce formulaire et se dire orthophoniste.** `Orthophoniste.verifie` indique qu'une personne a contrôlé le diplôme. La démonstration affiche aussi les profils non vérifiés, avec la mention « Diplôme pas encore vérifié ». Avec de vraies familles, `orthophonistes()` ne doit renvoyer que les profils vérifiés, et un compte non vérifié ne doit pas pouvoir ajouter de patient.
+- Changer l'année des débuts ou le diplôme retire la vérification.
+- L'expérience est affichée aux parents, mais elle ne compte pas dans le classement, qui dépend seulement des avis.
+
+### Qui voit quoi
+
+- `PatientService.patientsDe(compte)` renvoie les enfants d'un parent ou les patients d'un orthophoniste. **Toute la confidentialité repose sur cette liste** : demander un patient qui n'y est pas donne une erreur 404.
+- Les autres services reçoivent l'identifiant du patient (`patientId`). Cet identifiant apparaît dans les adresses : il ne doit contenir ni nom ni information personnelle.
+
+### Nutq gratuit et Nutq Plus
+
+La formule appartient à l'enfant, pas au compte du parent : un parent peut avoir un enfant dans chaque formule.
+
+| | Nutq (gratuit) | Nutq Plus (payant) |
+|---|---|---|
+| `Patient.orthophoniste` | Vide, `isSuivi()` renvoie `false` | Nom de l'orthophoniste |
+| Mots de la séance | Le parent choisit un son, l'IA propose, les mots sont enregistrés aussitôt | Choisis par l'orthophoniste, avec l'aide de l'IA |
+| Résultats | Le parent seulement | Le parent et l'orthophoniste |
+
+- **Formule gratuite :** `PatientService.inscrire` reçoit un `orthophonisteId` vide. Aucun orthophoniste ne doit voir cet enfant. Le bouton « Préparer avec l'IA » appelle `PropositionService.proposer` pour les mots puis pour les phrases, et `ProgrammeService.enregistrer`. À eux deux, ils doivent renvoyer 8 lignes au maximum.
+- **Les propositions ne sont relues par aucun professionnel** dans cette formule. L'IA doit donc renvoyer seulement des mots qui conviennent à un enfant de 6 à 12 ans.
+- **Passage à Nutq Plus :** `PatientService.choisirOrthophoniste(parent, patientId, orthophonisteId)`. L'enfant garde son identifiant et ses résultats. Le parent accepte que les séances passées soient transmises.
+- **Paiement :** il est simulé, aucune page ne demande de carte. Le back-end devra passer par la page d'un service de paiement, ne jamais recevoir le numéro de carte, et relier l'enfant à l'orthophoniste seulement quand le paiement est confirmé.
+- Un patient ajouté par son orthophoniste avec un code est suivi, donc dans Nutq Plus.
+
+### Inscription d'un enfant
+
+L'inscription se fait en étapes : le parent décrit son enfant, choisit sa formule, puis, avec Nutq Plus, choisit l'orthophoniste sur une page qui affiche le classement et les avis. Pendant ces étapes, la saisie reste dans la session et rien n'est enregistré. `LecteurInscription` vérifie chaque étape, puis la page appelle `PatientService.inscrire(parent, inscription)`. Le back-end enregistre l'enfant dans la base de données, crée son identifiant unique et renvoie le `Patient`. L'enfant apparaît aussitôt chez son parent et, avec Nutq Plus, chez l'orthophoniste choisi.
+
+| Donnée | Règle |
+|---|---|
+| `prenom`, `nom` | Lettres (toutes langues), 40 caractères au maximum |
+| `naissance` | L'enfant a entre 6 et 12 ans le jour de son inscription. Après 12 ans, il garde son accès. |
+| `orthophonisteId` | Un identifiant renvoyé par `orthophonistes()`, ou vide avec la formule gratuite |
+| Accord du parent | Obligatoire pour envoyer le formulaire. La date et le texte accepté doivent être conservés par le back-end. |
+
+L'identifiant (`lina-5308` dans la démonstration) s'utilise sans mot de passe, pour rester simple pour un enfant. Il peut donc être deviné : le back-end doit limiter les essais. Il ne donne accès qu'au prénom, aux mots et au jeu, jamais au suivi.
+
+### Patient ajouté par l'orthophoniste
+
+Pour un enfant déjà suivi au cabinet, l'orthophoniste crée la fiche avec `PatientService.ajouter`. Le back-end renvoie le `Patient` et crée un code pour le parent. Le parent écrit ce code et la date de naissance de l'enfant, donne son accord, et la page appelle `PatientService.rejoindre`.
+
+- Tant que le parent n'a pas rejoint, l'orthophoniste peut préparer les mots, mais `parIdentifiant` ne doit pas trouver l'enfant : **sans accord, sa voix ne doit pas être analysée**.
+- `codeParent(patientId)` renvoie le code tant qu'il n'est pas utilisé. `annulerAjout` sert à corriger une erreur de saisie et doit aussi supprimer les mots préparés.
+- Le code donne accès au suivi d'un enfant. Il ne marche qu'une fois et doit être tiré au hasard. Le back-end doit limiter les essais et le faire expirer, par exemple après 30 jours.
+- Conserver la date et le texte de l'accord, comme pour une inscription par le parent.
+
+### Jeu
+
+Le front-end calcule tout : 1 étoile pour avoir lu, 2 si au moins la moitié des mots sont réussis, 3 s'ils le sont tous. Le meilleur essai compte et le score ne baisse jamais. En fin de séance, le coffre donne 5 à 30 coupes, en proportion des étoiles gagnées (`Coffre`). Le back-end stocke seulement le total d'étoiles, le total de coupes et la liste des badges (noms de l'énumération `Badge`).
+
+Les étoiles servent à encourager l'enfant. Pour le suivi, l'orthophoniste s'appuie sur le feedback de séance.
+
+### Format des mots
+
+Un exercice par ligne. `/` sépare les syllabes, les parenthèses indiquent une lettre muette finale :
+
+```text
+Le cha(t) cher/ch(e) sa chaus/sur(e)
+شَمْ/سٌ
+```
+
+Limites : 8 exercices par séance, 10 mots par exercice, 40 caractères par mot. Il suffit de stocker la langue, le son et ce texte : `LecteurProgramme.lire(langue, son, texte)` reconstruit le reste. Les propositions de l'IA doivent suivre le même format.
+
+### Résultat de l'analyse de la voix
+
+La page reçoit ce JSON (classe `ResultatAnalyse`) :
+
+```json
+{
+  "confiance": 0.91,
+  "motsStatuts": ["ok", "erreur", "ok", "ok", "ok"],
+  "feedbackMessage": "Presque ! On reprend ensemble le mot « chat ».",
+  "astuceTactile": "Clique sur le mot pour l'écouter, puis répète-le doucement.",
+  "erreurDetectee": true
+}
+```
+
+- `motsStatuts` contient exactement un statut par mot attendu, dans l'ordre.
+- Si `confiance` est inférieure à 0,70, la page invite seulement l'enfant à relire. L'essai est compté, mais ni les étoiles ni les mots à revoir ne changent.
+- La page ajoute elle-même `etoiles` et `etoilesSeance` à cette réponse : le back-end n'a pas à les calculer.
+- L'audio arrive en webm, mp4 ou ogg selon le navigateur. Il faut le convertir si le moteur attend du wav.
+- L'adresse prévue pour le moteur Python est dans `application.properties` (`nutq.ai.engine.url`). Elle n'est pas encore utilisée.
+
+## Appels faits par les pages
+
+| Adresse | Paramètres | Réponse |
+|---|---|---|
+| `POST /api/analyser-audio` | `audio` (fichier), `etape` | JSON ci-dessus |
+| `POST /orthophoniste/propositions` | `langue`, `son`, `type` (`mots` ou `phrases`) | Liste JSON de lignes |
+| `POST /connexion` | `identifiant`, `motDePasse`, `espace` | Ouvre l'espace du compte, ou retour avec une erreur |
+| `POST /inscription` | `nom`, `identifiant`, `motDePasse`, `espace` (`parent` ou `orthophoniste`) | Inscription de l'enfant ou profil, ou retour avec une erreur |
+| `POST /orthophoniste/profil` | `ville`, `debut`, `diplome`, `specialites`, `langues`, `presentation` | Retour à la page |
+| `POST /deconnexion` | aucun | Retour à l'accueil |
+| `POST /enfant/entree` | `identifiant` | Ouvre la carte de l'enfant, ou retour avec une erreur |
+| `POST /enfant/sortie` | aucun | Change de joueur |
+| `POST /parents/inscription` | `prenom`, `nom`, `naissance` (AAAA-MM-JJ) | Choix de la formule, ou formulaire avec une erreur |
+| `POST /parents/inscription/formule` | `accord` | Inscription gratuite : page de l'enfant, ou retour avec une erreur |
+| `POST /parents/enfants/{id}/orthophoniste` | `orthophoniste`, `accord` | Passage à Nutq Plus : page de l'enfant, ou choix avec une erreur |
+| `POST /parents/enfants/{id}/seance` | `son` (par exemple `fr-ch`) | L'IA prépare les mots, retour à la page (formule gratuite) |
+| `POST /parents/inscription/orthophoniste` | `orthophoniste`, `accord` | Page de l'enfant inscrit, ou choix avec une erreur |
+| `POST /parents/orthophonistes/{id}/avis` | `note` (1 à 5), `commentaire` | Retour à la page |
+| `POST /parents/orthophonistes/{id}/avis/suppression` | aucun | Retour à la page |
+| `POST /orthophoniste/avis/{avis}` | `reponse` | Retour à la page |
+| `POST /parents/code` | `code`, `naissance` (AAAA-MM-JJ), `accord` | Page de l'enfant, ou formulaire avec une erreur |
+| `POST /orthophoniste/ajout` | `prenom`, `nom`, `naissance` | Code du parent, ou formulaire avec une erreur |
+| `POST /orthophoniste/patients/{id}/annulation` | aucun | Retour à la liste |
+| `POST /parents/jouer` | `enfant` | Ouvre la carte de cet enfant |
+| `POST /enfant/nouvelle` | `langue` | Nouvelle séance, retour à la carte |
+| `POST /enfant/aides` | `syllabes`, `espacement`, `phraseEnAvant` | Retour à la carte |
+| `POST /exercice/suite` | `etape` | Retour à la carte, ou fin de séance si tout est fait |
+| `POST /bilan` | aucun | Termine la séance et envoie le feedback |
+| `POST /orthophoniste/patients/{id}/programme` | `langue`, `son`, `exercices` | Retour à la page |
+| `POST /orthophoniste/patients/{id}/suivi` | `prochaineSeance`, `messageParents` | Retour à la page |
+| `POST /orthophoniste/patients/{id}/seances/{seance}` | `mot-{ligne}-{mot}` : `reussi` ou `a-revoir` | Retour à la page |
+| `POST /orthophoniste/patients/{id}/feedbacks-lus` | aucun | Retour à la page |
+
+Si un des deux appels JSON échoue, la page affiche un message et propose de réessayer.
+
+## À décider ensemble
+
+- **Gestion des comptes :** qui contrôle les diplômes des orthophonistes et avec quel document, comment vérifier l'adresse d'un parent, et que faire en cas de mot de passe oublié. Aucune page n'existe encore pour cela.
+- **Nutq Plus :** quel prix, qui reçoit l'argent, quelle part pour l'orthophoniste, et les patients déjà suivis au cabinet paient-ils ? Aucune page ne permet encore d'arrêter Nutq Plus : que garde alors l'orthophoniste ?
+- **Choix de l'orthophoniste :** aujourd'hui, le parent choisit et l'enfant est relié tout de suite. Faut-il que l'orthophoniste accepte d'abord ?
+- **Enfant inscrit deux fois :** si le parent et l'orthophoniste créent chacun une fiche, il y en a deux. Faut-il pouvoir les réunir ?
+- **Enfant avec deux parents :** un code ne relie qu'un seul compte. Faut-il en donner un deuxième ?
+- **Faux avis :** un parent peut noter dès l'inscription, car l'enfant est relié tout de suite. Faut-il attendre une première séance avec l'orthophoniste ?
+- **Avis abusifs :** qui retire un avis insultant ou qui contient une information de santé ? Aucun bouton de signalement n'existe encore. Les orthophonistes doivent aussi être informés que les avis sont publics pour les parents.
+- **Voix des enfants :** où part l'audio, combien de temps il est gardé, et avec quel consentement. L'espace parents affirme aujourd'hui qu'aucun enregistrement n'est stocké sur un serveur externe et que le consentement est actif : ce texte devra correspondre à la réalité.

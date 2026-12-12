@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Ajouter un patient')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('orthophoniste', 'patients')}"></header>
+
+    <main class="page etroite">
+        <p><a th:href="@{/orthophoniste}" class="lien">← Mes patients</a></p>
+        <div>
+            <h1>Ajouter un patient</h1>
+            <p class="mt-1">Pour un enfant de 6 à 12 ans que vous suivez déjà au cabinet. Vous recevrez un code à donner à son parent.</p>
+        </div>
+        <form th:action="@{/orthophoniste/ajout}" method="post" class="bloc champs">
+            <div class="duo">
+                <div>
+                    <label for="prenom" class="nom">Prénom de l'enfant</label>
+                    <input id="prenom" name="prenom" th:value="${param.prenom}" required maxlength="40" autocomplete="off" dir="auto" class="champ">
+                </div>
+                <div>
+                    <label for="nom" class="nom">Nom de l'enfant</label>
+                    <input id="nom" name="nom" th:value="${param.nom}" required maxlength="40" autocomplete="off" dir="auto" class="champ">
+                </div>
+            </div>
+            <div>
+                <label for="naissance" class="nom">Date de naissance</label>
+                <input type="date" id="naissance" name="naissance" th:value="${param.naissance}" required aria-describedby="aide-naissance"
+                       th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" class="champ">
+                <p id="aide-naissance" class="aide">Vérifiez-la bien : le parent devra écrire la même.</p>
+            </div>
+            <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+            <button type="submit" class="btn large">Ajouter et créer le code</button>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

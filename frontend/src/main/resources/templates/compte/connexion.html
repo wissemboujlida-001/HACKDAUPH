@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Connexion')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: publique}"></header>
+
+    <main class="porte">
+        <section th:replace="~{fragments/adulte :: presentation(${espace})}"></section>
+
+        <form th:action="@{/connexion}" method="post" class="porte-form champs">
+            <div>
+                <h1 th:text="${espace == 'orthophoniste'} ? 'Espace orthophoniste' : 'Espace parents'">Espace parents</h1>
+                <p class="mt-1">Connectez-vous pour continuer.</p>
+            </div>
+
+            <input type="hidden" name="espace" th:value="${espace}">
+            <div>
+                <label for="identifiant" class="nom">Identifiant</label>
+                <input id="identifiant" name="identifiant" th:value="${identifiant}" required autocomplete="username"
+                       autocapitalize="none" spellcheck="false" th:autofocus="${erreur == null}" class="champ">
+            </div>
+            <div>
+                <label for="motDePasse" class="nom">Mot de passe</label>
+                <input type="password" id="motDePasse" name="motDePasse" required autocomplete="current-password"
+                       th:autofocus="${erreur != null}" th:aria-describedby="${erreur} ? 'erreur-connexion'" class="champ">
+                <label class="case mt-3"><input type="checkbox" id="afficher"> Afficher le mot de passe</label>
+            </div>
+
+            <p th:if="${erreur}" id="erreur-connexion" role="alert" class="erreur">Identifiant ou mot de passe incorrect.</p>
+            <button type="submit" class="btn large">Se connecter</button>
+
+            <div class="border-t pt-5 space-y-3" style="border-color: var(--ligne)">
+                <p>Pas encore de compte ?</p>
+                <a th:if="${espace == 'parent'}" th:href="@{/inscription}" class="btn second large">Créer un compte parent</a>
+                <a th:if="${espace == 'orthophoniste'}" th:href="@{/inscription(espace='orthophoniste')}" class="btn second large">Créer un compte orthophoniste</a>
+            </div>
+            <p class="text-sm">
+                <a th:if="${espace == 'parent'}" th:href="@{/connexion(espace='orthophoniste')}" class="lien">Je suis orthophoniste</a>
+                <a th:if="${espace == 'orthophoniste'}" th:href="@{/connexion(espace='parent')}" class="lien">Je suis un parent</a>
+            </p>
+        </form>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+
+    <script>
+        document.getElementById('afficher').addEventListener('change', event => {
+            document.getElementById('motDePasse').type = event.target.checked ? 'text' : 'password';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+
+<head th:fragment="head(titre)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="|Nutq - ${titre}|">Nutq</title>
+    <link rel="icon" type="image/png" sizes="64x64" th:href="@{/img/icone-nutq.png}">
+    <link rel="apple-touch-icon" th:href="@{/img/icone-nutq-180.png}">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        // Couleur principale du logo, utilisée partout sous le nom « marque »
+        tailwind.config = { theme: { extend: { colors: { marque: {
+            50: '#EFFAFA', 100: '#D5F1F2', 200: '#A9E1E4', 300: '#6FC9CF', 400: '#34A9B2',
+            500: '#16919C', 600: '#0E7C87', 700: '#0B6570', 800: '#0B5560', 900: '#0A434C' } } } } };
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700;800&amp;family=Cairo:wght@500;700;800&amp;family=Lexend:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/commun.css}">
+    <link rel="stylesheet" th:href="@{/css/enfant.css}">
+    <link rel="stylesheet" th:href="@{/css/orthophoniste.css}">
+    <link rel="stylesheet" th:href="@{/css/adulte.css}">
+</head>
+
+<body>
+
+<!-- En-tête des pages de l'enfant. Les adultes ont leur barre dans adulte.html.
+     centre : contenu optionnel (ex. la progression), ~{} si vide. lien : 'accueil' ou 'carte' (pendant un exercice) -->
+<header th:fragment="entete(centre, lien)" id="entete-nutq"
+        class="bg-white border-b border-slate-200 print:hidden">
+    <div class="max-w-5xl mx-auto px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-x-4 gap-y-3">
+        <a th:href="@{/}" class="flex items-center gap-2" aria-label="Nutq, retour à l'accueil">
+            <img th:src="@{/img/logo-nutq.png}" alt="Nutq نطق" width="562" height="216" class="h-11 md:h-14 w-auto">
+        </a>
+
+        <th:block th:replace="${centre}"></th:block>
+
+        <a th:if="${lien == 'accueil'}" th:href="@{/}"
+           class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-full text-sm transition">
+            ← Accueil
+        </a>
+        <a th:if="${lien == 'carte'}" th:href="@{/enfant}"
+           class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-full text-sm transition">
+            ← Ma carte
+        </a>
+    </div>
+</header>
+
+<!-- Niveau de l'enfant et étoiles avant le suivant -->
+<div th:fragment="niveau(p)" class="w-full">
+    <div class="flex flex-wrap justify-between items-baseline gap-x-4 text-sm mb-2">
+        <p class="font-extrabold">Niveau : <span th:text="${p.niveau.nom}">Pousse</span></p>
+        <p class="font-bold text-amber-700 flex gap-3">
+            <span><span aria-hidden="true">★</span> <span th:text="|${p.etoiles} ${p.etoiles > 1 ? 'étoiles' : 'étoile'}|">0 étoile</span></span>
+            <span><span aria-hidden="true">🏆</span> <span th:text="|${p.coupes} ${p.coupes > 1 ? 'coupes' : 'coupe'}|">0 coupe</span></span>
+        </p>
+    </div>
+    <div class="h-3 bg-slate-200 rounded-full overflow-hidden" aria-hidden="true">
+        <div class="h-full bg-emerald-500 rounded-full" th:style="|width: ${p.pourcentage}%|"></div>
+    </div>
+    <p class="text-sm text-slate-600 mt-2" th:if="${p.niveau.suivant != null}"
+       th:text="|Encore ${p.manquantes} ${p.manquantes > 1 ? 'étoiles' : 'étoile'} pour devenir : ${p.niveau.suivant.nom} ${p.niveau.suivant.icone}|">Encore 5 étoiles</p>
+    <p class="text-sm text-slate-600 mt-2" th:if="${p.niveau.suivant == null}">Ton arbre a atteint sa plus grande taille !</p>
+</div>
+
+<!-- Identifiant donné à l'inscription : l'enfant l'écrit pour entrer dans son espace -->
+<p th:fragment="identifiant(patient)" class="text-sm text-slate-600">
+    Identifiant de jeu : <strong class="text-lg text-slate-800 select-all whitespace-nowrap" th:text="${patient.identifiant}">lina-5308</strong>
+</p>
+
+<footer th:fragment="pied" class="text-center px-4 py-5 text-xs text-slate-500">
+    Aucun chronomètre • À chaque enfant son propre rythme.<br>
+    Version de démonstration : l'IA, le suivi, les avis, les profils et le paiement sont simulés.
+</footer>
+
+</body>
+</html>

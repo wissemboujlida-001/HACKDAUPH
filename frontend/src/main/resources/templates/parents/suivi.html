@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Espace Parents')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('parents', 'suivi')}"></header>
+
+    <!-- Aucun enfant inscrit -->
+    <main th:if="${enfant == null}" class="page moyenne">
+        <h1>Espace parents</h1>
+        <div class="bloc vide">
+            <h2>Commençons par votre enfant</h2>
+            <p>Aucun enfant n'est encore inscrit. Il faut son prénom, son nom et sa date de naissance.</p>
+            <div class="actions justify-center">
+                <a th:href="@{/parents/inscription}" class="btn">Inscrire un enfant</a>
+                <a th:href="@{/parents/code}" class="btn second">J'ai un code de l'orthophoniste</a>
+            </div>
+        </div>
+    </main>
+
+    <main th:if="${enfant != null}" class="page">
+        <nav th:if="${#lists.size(enfants) > 1}" aria-label="Mes enfants" class="actions print:hidden">
+            <a th:each="e : ${enfants}" th:href="@{/parents(enfant=${e.id})}" th:aria-current="${e == enfant} ? 'page'"
+               class="btn petit" th:classappend="${e == enfant} ? '' : 'second'" th:text="${e.prenom}">Prénom</a>
+        </nav>
+
+        <p th:if="${inscrit}" role="status" class="avis-msg succes"><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>
+            <span><strong><span th:text="${enfant.prenom}">Lina</span>, c'est inscrit !</strong> Notez bien l'identifiant ci-dessous : il sert à entrer dans l'espace enfant.</span></p>
+        <p th:if="${suivi}" role="status" class="avis-msg succes"><svg th:replace="~{fragments/adulte :: ico('ok')}"></svg>
+            <span><strong><span th:text="${enfant.orthophoniste}">Dr.</span> suit maintenant <span th:text="${enfant.prenom}">Lina</span>.</strong> L'identifiant, les étoiles et les séances ne changent pas.</span></p>
+
+        <div class="tete-page">
+            <div class="flex items-center gap-4">
+                <span class="initiale grande" aria-hidden="true" th:text="${#strings.substring(enfant.prenom, 0, 1)}">L</span>
+                <div>
+                    <h1>Suivi de <bdi th:text="${enfant.prenom}">Youssef</bdi></h1>
+                    <p th:replace="~{fragments/layout :: identifiant(${enfant})}"></p>
+                </div>
+            </div>
+            <form th:action="@{/parents/jouer}" method="post" class="print:hidden sm:text-right">
+                <input type="hidden" name="enfant" th:value="${enfant.id}">
+                <button type="submit" class="btn jaune"><svg th:replace="~{fragments/adulte :: ico('jouer')}"></svg><span>Faire jouer <bdi th:text="${enfant.prenom}">Youssef</bdi></span></button>
+                <p class="aide">Vous serez déconnecté, et cet appareil se souviendra de votre enfant.</p>
+            </form>
+        </div>
+
+        <div class="colonnes">
+            <div class="pile">
+                <!-- Message écrit depuis l'espace orthophoniste -->
+                <section th:unless="${#strings.isEmpty(infos.message)}" class="bloc">
+                    <h2 class="flex items-center gap-2"><svg th:replace="~{fragments/adulte :: ico('message')}"></svg>Message de votre orthophoniste</h2>
+                    <p dir="auto" class="citation whitespace-pre-line" th:text="${infos.message}">Message</p>
+                </section>
+
+                <section class="bloc">
+                    <div class="tete">
+                        <h2>Ses progrès</h2>
+                        <button type="button" onclick="window.print()" class="btn second petit print:hidden"><svg th:replace="~{fragments/adulte :: ico('imprimer')}"></svg>Imprimer le bilan</button>
+                    </div>
+                    <div th:replace="~{fragments/adulte :: progres(${avancement}, ${progression}, false)}"></div>
+                </section>
+
+                <!-- Formule gratuite : l'IA prépare les séances -->
+                <section th:unless="${enfant.suivi}" id="seance" class="bloc print:hidden scroll-mt-4">
+                    <h2>Les mots de sa prochaine séance</h2>
+                    <form th:action="@{/parents/enfants/{id}/seance(id=${enfant.id})}" method="post" class="flex flex-wrap items-end gap-3">
+                        <div class="flex-1 min-w-48">
+                            <label for="son" class="nom-champ">Son à travailler</label>
+                            <select id="son" name="son" class="champ">
+                                <option th:each="s : ${sons}" th:value="${s}" th:selected="${s == sonChoisi}" th:text="|${#strings.startsWith(s, 'ar') ? 'Arabe' : 'Français'} : ${#strings.substring(s, 3)}|">Français : ch</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn" style="min-height: 2.9rem"><svg th:replace="~{fragments/adulte :: ico('ia')}"></svg>Préparer avec l'IA</button>
+                    </form>
+                    <p th:if="${seancePrete}" role="status" class="ok mt-4">Les nouveaux mots sont prêts. Relisez-les avant de faire jouer votre enfant.</p>
+                    <p th:if="${erreurSeance}" role="alert" class="erreur mt-4">L'IA n'a rien proposé pour ce son. Les mots n'ont pas changé.</p>
+                    <div th:each="p : ${programmes}" class="mt-5">
+                        <p class="discret mb-2"><span th:text="${p.langue == 'ar'} ? 'En arabe' : 'En français'">En français</span>, son <strong><bdi th:text="${p.son}">ch</bdi></strong></p>
+                        <ul class="etiqs" th:lang="${p.langue}" th:dir="${p.langue == 'ar'} ? 'rtl' : 'ltr'">
+                            <li th:each="exercice : ${p.exercices}" class="mot calme"><th:block th:each="m, st : ${exercice}" th:text="${m.complet + (st.last ? '' : ' ')}">mot</th:block></li>
+                        </ul>
+                    </div>
+                </section>
+
+                <!-- Observations, sans jargon, avec un conseil d'une minute -->
+                <section th:unless="${#lists.isEmpty(bilansParents)}" class="bloc">
+                    <h2>Observations et conseils</h2>
+                    <div class="divide-y" style="--tw-divide-opacity: 1">
+                        <article th:each="item, st : ${bilansParents}" class="py-5 space-y-3 first:pt-0 last:pb-0" style="border-color: var(--ligne)">
+                            <div class="tete">
+                                <h3 th:text="${item.son}">Son</h3>
+                                <span class="etiq" th:classappend="${item.statut == 'acquis'} ? 'verifie'" th:text="${item.badge}">Badge</span>
+                            </div>
+                            <p class="max-w-prose" th:text="${item.explication}">Explication</p>
+                            <p class="avis-msg attention"><svg th:replace="~{fragments/adulte :: ico('maison')}"></svg><span><strong>À la maison, 1 minute.</strong> <span th:text="${item.conseilMaison}">Conseil</span></span></p>
+                        </article>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="pile">
+                <!-- Nutq Plus : l'orthophoniste -->
+                <section th:if="${enfant.suivi}" class="bloc space-y-4">
+                    <div>
+                        <p class="discret">Son orthophoniste</p>
+                        <h2 th:text="${enfant.orthophoniste}">Dr. Amel Ben Ali</h2>
+                        <p th:if="${reputation != null}" class="print:hidden mt-1"><span th:replace="~{fragments/avis :: moyenne(${reputation})}"></span></p>
+                    </div>
+                    <p class="flex gap-3"><svg th:replace="~{fragments/adulte :: ico('date')}"></svg>
+                        <span><span class="discret block">Prochain rendez-vous</span><strong th:text="${#strings.isEmpty(infos.prochaineSeance)} ? 'à fixer' : ${infos.prochaineSeance}">Mercredi</strong></span></p>
+                    <a th:if="${reputation != null}" th:href="@{/parents/orthophonistes/{id}(id=${reputation.orthophoniste.id})}" class="btn second petit print:hidden">Donner ou lire un avis</a>
+                </section>
+
+                <!-- Formule gratuite -->
+                <section th:unless="${enfant.suivi}" class="bloc fonce print:hidden space-y-4" style="border: 0">
+                    <h2 style="font-size: 1.3rem">Passer à Nutq <span class="plus">Plus</span></h2>
+                    <p>Un orthophoniste choisit les mots, vérifie les résultats de l'IA et vous écrit. L'IA ne remplace pas son avis.</p>
+                    <a th:href="@{/parents/enfants/{id}/orthophoniste(id=${enfant.id})}" class="btn jaune">Découvrir Nutq Plus</a>
+                    <p class="text-sm">Formule payante, sans paiement pendant la démonstration.</p>
+                </section>
+
+                <!-- Confidentialité Loi 2004-63 -->
+                <section class="bloc space-y-2 text-sm">
+                    <h2 class="flex items-center gap-2" style="font-size: 1rem"><svg th:replace="~{fragments/adulte :: ico('bouclier')}"></svg>Protection des données</h2>
+                    <p>Aucun enregistrement audio brut n'est stocké sur un serveur externe (loi 2004-63).</p>
+                    <p class="ok" style="font-size: .875rem">Consentement actif</p>
+                </section>
+            </aside>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

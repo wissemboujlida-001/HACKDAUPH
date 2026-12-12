@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Ce que contient chaque formule. Utilisé par l'accueil et par l'inscription. -->
+<div th:fragment="gratuite">
+    <p class="titre">Nutq</p>
+    <p class="discret">Formule gratuite, avec l'IA</p>
+    <p class="prix">0 DT</p>
+    <ul class="formule mt-4">
+        <li>L'IA prépare les mots et les phrases</li>
+        <li>L'IA écoute la lecture et aide l'enfant</li>
+        <li>Le jeu complet, en français et en arabe</li>
+        <li>Les progrès dans l'espace parents</li>
+        <li class="non">Pas de suivi par un orthophoniste</li>
+    </ul>
+</div>
+
+<div th:fragment="plus">
+    <p class="titre">Nutq <span class="plus">Plus</span></p>
+    <p class="discret">Formule payante, avec l'IA et un orthophoniste</p>
+    <p th:replace="~{:: prix}">Tarif</p>
+    <ul class="formule mt-4">
+        <li>Tout ce que contient Nutq gratuit</li>
+        <li>Un orthophoniste que vous choisissez</li>
+        <li>Il choisit les mots adaptés à l'enfant</li>
+        <li>Il vérifie les résultats de l'IA</li>
+        <li>Ses messages et les rendez-vous</li>
+    </ul>
+</div>
+
+<!-- Le prix s'écrit dans application.properties (nutq.formule.prix) -->
+<p th:fragment="prix" class="prix" th:with="prix=${@environment.getProperty('nutq.formule.prix')}"
+   th:text="${#strings.isEmpty(prix)} ? 'Tarif à définir' : ${prix}">Tarif à définir</p>
+
+</body>
+</html>

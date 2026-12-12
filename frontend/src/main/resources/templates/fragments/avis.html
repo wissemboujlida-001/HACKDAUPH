@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Étoiles, moyenne et nombre d'avis sur une ligne -->
+<span th:fragment="moyenne(r)" class="inline-flex flex-wrap items-center gap-x-2 text-sm text-slate-600">
+    <th:block th:if="${r.nombre > 0}">
+        <strong class="text-slate-800" th:text="${r.moyenneAffichee}">4,6</strong>
+        <span class="note" aria-hidden="true" th:style="|--note: ${r.moyenne}|">★★★★★</span>
+        <span><span class="sr-only">sur 5, </span><span th:text="|${r.nombre} avis|">5 avis</span></span>
+    </th:block>
+    <th:block th:if="${r.nombre == 0}">Pas encore d'avis</th:block>
+</span>
+
+<!-- Place dans le classement. Sans avis, l'orthophoniste n'est pas classé. -->
+<span th:fragment="rang(r, place)" class="rang" th:classappend="${r.nombre > 0 and place == 1} ? 'premier'">
+    <th:block th:if="${r.nombre > 0}"><span class="sr-only">Classement : </span><span th:text="${place == 1 ? '1er' : place + 'e'}">1er</span></th:block>
+    <th:block th:if="${r.nombre == 0}"><span class="sr-only">Pas encore classé</span><span aria-hidden="true">–</span></th:block>
+</span>
+
+<!-- Grande moyenne et répartition des notes -->
+<section th:fragment="resume(r)" class="flex flex-col sm:flex-row sm:items-center gap-6">
+    <p th:if="${r.nombre == 0}" class="text-slate-600">Pas encore d'avis.</p>
+    <th:block th:if="${r.nombre > 0}">
+        <p class="text-center sm:px-4">
+            <strong class="titre-jeu block text-5xl" th:text="${r.moyenneAffichee}">4,6</strong>
+            <span class="sr-only">sur 5</span>
+            <span class="note grande" aria-hidden="true" th:style="|--note: ${r.moyenne}|">★★★★★</span>
+            <span class="block text-sm text-slate-600" th:text="|${r.nombre} avis|">5 avis</span>
+        </p>
+        <ul class="flex-1 space-y-1.5">
+            <li th:each="n : ${#numbers.sequence(5, 1, -1)}" class="flex items-center gap-3 text-sm">
+                <span class="w-8 whitespace-nowrap font-bold"><span th:text="${n}">5</span> <span aria-hidden="true">★</span><span class="sr-only">étoiles</span></span>
+                <span class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden" aria-hidden="true">
+                    <span class="block h-full bg-amber-600 rounded-full" th:style="|width: ${r.pourcentage(n)}%|"></span>
+                </span>
+                <span class="w-12 text-slate-600" th:text="|${r.nombre(n)} avis|">3 avis</span>
+            </li>
+        </ul>
+    </th:block>
+</section>
+
+<!-- Note, date et commentaire. Le nom du parent n'est jamais affiché. -->
+<div th:fragment="avis(a)">
+    <p class="flex flex-wrap justify-between items-center gap-x-4">
+        <strong>Parent d'un enfant suivi</strong>
+        <span class="text-sm text-slate-600" th:text="${#temporals.format(a.date, 'dd/MM/yyyy')}">12/12/2026</span>
+    </p>
+    <p><span class="note" role="img" th:aria-label="|${a.note} sur 5|" th:style="|--note: ${a.note}|">★★★★★</span></p>
+    <p th:unless="${#strings.isEmpty(a.commentaire)}" dir="auto" class="mt-1 max-w-prose whitespace-pre-line break-words" th:text="${a.commentaire}">Commentaire</p>
+</div>
+
+</body>
+</html>

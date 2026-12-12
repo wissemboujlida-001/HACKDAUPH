@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Utiliser mon code')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('parents', 'inscription')}"></header>
+
+    <main class="page etroite">
+        <div>
+            <h1>Utiliser mon code</h1>
+            <p class="mt-1">Il est sur la feuille donnée par votre orthophoniste.</p>
+        </div>
+        <form th:action="@{/parents/code}" method="post" class="bloc champs">
+            <div>
+                <label for="code" class="nom">Code</label>
+                <input id="code" name="code" th:value="${param.code}" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                       class="champ text-xl font-bold tracking-widest uppercase">
+            </div>
+            <div>
+                <label for="naissance" class="nom">Date de naissance de l'enfant</label>
+                <input type="date" id="naissance" name="naissance" th:value="${param.naissance}" required
+                       th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" class="champ">
+            </div>
+            <label class="case">
+                <input type="checkbox" name="accord" value="true" required>
+                <span>Je suis le parent ou le responsable légal de cet enfant. J'accepte que sa voix soit analysée pendant les exercices et que ses résultats soient transmis à son orthophoniste.</span>
+            </label>
+            <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+            <button type="submit" class="btn large">Suivre mon enfant</button>
+        </form>
+        <p><a th:href="@{/parents/inscription}" class="lien">Je n'ai pas de code</a></p>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>
