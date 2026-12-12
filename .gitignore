@@ -15,6 +15,7 @@ __pycache__/
 **/data/recordings/*.ogg
 **/data/recordings/resultats.csv
 **/data/videos-bouche/
+**/data/nutq-base*
 
 # Journaux d'exécution (chemins du PC, traces)
 *.log

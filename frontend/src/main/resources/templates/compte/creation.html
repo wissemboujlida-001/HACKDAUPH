@@ -20,9 +20,12 @@
                 <input id="nom" name="nom" th:value="${param.nom}" required maxlength="40" autocomplete="name" dir="auto" class="champ">
             </div>
             <div>
-                <label for="identifiant" class="nom">Identifiant ou e-mail</label>
+                <label for="identifiant" class="nom" th:text="${verification} ? 'Adresse e-mail ou numéro de téléphone' : 'Identifiant ou e-mail'">Identifiant ou e-mail</label>
                 <input id="identifiant" name="identifiant" th:value="${param.identifiant}" required minlength="3" maxlength="60"
-                       autocomplete="username" autocapitalize="none" spellcheck="false" class="champ">
+                       autocomplete="username" autocapitalize="none" spellcheck="false" class="champ"
+                       th:attr="aria-describedby=${verification} ? 'aide-identifiant'">
+                <p th:if="${verification}" id="aide-identifiant" class="aide">Nous y envoyons un code à 6 chiffres pour vérifier votre compte.
+                    Téléphone sans espace, par exemple +21622123456.</p>
             </div>
             <div>
                 <label for="motDePasse" class="nom">Mot de passe</label>

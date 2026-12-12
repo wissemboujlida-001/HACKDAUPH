@@ -42,7 +42,7 @@ Le détail de chaque méthode est en commentaire dans les interfaces.
 
 `CompteService.verifier(identifiant, motDePasse)` renvoie le compte et son rôle (`PARENT` ou `ORTHOPHONISTE`), ou rien si la connexion est refusée. Le rôle détermine l'espace ouvert, et `AccesEspaces` bloque l'autre. L'espace enfant s'ouvre avec l'identifiant de l'enfant, ou depuis l'espace parents.
 
-Les comptes de démonstration sont dans `application.properties`, en clair. Le back-end doit stocker des mots de passe hachés et limiter les essais répétés.
+Les comptes de démonstration sont dans `application.properties`, en clair ; au démarrage, ils sont ajoutés à la base avec un mot de passe haché (voir « Comptes » plus haut). Il reste à limiter les essais de connexion répétés.
 
 ### Qui ouvre le site
 
@@ -167,6 +167,33 @@ La page reçoit ce JSON (classe `ResultatAnalyse`) :
 - L'audio arrive en webm, mp4 ou ogg selon le navigateur. Il faut le convertir si le moteur attend du wav.
 - L'adresse prévue pour le moteur Python est dans `application.properties` (`nutq.ai.engine.url`). Elle n'est pas encore utilisée.
 
+## Comptes : base de données et vérification de l'e-mail ou du téléphone
+
+Les comptes des parents et des orthophonistes sont dans une base de données H2 (fichier `data/nutq-base.mv.db`,
+ignoré par Git), avec Spring JDBC. Classes du dossier `compte` :
+
+| Classe | Rôle |
+|---|---|
+| `ComptesEnBase` | La table `compte` (créée au démarrage si elle n'existe pas) |
+| `CompteBase` | Le `CompteService` utilisé par le site : connexion, création, comptes de démonstration ajoutés à la base |
+| `MotsDePasse` | Mots de passe hachés (PBKDF2-HMAC-SHA256, sel aléatoire) ; empreinte des codes |
+| `VerificationContact` | Code à 6 chiffres : valable 15 minutes, 5 essais, nouveau code après 30 secondes |
+| `EnvoiCode` | Envoi par e-mail (SMTP de `spring.mail.*`) ; sans envoi possible et en démonstration, le code s'affiche |
+
+- **Parcours :** création du compte → page « Vérifiez votre compte » → bon code → le compte s'ouvre.
+  Un compte non vérifié ne peut pas se connecter : la connexion renvoie vers la page du code et en envoie un nouveau.
+- **Identifiant :** une adresse e-mail ou un numéro de téléphone (`+21622123456`), avec `nutq.verification.active=true`.
+- **E-mail réel :** décommenter `spring.mail.*` dans `application.properties` (Gmail : un « mot de passe d'application »),
+  et donner l'identifiant et le mot de passe au lancement (`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`), jamais dans Git.
+- **SMS :** il faut un service payant (Twilio ou autre) : à brancher dans `EnvoiCode`. En attendant, le téléphone ne marche
+  qu'en démonstration.
+- **Démonstration :** `nutq.verification.demo=true` affiche le code sur la page quand rien ne peut l'envoyer. À mettre à
+  `false` avec de vraies familles.
+- **Autre base :** changer `spring.datasource.url` (MySQL, PostgreSQL) et ajouter son pilote dans `pom.xml`.
+  `nutq.comptes.base=false` rend la main au `CompteService` du back-end.
+- **Tests :** `CompteTest` (vérification, essais, expiration, mots de passe hachés) et `CourrielTest` (envoi par e-mail).
+  Les tests utilisent une base en mémoire (`src/test/resources/config/application.properties`).
+
 ## Moteur IA Python branché (`nutq.moteur.actif=true`)
 
 Le dossier `backend` du dépôt contient le moteur IA (FastAPI). Avec `nutq.moteur.actif=true`, quatre classes du
@@ -221,6 +248,9 @@ dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux aut
 | `POST /orthophoniste/patients/{id}/bilan/observations/{n}/retrait` | aucun | Retour au bilan |
 | `POST /orthophoniste/propositions` | `langue`, `son`, `type` (`mots` ou `phrases`) | Liste JSON de lignes |
 | `POST /connexion` | `identifiant`, `motDePasse`, `espace` | Ouvre l'espace du compte, ou retour avec une erreur |
+| `GET /inscription/verification` | aucun | Saisie du code (compte créé, pas encore vérifié) |
+| `POST /inscription/verification` | `code` | Ouvre le compte, ou retour avec une erreur |
+| `POST /inscription/verification/renvoi` | aucun | Envoie un nouveau code (30 secondes entre deux) |
 | `POST /inscription` | `nom`, `identifiant`, `motDePasse`, `espace` (`parent` ou `orthophoniste`) | Inscription de l'enfant ou profil, ou retour avec une erreur |
 | `POST /orthophoniste/profil` | `ville`, `debut`, `diplome`, `specialites`, `langues`, `presentation` | Retour à la page |
 | `POST /deconnexion` | aucun | Retour à l'accueil |

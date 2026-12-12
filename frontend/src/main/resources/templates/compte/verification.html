@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Vérifier mon compte')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: publique}"></header>
+
+    <main class="porte">
+        <section th:replace="~{fragments/adulte :: presentation(${espace})}"></section>
+
+        <div class="porte-form champs">
+            <div>
+                <p class="discret mb-1">Dernière étape</p>
+                <h1>Vérifiez votre compte</h1>
+                <p class="mt-1">Nous avons envoyé un code à 6 chiffres à <strong th:text="${contact}">s***@exemple.tn</strong>.
+                    Il est valable <span th:text="${validite}">15</span> minutes.</p>
+            </div>
+
+            <p th:if="${pasEncoreVerifie}" role="status" class="avis-msg attention">Votre compte n'est pas encore vérifié : un nouveau code vient de partir.</p>
+
+            <!-- Aucun envoi configuré sur ce serveur : le code est montré ici, pour la démonstration seulement -->
+            <p th:if="${codeDemonstration}" role="status" class="avis-msg attention">
+                <span><strong>Démonstration :</strong> l'envoi d'e-mails et de SMS n'est pas configuré sur ce serveur.
+                    Votre code : <strong id="code-demonstration" class="text-lg" th:text="${codeDemonstration}">123456</strong></span></p>
+            <p th:if="${envoye != null and codeDemonstration == null}" role="status" class="ok">Le code est parti. Pensez à regarder dans les courriers indésirables.</p>
+
+            <form th:action="@{/inscription/verification}" method="post" class="champs">
+                <div>
+                    <label for="code" class="nom">Code reçu</label>
+                    <input id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"
+                           autofocus class="champ text-2xl tracking-widest" style="max-width: 12rem" placeholder="123456"
+                           th:aria-describedby="${erreurCode} ? 'erreur-code'">
+                </div>
+                <p th:if="${erreurCode}" id="erreur-code" role="alert" class="erreur" th:text="${erreurCode}">Erreur</p>
+                <button type="submit" class="btn large">Vérifier et ouvrir mon compte</button>
+            </form>
+
+            <form th:action="@{/inscription/verification/renvoi}" method="post" class="border-t pt-5" style="border-color: var(--ligne)">
+                <p>Pas reçu de code ?</p>
+                <button type="submit" class="btn second mt-2">Renvoyer un code</button>
+            </form>
+        </div>
+    </main>
+
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>
