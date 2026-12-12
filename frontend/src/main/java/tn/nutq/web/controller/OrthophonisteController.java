@@ -28,6 +28,7 @@ import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.Reputation;
 import tn.nutq.web.model.StatistiquesFautes;
 import tn.nutq.web.moteur.EssaisAnalyses;
+import tn.nutq.web.moteur.EtatMoteur;
 import tn.nutq.web.moteur.MoteurClient;
 import tn.nutq.web.saisie.LecteurInscription;
 import tn.nutq.web.saisie.LecteurProgramme;
@@ -66,6 +67,7 @@ public class OrthophonisteController {
     private final EssaisAnalyses essais;
     /** Présent quand le moteur IA est branché : il calcule les statistiques des fautes. */
     private final ObjectProvider<MoteurClient> moteur;
+    private final ObjectProvider<EtatMoteur> etatMoteur;
 
     /** Statut d'une observation de bilan, et le badge vu par les parents. */
     private static final Map<String, String> STATUTS = statuts();
@@ -85,7 +87,7 @@ public class OrthophonisteController {
     public OrthophonisteController(PatientService patients, SuiviService suivi, ProgrammeService programmes,
                                    PropositionService propositions, ProgressionService progressions,
                                    AvisService avis, VideosBouche videos, EssaisAnalyses essais,
-                                   ObjectProvider<MoteurClient> moteur) {
+                                   ObjectProvider<MoteurClient> moteur, ObjectProvider<EtatMoteur> etatMoteur) {
         this.patients = patients;
         this.suivi = suivi;
         this.programmes = programmes;
@@ -95,6 +97,7 @@ public class OrthophonisteController {
         this.videos = videos;
         this.essais = essais;
         this.moteur = moteur;
+        this.etatMoteur = etatMoteur;
     }
 
     /** Une ligne de la liste. derniere vaut null si l'enfant n'a pas encore joué. attendParent : code pas encore utilisé. */
@@ -234,11 +237,19 @@ public class OrthophonisteController {
         MoteurClient m = moteur.getIfAvailable();
         List<MoteurClient.EssaiPourBilan> analyses = essais.pourLeBilan(patient.id());
         StatistiquesFautes stats = null;
+        EtatMoteur etat = etatMoteur.getIfAvailable();
         if (m != null && !analyses.isEmpty()) {
-            try {
-                stats = m.bilan(analyses);
-            } catch (MoteurClient.Indisponible e) {
-                model.addAttribute("statsIndisponibles", true);
+            if (etat != null && !etat.disponible()) {
+                model.addAttribute("statsIndisponibles", true); // sans attendre un moteur qui ne répond pas
+            } else {
+                try {
+                    stats = m.bilan(analyses);
+                } catch (MoteurClient.Indisponible e) {
+                    if (etat != null) {
+                        etat.signalerPanne();
+                    }
+                    model.addAttribute("statsIndisponibles", true);
+                }
             }
         }
         model.addAttribute("moteurActif", m != null);

@@ -15,8 +15,13 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.beans.factory.ObjectProvider;
 import tn.nutq.web.bouche.VideosBouche;
 import tn.nutq.web.model.FeedbackSeance;
+import tn.nutq.web.moteur.EtatMoteur;
+import tn.nutq.web.moteur.MoteurClient;
+import tn.nutq.web.moteur.Parcours;
+import tn.nutq.web.sauvegarde.Sauvegardes;
 import tn.nutq.web.service.SuiviService;
 
 import java.io.IOException;
@@ -26,9 +31,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -63,6 +74,8 @@ class MoteurTest {
     private static final AtomicReference<String> derniereOffre = new AtomicReference<>();
     private static final AtomicReference<String> derniersMots = new AtomicReference<>();
     private static final AtomicReference<String> dernierBilan = new AtomicReference<>("");
+    /** Nombre de lectures demandées au faux moteur, par texte : le site garde les MP3 déjà reçus. */
+    private static final Map<String, AtomicInteger> lecturesVoix = new ConcurrentHashMap<>();
 
     @Autowired
     private MockMvc mvc;
@@ -70,6 +83,12 @@ class MoteurTest {
     private SuiviService suivi;
     @Autowired
     private VideosBouche videosBouche;
+    @Autowired
+    private MoteurClient moteurClient;
+    @Autowired
+    private EtatMoteur etatMoteur;
+    @Autowired
+    private ObjectProvider<Sauvegardes> sauvegardes;
 
     @Value("${nutq.demo.parent.mot-de-passe}")
     private String motDePasseParent;
@@ -83,6 +102,8 @@ class MoteurTest {
     @DynamicPropertySource
     static void moteurFactice(DynamicPropertyRegistry proprietes) throws IOException {
         moteur = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        moteur.createContext("/sante", e -> repondre(e, 200, "{\"statut\":\"ok\"}"));
+        moteur.createContext("/voix", MoteurTest::voix);
         moteur.createContext("/parcours/sons", e -> repondre(e, 200, """
             [{"langue":"fr","son":"ch"},{"langue":"fr","son":"s"},{"langue":"ar","son":"ش"}]"""));
         moteur.createContext("/parcours", MoteurTest::parcours);
@@ -109,6 +130,17 @@ class MoteurTest {
     @AfterAll
     static void arreter() {
         moteur.stop(0);
+    }
+
+    /** Un faux MP3 : « MP3 langue texte ». */
+    private static void voix(HttpExchange e) throws IOException {
+        Map<String, String> q = requete(e.getRequestURI().getRawQuery());
+        lecturesVoix.computeIfAbsent(q.get("texte"), t -> new AtomicInteger()).incrementAndGet();
+        byte[] mp3 = ("MP3 " + q.get("langue") + " " + q.get("texte")).getBytes(StandardCharsets.UTF_8);
+        e.getResponseHeaders().set("Content-Type", "audio/mpeg");
+        e.sendResponseHeaders(200, mp3.length);
+        e.getResponseBody().write(mp3);
+        e.close();
     }
 
     /** Niveau 1 : syllabes, 2 : mots, 3 : phrases (lignes au format de LecteurProgramme). */
@@ -186,6 +218,41 @@ class MoteurTest {
     }
 
     @Test
+    void leSiteVerifieLeMoteurEtLitLesMotsAvecLaVoixModele() throws Exception {
+        mvc.perform(get("/etat-moteur")).andExpect(jsonPath("$.actif").value(true)).andExpect(jsonPath("$.disponible").value(true));
+
+        entrer(enfant, "adam-9162");
+        mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(enfant));
+        String page = mvc.perform(get("/exercice").session(enfant)).andReturn().getResponse().getContentAsString();
+        assertTrue(!page.contains("moteur-en-panne"), "le moteur répond : pas de message à l'enfant");
+        List<String> mots = new ArrayList<>();
+        Matcher m = Pattern.compile("data-mot=\"([^\"]+)\"").matcher(page);
+        while (m.find()) {
+            mots.add(m.group(1));
+        }
+        assertTrue(!mots.isEmpty());
+        String mot = mots.get(0);
+        String phrase = String.join(" ", mots);
+
+        // Un mot, puis l'exercice entier : le MP3 du moteur, dans la langue de la séance
+        mvc.perform(get("/exercice/voix").param("texte", mot).session(enfant))
+            .andExpect(status().isOk())
+            .andExpect(content().contentTypeCompatibleWith("audio/mpeg"))
+            .andExpect(content().bytes(("MP3 fr " + mot).getBytes(StandardCharsets.UTF_8)));
+        mvc.perform(get("/exercice/voix").param("texte", " " + phrase + " ").session(enfant))
+            .andExpect(content().bytes(("MP3 fr " + phrase).getBytes(StandardCharsets.UTF_8)));
+        // Déjà lu : gardé par le site, le moteur n'est pas rappelé
+        mvc.perform(get("/exercice/voix").param("texte", mot).session(enfant)).andExpect(status().isOk());
+        assertEquals(1, lecturesVoix.get(mot).get());
+
+        // Seulement les textes de la séance : ni un autre mot, ni sans être connecté comme enfant
+        mvc.perform(get("/exercice/voix").param("texte", "bonjour & {x} +").session(enfant)).andExpect(status().isNotFound());
+        mvc.perform(get("/exercice/voix").param("texte", "").session(enfant)).andExpect(status().isNotFound());
+        assertTrue(!lecturesVoix.containsKey("bonjour & {x} +"));
+        mvc.perform(get("/exercice/voix").param("texte", mot)).andExpect(status().is3xxRedirection());
+    }
+
+    @Test
     void laFormuleGratuiteMonteDeNiveauEtDitLesFautesSansVideo() throws Exception {
         // Le parent inscrit un enfant avec la formule gratuite
         connecter(parent, "parent", motDePasseParent);
@@ -231,6 +298,10 @@ class MoteurTest {
         mvc.perform(post("/enfant/nouvelle").param("langue", "fr").session(enfant));
         mvc.perform(get("/enfant").session(enfant)).andExpect(content().string(containsString("Niveau 2 sur 3 : les mots")));
         mvc.perform(get("/exercice").session(enfant)).andExpect(content().string(containsString("data-mot=\"sac\"")));
+
+        // Le niveau est gardé dans la base : un parcours relu, comme après un redémarrage, le retrouve
+        Parcours relu = new Parcours(moteurClient, etatMoteur, sauvegardes);
+        assertEquals(new Parcours.Etat("fr", "s", 2, 1), relu.etat(id, "fr"));
     }
 
     @Test

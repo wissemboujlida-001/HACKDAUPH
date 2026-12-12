@@ -1,21 +1,29 @@
 package tn.nutq.web.demo;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import tn.nutq.web.model.BilanParent;
 import tn.nutq.web.model.FeedbackSeance;
 import tn.nutq.web.model.FeedbackSeance.Ligne;
 import tn.nutq.web.model.InfosParents;
+import tn.nutq.web.sauvegarde.Sauvegardes;
 import tn.nutq.web.service.SuiviService;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
-/** DÉMO : tout est inventé, gardé en mémoire et remis à zéro au redémarrage. Lina a déjà trois séances. */
+/**
+ * Séances envoyées par les enfants, vérifications de l'orthophoniste, messages et observations pour les parents.
+ * Gardé dans la base de données (Sauvegardes) après chaque changement : un redémarrage ne perd rien.
+ * Au tout premier démarrage, Lina a déjà trois séances inventées.
+ */
 @Service
 @Profile("!backend")
 public class SuiviDemo implements SuiviService {
@@ -29,9 +37,39 @@ public class SuiviDemo implements SuiviService {
         private final LinkedList<BilanParent> bilans = new LinkedList<>();
     }
 
-    private final Map<String, Dossier> dossiers = new HashMap<>();
+    /** Ce qui est gardé dans la base : une copie des dossiers. */
+    private record DossierGarde(List<FeedbackSeance> feedbacks, int nonLus, InfosParents infos, List<BilanParent> bilans)
+        implements Serializable {
+    }
 
-    public SuiviDemo() {
+    private record Etat(Map<String, DossierGarde> dossiers) implements Serializable {
+    }
+
+    private static final String CLE = "suivi";
+
+    private final Map<String, Dossier> dossiers = new HashMap<>();
+    /** null sans base de données (nutq.comptes.base=false) : tout reste en mémoire. */
+    private final Sauvegardes sauvegardes;
+
+    public SuiviDemo(ObjectProvider<Sauvegardes> sauvegardes) {
+        this.sauvegardes = sauvegardes.getIfAvailable();
+        Optional<Etat> garde = this.sauvegardes == null ? Optional.empty() : this.sauvegardes.lire(CLE, Etat.class);
+        if (garde.isPresent()) {
+            garde.get().dossiers().forEach((id, g) -> {
+                Dossier d = dossier(id);
+                d.feedbacks.addAll(g.feedbacks());
+                d.nonLus = g.nonLus();
+                d.infos = g.infos();
+                d.bilans.addAll(g.bilans());
+            });
+            return;
+        }
+        demonstration();
+        garder();
+    }
+
+    /** Les dossiers inventés du premier démarrage. */
+    private void demonstration() {
         modifierInfosParents(PatientDemo.YOUSSEF.id(), new InfosParents("Mercredi 16 Décembre • 15h00", ""));
         String lina = PatientDemo.LINA.id();
         modifierInfosParents(lina, new InfosParents("Vendredi 18 Décembre • 10h30",
@@ -65,6 +103,17 @@ public class SuiviDemo implements SuiviService {
         return dossiers.computeIfAbsent(patientId, id -> new Dossier());
     }
 
+    /** Appelé après chaque changement, sous le verrou de l'objet. */
+    private void garder() {
+        if (sauvegardes == null) {
+            return;
+        }
+        Map<String, DossierGarde> copie = new HashMap<>();
+        dossiers.forEach((id, d) -> copie.put(id,
+            new DossierGarde(new ArrayList<>(d.feedbacks), d.nonLus, d.infos, new ArrayList<>(d.bilans))));
+        sauvegardes.ecrire(CLE, new Etat(copie));
+    }
+
     @Override
     public synchronized void envoyerFeedback(String patientId, FeedbackSeance feedback) {
         Dossier dossier = dossier(patientId);
@@ -73,6 +122,7 @@ public class SuiviDemo implements SuiviService {
             dossier.feedbacks.removeLast();
         }
         dossier.nonLus = Math.min(dossier.nonLus + 1, dossier.feedbacks.size());
+        garder();
     }
 
     @Override
@@ -83,6 +133,7 @@ public class SuiviDemo implements SuiviService {
     @Override
     public synchronized void enregistrerVerification(String patientId, FeedbackSeance verifiee) {
         dossier(patientId).feedbacks.replaceAll(f -> f.id().equals(verifiee.id()) ? verifiee : f);
+        garder();
     }
 
     @Override
@@ -93,6 +144,7 @@ public class SuiviDemo implements SuiviService {
     @Override
     public synchronized void marquerLus(String patientId) {
         dossier(patientId).nonLus = 0;
+        garder();
     }
 
     @Override
@@ -103,6 +155,7 @@ public class SuiviDemo implements SuiviService {
     @Override
     public synchronized void modifierInfosParents(String patientId, InfosParents infos) {
         dossier(patientId).infos = new InfosParents(nettoyer(infos.prochaineSeance(), 100), nettoyer(infos.message(), 1000));
+        garder();
     }
 
     @Override
@@ -114,6 +167,7 @@ public class SuiviDemo implements SuiviService {
     public synchronized void ajouterBilanParent(String patientId, BilanParent b) {
         dossier(patientId).bilans.addFirst(new BilanParent(nettoyer(b.son(), 80), nettoyer(b.badge(), 60), b.statut(),
             nettoyer(b.explication(), 1000), nettoyer(b.conseilMaison(), 1000)));
+        garder();
     }
 
     @Override
@@ -121,6 +175,7 @@ public class SuiviDemo implements SuiviService {
         LinkedList<BilanParent> bilans = dossier(patientId).bilans;
         if (index >= 0 && index < bilans.size()) {
             bilans.remove(index);
+            garder();
         }
     }
 

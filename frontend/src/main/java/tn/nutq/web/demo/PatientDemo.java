@@ -9,8 +9,10 @@ import tn.nutq.web.model.Inscription;
 import tn.nutq.web.model.Orthophoniste;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.ProfilOrthophoniste;
+import tn.nutq.web.sauvegarde.Sauvegardes;
 import tn.nutq.web.service.PatientService;
 
+import java.io.Serializable;
 import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.LocalDate;
@@ -19,9 +21,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * DÉMO : quatre patients inventés. Les enfants inscrits restent en mémoire et disparaissent au redémarrage.
- * Les fiches des orthophonistes sont gardées dans la base de données quand elle est active (OrthophonistesEnBase) :
- * un orthophoniste qui crée son compte et remplit son profil reste proposé aux parents après un redémarrage.
+ * Les enfants, reliés à leur parent et à leur orthophoniste, gardés dans la base de données (Sauvegardes),
+ * avec quatre patients inventés au premier démarrage. Les fiches des orthophonistes ont leur propre table
+ * (OrthophonistesEnBase) : un orthophoniste qui crée son compte et remplit son profil reste proposé aux parents.
  */
 @Service
 @Profile("!backend")
@@ -39,7 +41,7 @@ public class PatientDemo implements PatientService {
      * Relie un patient aux identifiants de connexion de son parent et de son orthophoniste.
      * code : null si le patient n'attend pas son parent.
      */
-    private record Dossier(Patient patient, String parent, String orthophoniste, String code) {
+    private record Dossier(Patient patient, String parent, String orthophoniste, String code) implements Serializable {
         Dossier(Patient patient, String parent, String orthophoniste) {
             this(patient, parent, orthophoniste, null);
         }
@@ -71,15 +73,40 @@ public class PatientDemo implements PatientService {
         return new Fiche(new Orthophoniste(id, nom, profil, true), compte);
     }
 
+    /** Ce qui est gardé dans la base : les dossiers et le dernier numéro de patient donné. */
+    private record Etat(List<Dossier> dossiers, int dernierNumero) implements Serializable {
+    }
+
+    private static final String CLE = "patients";
+
     /** null si la base de données n'est pas utilisée (nutq.comptes.base=false) : tout reste en mémoire. */
     private final OrthophonistesEnBase base;
+    private final Sauvegardes sauvegardes;
 
-    public PatientDemo(ObjectProvider<OrthophonistesEnBase> base) {
+    public PatientDemo(ObjectProvider<OrthophonistesEnBase> base, ObjectProvider<Sauvegardes> sauvegardes) {
         this.base = base.getIfAvailable();
         if (this.base != null) {
             fiches.forEach(f -> this.base.ajouterSiAbsente(new OrthophonistesEnBase.Fiche(f.orthophoniste(), f.compte())));
             fiches.clear();
             this.base.toutes().forEach(f -> fiches.add(new Fiche(f.orthophoniste(), f.compte())));
+        }
+        this.sauvegardes = sauvegardes.getIfAvailable();
+        if (this.sauvegardes != null) {
+            Optional<Etat> garde = this.sauvegardes.lire(CLE, Etat.class);
+            if (garde.isPresent()) {
+                dossiers.clear();
+                dossiers.addAll(garde.get().dossiers());
+                dernierNumero = garde.get().dernierNumero();
+            } else {
+                garderDossiers();
+            }
+        }
+    }
+
+    /** Appelé après chaque changement des dossiers, sous le verrou de l'objet. */
+    private void garderDossiers() {
+        if (sauvegardes != null) {
+            sauvegardes.ecrire(CLE, new Etat(new ArrayList<>(dossiers), dernierNumero));
         }
     }
 
@@ -158,6 +185,7 @@ public class PatientDemo implements PatientService {
         refuserDoublon(parent, i.prenom(), i.naissance(), " est déjà inscrit.");
         Patient patient = creer(i);
         dossiers.add(new Dossier(patient, parent.identifiant(), i.orthophonisteId().isEmpty() ? "" : ficheDe(i.orthophonisteId()).compte()));
+        garderDossiers();
         return patient;
     }
 
@@ -171,6 +199,7 @@ public class PatientDemo implements PatientService {
         Fiche fiche = ficheDe(orthophonisteId);
         Patient suivi = new Patient(p.id(), p.identifiant(), p.prenom(), p.nom(), p.naissance(), fiche.orthophoniste().nom());
         dossiers.set(dossiers.indexOf(dossier), new Dossier(suivi, dossier.parent(), fiche.compte()));
+        garderDossiers();
         return suivi;
     }
 
@@ -179,6 +208,7 @@ public class PatientDemo implements PatientService {
         refuserDoublon(orthophoniste, i.prenom(), i.naissance(), " est déjà dans votre liste.");
         Patient patient = creer(i);
         dossiers.add(new Dossier(patient, "", orthophoniste.identifiant(), nouveauCode()));
+        garderDossiers();
         return patient;
     }
 
@@ -197,13 +227,16 @@ public class PatientDemo implements PatientService {
         Patient patient = dossier.patient();
         refuserDoublon(parent, patient.prenom(), naissance, " est déjà inscrit sur votre compte.");
         dossiers.set(dossiers.indexOf(dossier), new Dossier(patient, parent.identifiant(), dossier.orthophoniste()));
+        garderDossiers();
         return patient;
     }
 
     @Override
     public synchronized void annulerAjout(Compte orthophoniste, String patientId) {
-        dossiers.removeIf(d -> d.patient().id().equals(patientId) && d.code() != null
-            && d.orthophoniste().equals(orthophoniste.identifiant()));
+        if (dossiers.removeIf(d -> d.patient().id().equals(patientId) && d.code() != null
+            && d.orthophoniste().equals(orthophoniste.identifiant()))) {
+            garderDossiers();
+        }
     }
 
     private void refuserDoublon(Compte compte, String prenom, LocalDate naissance, String message) {

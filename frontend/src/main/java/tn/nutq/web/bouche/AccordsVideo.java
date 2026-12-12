@@ -1,8 +1,11 @@
 package tn.nutq.web.bouche;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
+import tn.nutq.web.sauvegarde.Sauvegardes;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -10,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Accord écrit du parent pour filmer la bouche de son enfant pendant les exercices (Nutq Plus seulement).
  * Sans cet accord, la caméra ne s'ouvre pas et aucune vidéo n'est gardée.
- * DÉMO : gardé en mémoire. Le back-end devra conserver la date et le texte accepté, comme pour l'inscription.
+ * La date de chaque accord est gardée dans la base de données (Sauvegardes) ; le texte accepté est TEXTE.
  */
 @Component
 public class AccordsVideo {
@@ -20,14 +23,34 @@ public class AccordsVideo {
         + "Seule la zone de la bouche est enregistrée, pendant qu'il parle, et seul son orthophoniste peut voir ces vidéos. "
         + "Je peux retirer mon accord à tout moment : les vidéos sont alors supprimées.";
 
-    private final Map<String, LocalDateTime> accords = new ConcurrentHashMap<>();
+    private static final String CLE = "accords-video";
 
-    public void donner(String patientId) {
-        accords.put(patientId, LocalDateTime.now());
+    private final Map<String, LocalDateTime> accords = new ConcurrentHashMap<>();
+    /** null sans base de données : tout reste en mémoire. */
+    private final Sauvegardes sauvegardes;
+
+    @SuppressWarnings("unchecked")
+    public AccordsVideo(ObjectProvider<Sauvegardes> sauvegardes) {
+        this.sauvegardes = sauvegardes.getIfAvailable();
+        if (this.sauvegardes != null) {
+            this.sauvegardes.lire(CLE, HashMap.class).ifPresent(m -> accords.putAll((Map<String, LocalDateTime>) m));
+        }
     }
 
-    public void retirer(String patientId) {
+    public synchronized void donner(String patientId) {
+        accords.put(patientId, LocalDateTime.now());
+        garder();
+    }
+
+    public synchronized void retirer(String patientId) {
         accords.remove(patientId);
+        garder();
+    }
+
+    private void garder() {
+        if (sauvegardes != null) {
+            sauvegardes.ecrire(CLE, new HashMap<>(accords));
+        }
     }
 
     public boolean donne(String patientId) {

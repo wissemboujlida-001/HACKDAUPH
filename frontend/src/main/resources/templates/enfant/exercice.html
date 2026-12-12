@@ -14,6 +14,12 @@
 
     <main class="max-w-4xl w-full mx-auto px-4 my-4 flex-grow flex flex-col justify-center">
 
+        <!-- Le moteur IA ne répond pas : l'enfant le sait avant de lire, plutôt qu'après -->
+        <p th:if="${moteurEnPanne}" id="moteur-en-panne" role="status"
+           class="mb-4 bg-amber-50 border-2 border-amber-300 text-slate-800 font-bold rounded-2xl px-5 py-3 text-center">
+            Nutq ne peut pas écouter ta voix en ce moment. Demande à un adulte de vérifier que l'écoute de Nutq est lancée.
+        </p>
+
         <!-- Carte de lecture principale -->
         <div th:classappend="${aides.phraseEnAvant} ? 'regle-focus' : ''"
              class="bg-white rounded-3xl shadow-md p-5 md:p-8 text-center border-2 border-slate-200 transition-all">

@@ -27,8 +27,12 @@ Navigateur (pages Thymeleaf, exercice.js)  ──►  Spring Boot (comptes, pati
                                             voix modèle, vidéos de correction, bilan des lettres
 ```
 
-Spring Boot garde les données ; le moteur Python **analyse et oublie** (routes « sans mémoire »).
-Un mode autonome (le Python garde aussi les séances : routes `/patients/...`) existe pour la démo.
+Spring Boot garde les données (base H2 : comptes, enfants, séances, étoiles, niveaux, essais analysés, accords
+vidéo, vidéos de la bouche) ; le moteur Python **analyse et oublie** (routes « sans mémoire »).
+
+Routes appelées par le site Spring : `/sante`, `/analyser`, `/parcours/sons`, `/parcours`, `/propositions`,
+`/bilan`, `/voix`. Les routes `/patients/...` du mode autonome (plus bas) ne sont **pas utilisées par le site** :
+elles servent seulement à essayer le moteur seul (page d'exemple), sans Spring Boot.
 
 ## Offres : gratuite et payante
 
@@ -56,7 +60,8 @@ l'en-tête `X-Cle-Serveur` à chaque appel (sinon : 401). `/sante`, `/docs` et `
 | `POST /api/analyser-audio` (exercice.js) | `POST /analyser` | analyser la lecture : statut par mot, message, astuce, **fautes lettre par lettre**, vidéo de correction |
 | `POST /orthophoniste/propositions` (orthophoniste.js) | `GET /propositions?langue=fr&son=ch&type=mots` | mots / syllabes / phrases à proposer pour un son (`type` = `mots`, `syllabes` ou `phrases`) |
 | fiche patient : lettres difficiles | `POST /bilan` | lettres difficiles + fautes fréquentes, à partir des `details` gardés de chaque essai |
-| bouton « Écouter » (aujourd'hui la voix de l'appareil) | `GET /voix?texte=…&langue=ar` | voix modèle **tunisienne** (ar) / voix d'enfant (fr), MP3 — utile car la voix arabe manque souvent sur les appareils |
+| bouton « Écouter » : `GET /exercice/voix?texte=…` (exercice.js) | `GET /voix?texte=…&langue=ar` | voix modèle **tunisienne** (ar) / voix d'enfant (fr), MP3 — utile car la voix arabe manque souvent sur les appareils. Seulement les mots de la séance en cours ; sans réponse en 6 s, la voix de l'appareil |
+| vérification au démarrage, puis au plus toutes les 15 s ; `GET /etat-moteur` | `GET /sante` | le moteur répond-il ? Sinon : mots de démonstration et message à l'enfant, jamais une fausse analyse |
 | encadré `schema-bouche-box` | `videoConseil` dans la réponse d'`/analyser` | vidéo YouTube qui corrige **cette** faute (`<iframe src="urlIntegration">`) |
 | séances de l'enfant, niveau par niveau | `GET /parcours?langue=fr&son=ch&niveau=1&graine=0` | les exercices d'une séance : niveau 1 syllabes, 2 mots, 3 phrases (lignes au format de `LecteurProgramme`) |
 | choix du son par le parent | `GET /parcours/sons` | les sons du parcours, dans l'ordre, pour les deux langues |
@@ -149,7 +154,11 @@ List<String> mots = nutq.get().uri("/propositions?langue={l}&son={s}&type={t}", 
 (`MultipartInputStreamFileResource` : une `InputStreamResource` qui renvoie le nom du fichier — ou
 `new ByteArrayResource(fichier.getBytes()) { getFilename() { return "lecture.webm"; } }`.)
 
-## Mode autonome : le Python garde aussi les séances (démo, page d'exemple)
+## Mode autonome : le Python garde aussi les séances (moteur seul, sans Spring Boot)
+
+**Non utilisé par le site Spring**, qui garde lui-même les séances, les accords et les vidéos. Ces routes servent
+à essayer le moteur seul, depuis une page d'exemple. Les données qu'elles écrivent restent dans `data/enfants/`
+(ignoré par Git) et ne sont jamais lues par le site.
 
 | | Route | Qui | Rôle |
 |---|---|---|---|

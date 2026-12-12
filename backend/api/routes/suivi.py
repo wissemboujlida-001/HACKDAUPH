@@ -1,5 +1,8 @@
-"""Suivi des patients : séances, essais (avec la vidéo de la bouche si le parent a donné son accord),
-bilan des lettres pour l'orthophoniste.
+"""Mode autonome : le moteur garde lui-même les séances, essais (avec la vidéo de la bouche si le parent a donné
+son accord) et le bilan des lettres pour l'orthophoniste.
+
+NON UTILISÉ PAR LE SITE SPRING BOOT : le site garde les séances dans sa base et n'appelle que les routes sans
+mémoire (/sante, /analyser, /parcours, /propositions, /bilan, /voix). Ces routes servent à essayer le moteur seul.
 
 Côté enfant (ouvert)      : commencer une séance, envoyer un essai, terminer, lire l'état de l'accord vidéo.
 Côté orthophoniste (clé)  : liste des patients, séances, bilan, notes, accord vidéo, vidéos, vidéos YouTube.
@@ -19,7 +22,7 @@ from ..modeles import (Accord, Bilan, ChoixVideo, DemandeAccord, EssaiSuivi, Not
                        PatientResume, PointProgression, ReponseEssai, ResumeSeance, SeanceCreee, SeanceSuivi)
 from ..securite import langue_valide, offre_valide, orthophoniste, patient_valide, seance_valide, video_valide
 
-routeur = APIRouter(tags=["Suivi des patients"])
+routeur = APIRouter(tags=["Mode autonome (non utilisé par le site Spring Boot)"])
 ORTHO = [Depends(orthophoniste)]
 
 

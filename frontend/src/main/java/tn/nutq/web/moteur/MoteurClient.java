@@ -61,20 +61,72 @@ public class MoteurClient {
     }
 
     private final RestClient client;
+    /** Pour /sante : une réponse rapide ou rien, pour ne jamais bloquer une page. */
+    private final RestClient sante;
+    /** Pour /voix : la première lecture d'un texte peut demander quelques secondes au moteur. */
+    private final RestClient voix;
     private final ObjectMapper json;
+    private final String adresse;
 
     public MoteurClient(RestClient.Builder fabrique, ObjectMapper json,
                         @Value("${nutq.ai.engine.url}") String adresse,
                         @Value("${nutq.moteur.cle:}") String cle) {
-        SimpleClientHttpRequestFactory connexion = new SimpleClientHttpRequestFactory();
-        connexion.setConnectTimeout(Duration.ofSeconds(3));
-        connexion.setReadTimeout(Duration.ofSeconds(120)); // le premier essai charge le modèle de reconnaissance
-        RestClient.Builder b = fabrique.clone().baseUrl(adresse).requestFactory(connexion);
+        // Le premier essai charge le modèle de reconnaissance : jusqu'à 2 minutes
+        this.client = construire(fabrique, adresse, cle, Duration.ofSeconds(3), Duration.ofSeconds(120));
+        this.sante = construire(fabrique, adresse, cle, Duration.ofSeconds(2), Duration.ofSeconds(3));
+        this.voix = construire(fabrique, adresse, cle, Duration.ofSeconds(3), Duration.ofSeconds(20));
+        this.json = json;
+        this.adresse = adresse;
+    }
+
+    private static RestClient construire(RestClient.Builder fabrique, String adresse, String cle,
+                                         Duration connexion, Duration lecture) {
+        SimpleClientHttpRequestFactory delais = new SimpleClientHttpRequestFactory();
+        delais.setConnectTimeout(connexion);
+        delais.setReadTimeout(lecture);
+        RestClient.Builder b = fabrique.clone().baseUrl(adresse).requestFactory(delais);
         if (!cle.isBlank()) {
             b.defaultHeader("X-Cle-Serveur", cle);
         }
-        this.client = b.build();
-        this.json = json;
+        return b.build();
+    }
+
+    /** Adresse du moteur, pour le journal du serveur (jamais montrée dans les pages). */
+    public String adresse() {
+        return adresse;
+    }
+
+    /** GET /sante : vrai si le moteur répond, en 5 secondes au plus. */
+    public boolean repond() {
+        try {
+            sante.get().uri("/sante").retrieve().toBodilessEntity();
+            return true;
+        } catch (RestClientException e) {
+            return false;
+        }
+    }
+
+    /**
+     * GET /voix : le texte lu par la voix modèle du moteur (MP3). Arabe : voix tunisienne ; français : voix d'enfant.
+     * Vide si le moteur ne peut pas produire cette voix (réponse 503 : pas d'internet à la première lecture...).
+     */
+    public Optional<byte[]> voix(String texte, String langue) {
+        try {
+            return voix.get()
+                // Le texte passe en variable : il est encodé en entier, même avec des signes comme { } & +
+                .uri(u -> u.path("/voix").queryParam("texte", "{texte}").queryParam("langue", "{langue}")
+                    .build(texte, langue))
+                .exchange((requete, reponse) -> {
+                    MediaType type = reponse.getHeaders().getContentType();
+                    if (!reponse.getStatusCode().is2xxSuccessful() || type == null || !"audio".equals(type.getType())) {
+                        return Optional.<byte[]>empty();
+                    }
+                    byte[] mp3 = reponse.getBody().readAllBytes();
+                    return mp3.length == 0 ? Optional.<byte[]>empty() : Optional.of(mp3);
+                });
+        } catch (RestClientException e) {
+            throw new Indisponible("moteur injoignable", e);
+        }
     }
 
     /**

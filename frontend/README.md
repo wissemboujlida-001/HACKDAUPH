@@ -17,8 +17,9 @@ Le prix affiché se règle dans `application.properties` (`nutq.formule.prix`). 
 
 Ouvrir `nutq.code-workspace` dans VS Code, puis appuyer sur F5. Le site s'ouvre sur http://localhost:8080.
 
-Avec le vrai moteur IA : lancer d'abord `backend\lancer_api.bat`, puis choisir « Lancer Nutq avec le moteur IA »
-dans le menu Exécuter. Voir `docs/BACKEND.md`, partie « Moteur IA Python branché ».
+Le site utilise le moteur IA par défaut : lancer d'abord `backend\lancer_api.bat`, puis choisir « Lancer Nutq avec
+le moteur IA » dans le menu Exécuter. Vérifier : http://localhost:8080/etat-moteur doit dire `"disponible":true`.
+Sans moteur, le site marche quand même (mots de démonstration, et l'enfant est prévenu que l'écoute ne marche pas). Voir `docs/BACKEND.md`, partie « Moteur IA Python branché ».
 Les comptes de démonstration sont dans `src/main/resources/application.properties`.
 
 ## Où trouver quoi

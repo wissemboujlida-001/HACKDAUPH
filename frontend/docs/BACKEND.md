@@ -221,9 +221,10 @@ ignoré par Git), avec Spring JDBC. Classes du dossier `compte` :
 - **Tests :** `CompteTest` (vérification, essais, expiration, mots de passe hachés) et `CourrielTest` (envoi par e-mail).
   Les tests utilisent une base en mémoire (`src/test/resources/config/application.properties`).
 
-## Moteur IA Python branché (`nutq.moteur.actif=true`)
+## Moteur IA Python branché (`nutq.moteur.actif=true`, la valeur par défaut)
 
-Le dossier `backend` du dépôt contient le moteur IA (FastAPI). Avec `nutq.moteur.actif=true`, quatre classes du
+Le dossier `backend` du dépôt contient le moteur IA (FastAPI). Avec `nutq.moteur.actif=true` (valeur par défaut
+depuis la mise en commun ; `false` pour une démonstration sans moteur, avec une analyse inventée), les classes du
 dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux autres services :
 
 | Classe | Route du moteur | Rôle |
@@ -231,14 +232,50 @@ dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux aut
 | `AnalyseVocaleMoteur` | `POST /analyser` | vraie analyse de la voix ; fautes dites à l'enfant (`messagesFautes`) ; vidéo YouTube (`videoConseil`) pour Nutq Plus seulement |
 | `PropositionMoteur` | `GET /propositions` | mots, syllabes et phrases du lexique vérifié à la main |
 | `ProgrammeMoteur` + `Parcours` | `GET /parcours`, `GET /parcours/sons` | séances par niveaux : 1 syllabes, 2 mots, 3 phrases ; 80 % de mots réussis ouvre le niveau suivant, puis le son suivant |
+| `VoixModele` | `GET /voix` | bouton « Écouter » : MP3 de la voix modèle (tunisienne en arabe, voix d'enfant en français), relayé par `GET /exercice/voix?texte=…` ; seulement les mots et exercices de la séance en cours ; 300 MP3 gardés en mémoire |
+| `EtatMoteur` | `GET /sante` | le moteur répond-il ? Vérifié au démarrage (message dans le journal), puis au plus toutes les 15 s, et après chaque appel raté |
 | `MoteurClient` | — | les appels HTTP, avec l'en-tête `X-Cle-Serveur` si `nutq.moteur.cle` est défini |
+
+Le moteur ne garde rien pour le site : toutes les données sont dans la base de Spring Boot (partie suivante).
+Les routes `/patients/...` du moteur (mode autonome) ne sont pas utilisées par le site.
 
 - **Lancer :** `backend\lancer_api.bat` (port 8000), puis dans VS Code « Lancer Nutq avec le moteur IA ».
 - **Niveaux :** le parent choisit le son (formule gratuite) et l'enfant repart du niveau 1. Les mots choisis par
   l'orthophoniste passent toujours avant le parcours. La carte et le bilan de l'enfant affichent le niveau.
-- **Moteur arrêté :** l'analyse répond 503 (la page propose de réessayer, aucun faux résultat) ; les programmes et
-  les propositions reviennent à la démonstration.
-- **Tests :** `MoteurTest` lance un faux moteur sur un port libre et vérifie tout le parcours.
+- **Avant une démonstration :** `GET /etat-moteur` doit répondre `{"actif":true,"disponible":true}`.
+- **Moteur arrêté :** la page d'exercice prévient l'enfant (« Nutq ne peut pas écouter ta voix en ce moment ») ;
+  l'analyse répond 503 (la page propose de réessayer, jamais un faux résultat) ; les séances prennent les mots de
+  démonstration ; l'orthophoniste n'a pas de propositions ni de statistiques ; « Écouter » prend la voix de l'appareil.
+  Les pages n'attendent pas un moteur connu comme arrêté.
+- **Voix modèle :** exercice.js demande d'abord le MP3 ; s'il ne joue pas en 6 secondes (moteur arrêté, pas
+  d'internet à la première lecture d'un texte), la voix de l'appareil lit à la place. Le mot lu s'allume au fil du MP3.
+- **Tests :** `MoteurTest` lance un faux moteur sur un port libre et vérifie tout le parcours, la voix modèle et
+  `/etat-moteur` ; `MoteurEnPanneTest` vérifie le site avec un moteur arrêté.
+
+### Données gardées par le site (base H2)
+
+Spring Boot est le seul à garder les données. En plus des tables `compte`, `fiche_orthophoniste` et `avis`,
+la table `sauvegarde` garde l'état de chaque service après chaque changement, relu au démarrage
+(`sauvegarde/Sauvegardes`) :
+
+| Clé | Service | Contenu |
+|---|---|---|
+| `patients` | `PatientDemo` | enfants, leur parent, leur orthophoniste, codes en attente, dernier numéro donné |
+| `suivi` | `SuiviDemo` | séances envoyées, vérifications, messages et observations pour les parents |
+| `progressions` | `ProgressionDemo` | étoiles, coupes et badges |
+| `programmes` | `ProgrammeDemo` | mots choisis par l'orthophoniste |
+| `parcours` | `Parcours` | niveau de chaque enfant, son par son |
+| `accords-video` | `AccordsVideo` | date de l'accord écrit du parent (le texte accepté est `AccordsVideo.TEXTE`) |
+| `essais/{patient}` | `EssaisAnalyses` | détail lettre par lettre des essais analysés (statistiques de l'orthophoniste) |
+
+- Les données de démonstration ne sont créées qu'au tout premier démarrage (base vide).
+- Les vidéos de la bouche restent des fichiers (`nutq.videos.dossier`). Une séance pas encore terminée reste
+  dans la session du navigateur.
+- Format : objets Java sérialisés, relus avec un filtre (seulement les classes du site, `java.util`, `java.time`).
+  Un état qui ne peut plus être relu (classe changée) est ignoré : le service repart de la démonstration.
+  Pour repartir de zéro : arrêter le site et supprimer `data/nutq-base.mv.db`.
+- Un vrai back-end (`@Profile("backend")`) remplacera ces services par des tables à lui.
+- **Tests :** `SauvegardeTest` crée de nouveaux services qui ne lisent que la base, comme après un redémarrage.
 
 ### Vidéo de la bouche (Nutq Plus, avec l'accord écrit du parent)
 
@@ -250,7 +287,7 @@ dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux aut
 - `VideosBouche` garde la vidéo du dernier essai analysé de chaque exercice dans `nutq.videos.dossier`
   (`data/videos-bouche`, ignoré par Git), rangée par patient et par séance (l'id de `Seance` devient celui du feedback).
 - L'orthophoniste la regarde sur « Vérifier la séance » (`GET /orthophoniste/patients/{id}/seances/{seance}/videos/{n}`).
-- À faire par le back-end : conserver l'accord (date et texte), limiter la durée de conservation des vidéos.
+- La date de l'accord est gardée dans la base. À faire : limiter la durée de conservation des vidéos.
 
 ### Suivi par l'orthophoniste : fautes, vidéos et bilan
 
@@ -263,13 +300,15 @@ dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux aut
   aussitôt dans « Observations et conseils » de l'espace parents. Le bilan s'imprime ou s'enregistre en PDF.
 - **Contrat :** `SuiviService` a deux méthodes de plus, `ajouterBilanParent` et `retirerBilanParent`
   (méthodes par défaut : un back-end qui ne les fournit pas compile toujours, mais refuse l'ajout).
-  `EssaisAnalyses` est gardé en mémoire : le back-end devra le conserver avec les séances.
+  `EssaisAnalyses` est gardé dans la base (voir « Données gardées par le site »).
 
 ## Appels faits par les pages
 
 | Adresse | Paramètres | Réponse |
 |---|---|---|
 | `POST /api/analyser-audio` | `audio` (fichier), `etape`, `video` (facultatif : la bouche, Nutq Plus avec accord) | JSON ci-dessus, plus `messagesFautes` et `videoConseil` |
+| `GET /exercice/voix` | `texte` : un mot ou un exercice de la séance en cours | MP3 de la voix modèle ; 404 (texte hors séance) ou 503 (moteur) : voix de l'appareil |
+| `GET /etat-moteur` | aucun | `{"actif": true, "disponible": true}` |
 | `POST /parents/enfants/{id}/video-bouche` | `accord` (`true` ou `false`) | Retour à la page (Nutq Plus) |
 | `POST /orthophoniste/patients/{id}/bilan/observations` | `son`, `statut` (`a-travailler`, `en-progres`, `acquis`), `explication`, `conseil` | Retour au bilan |
 | `POST /orthophoniste/patients/{id}/bilan/observations/{n}/retrait` | aucun | Retour au bilan |

@@ -1,7 +1,9 @@
 package tn.nutq.web.moteur;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tn.nutq.web.model.DetailMot;
+import tn.nutq.web.sauvegarde.Sauvegardes;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
@@ -15,7 +17,7 @@ import java.util.Map;
 /**
  * Le détail lettre par lettre de chaque essai analysé par le moteur IA, pour les statistiques de l'orthophoniste.
  * Seuls les essais assez clairs sont gardés (comme pour les étoiles). Vide tant que le moteur n'est pas branché.
- * DÉMO : gardé en mémoire. Le back-end devra le conserver avec les séances.
+ * Gardé dans la base de données (Sauvegardes), un état par patient : « essais/p2 ».
  */
 @Component
 public class EssaisAnalyses {
@@ -34,7 +36,20 @@ public class EssaisAnalyses {
         }
     }
 
+    private static final String PREFIXE = "essais/";
+
     private final Map<String, LinkedList<Essai>> essais = new HashMap<>();
+    /** null sans base de données : tout reste en mémoire. */
+    private final Sauvegardes sauvegardes;
+
+    @SuppressWarnings("unchecked")
+    public EssaisAnalyses(ObjectProvider<Sauvegardes> sauvegardes) {
+        this.sauvegardes = sauvegardes.getIfAvailable();
+        if (this.sauvegardes != null) {
+            this.sauvegardes.lireTout(PREFIXE, ArrayList.class).forEach((cle, liste) ->
+                essais.put(cle.substring(PREFIXE.length()), new LinkedList<>((List<Essai>) liste)));
+        }
+    }
 
     public synchronized void ajouter(String patientId, Essai essai) {
         if (essai.details() == null || essai.details().isEmpty()) {
@@ -44,6 +59,9 @@ public class EssaisAnalyses {
         liste.addLast(essai);
         if (liste.size() > MAX_PAR_PATIENT) {
             liste.removeFirst();
+        }
+        if (sauvegardes != null) {
+            sauvegardes.ecrire(PREFIXE + patientId, new ArrayList<>(liste));
         }
     }
 

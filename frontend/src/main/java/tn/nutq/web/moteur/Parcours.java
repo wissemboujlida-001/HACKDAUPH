@@ -2,11 +2,13 @@ package tn.nutq.web.moteur;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tn.nutq.web.model.FeedbackSeance;
 import tn.nutq.web.model.Programme;
 import tn.nutq.web.saisie.LecteurProgramme;
+import tn.nutq.web.sauvegarde.Sauvegardes;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -22,7 +24,8 @@ import java.util.Set;
  * niveau 1 les syllabes, niveau 2 les mots, niveau 3 les phrases.
  * Une séance réussie (80 % des mots lus réussis) ouvre le niveau suivant ; après les phrases, le son suivant.
  * Le parent choisit le son (formule gratuite) ; les mots choisis par l'orthophoniste passent avant le parcours.
- * DÉMO : gardé en mémoire, comme les autres données de démonstration. Le back-end pourra le conserver.
+ * Quand le moteur ne répond pas, programme() est vide : la séance prend les mots de démonstration.
+ * Le niveau de chaque enfant est gardé dans la base de données (Sauvegardes).
  */
 @Component
 @ConditionalOnProperty(name = "nutq.moteur.actif", havingValue = "true")
@@ -49,15 +52,39 @@ public class Parcours {
         }
     }
 
+    /** Ce qui est gardé dans la base : les niveaux, et les mots choisis par l'orthophoniste. */
+    private record Garde(Map<String, Etat> etats, Set<String> choisis) implements Serializable {
+    }
+
+    private static final String CLE = "parcours";
+
     private final MoteurClient moteur;
+    private final EtatMoteur etatMoteur;
+    /** null sans base de données : tout reste en mémoire. */
+    private final Sauvegardes sauvegardes;
     private final Map<String, Etat> etats = new HashMap<>();
     /** Patient et langue dont l'orthophoniste a choisi les mots : le parcours ne s'applique pas. */
     private final Set<String> choisis = new HashSet<>();
     private final Map<String, Programme> cache = new HashMap<>();
     private Map<String, List<String>> sons = Map.of();
 
-    public Parcours(MoteurClient moteur) {
+    public Parcours(MoteurClient moteur, EtatMoteur etatMoteur, ObjectProvider<Sauvegardes> sauvegardes) {
         this.moteur = moteur;
+        this.etatMoteur = etatMoteur;
+        this.sauvegardes = sauvegardes.getIfAvailable();
+        if (this.sauvegardes != null) {
+            this.sauvegardes.lire(CLE, Garde.class).ifPresent(g -> {
+                etats.putAll(g.etats());
+                choisis.addAll(g.choisis());
+            });
+        }
+    }
+
+    /** Appelé après chaque changement, sous le verrou de l'objet. */
+    private void garder() {
+        if (sauvegardes != null) {
+            sauvegardes.ecrire(CLE, new Garde(new HashMap<>(etats), new HashSet<>(choisis)));
+        }
     }
 
     public static String nomNiveau(int niveau) {
@@ -66,12 +93,13 @@ public class Parcours {
 
     /** Les sons du parcours dans une langue, dans l'ordre. Vide si le moteur ne répond pas. */
     public synchronized List<String> sons(String langue) {
-        if (sons.isEmpty()) {
+        if (sons.isEmpty() && etatMoteur.disponible()) {
             try {
                 Map<String, List<String>> lus = new HashMap<>();
                 moteur.sons().forEach(s -> lus.computeIfAbsent(s.langue(), l -> new ArrayList<>()).add(s.son()));
                 sons = Map.copyOf(lus);
             } catch (MoteurClient.Indisponible e) {
+                etatMoteur.signalerPanne();
                 JOURNAL.warn("Moteur IA indisponible pour la liste des sons : {}", e.getMessage());
             }
         }
@@ -107,11 +135,14 @@ public class Parcours {
         Etat avant = etat(patientId, langue);
         etats.put(cle(patientId, avant.langue()), new Etat(avant.langue(), son, 1, avant.seances()));
         choisis.remove(cle(patientId, avant.langue()));
+        garder();
     }
 
     /** L'orthophoniste a choisi les mots : ils remplacent le parcours dans cette langue. */
     public synchronized void motsChoisis(String patientId, String langue) {
-        choisis.add(cle(patientId, langue(langue)));
+        if (choisis.add(cle(patientId, langue(langue)))) {
+            garder();
+        }
     }
 
     /** La séance du niveau actuel. Vide si l'orthophoniste a choisi les mots, ou si le moteur ne répond pas. */
@@ -128,12 +159,18 @@ public class Parcours {
         if (connu != null) {
             return Optional.of(connu);
         }
+        if (!etatMoteur.disponible()) {
+            return Optional.empty(); // mots de démonstration, sans attendre le moteur
+        }
         try {
             MoteurClient.SeanceDuParcours s = moteur.parcours(e.langue(), e.son(), e.niveau(), e.seances());
             Programme programme = LecteurProgramme.lire(e.langue(), e.son(), String.join("\n", s.lignes()));
             cache.put(cleCache, programme);
             return Optional.of(programme);
         } catch (MoteurClient.Indisponible | IllegalArgumentException ex) {
+            if (ex instanceof MoteurClient.Indisponible) {
+                etatMoteur.signalerPanne();
+            }
             JOURNAL.warn("Parcours indisponible ({} {} niveau {}) : {}", e.langue(), e.son(), e.niveau(), ex.getMessage());
             return Optional.empty();
         }
@@ -159,6 +196,7 @@ public class Parcours {
             apres = new Etat(avant.langue(), suivant, 1, avant.seances() + 1);
         }
         etats.put(cle(patientId, avant.langue()), apres);
+        garder();
         return Optional.of(new Passage(avant, apres, reussi, feedback.getPourcentage()));
     }
 

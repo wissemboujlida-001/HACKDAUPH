@@ -20,19 +20,22 @@ public class PropositionMoteur implements PropositionService {
     private static final Set<String> TYPES = Set.of("mots", "syllabes", "phrases");
 
     private final MoteurClient moteur;
+    private final EtatMoteur etat;
 
-    public PropositionMoteur(MoteurClient moteur) {
+    public PropositionMoteur(MoteurClient moteur, EtatMoteur etat) {
         this.moteur = moteur;
+        this.etat = etat;
     }
 
     @Override
     public List<String> proposer(String langue, String son, String type) {
-        if (!TYPES.contains(type) || son.isBlank()) {
-            return List.of();
+        if (!TYPES.contains(type) || son.isBlank() || !etat.disponible()) {
+            return List.of(); // la page dit que l'IA n'a rien proposé
         }
         try {
             return moteur.propositions("ar".equals(langue) ? "ar" : "fr", son.strip(), type);
         } catch (MoteurClient.Indisponible e) {
+            etat.signalerPanne();
             JOURNAL.warn("Moteur IA indisponible pour les propositions : {}", e.getMessage());
             return List.of(); // la page dit que l'IA n'a rien proposé
         }

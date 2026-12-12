@@ -30,9 +30,11 @@ public class AnalyseVocaleMoteur implements AnalyseVocaleService {
     private static final Logger JOURNAL = LoggerFactory.getLogger(AnalyseVocaleMoteur.class);
 
     private final MoteurClient moteur;
+    private final EtatMoteur etat;
 
-    public AnalyseVocaleMoteur(MoteurClient moteur) {
+    public AnalyseVocaleMoteur(MoteurClient moteur, EtatMoteur etat) {
         this.moteur = moteur;
+        this.etat = etat;
     }
 
     @Override
@@ -49,9 +51,11 @@ public class AnalyseVocaleMoteur implements AnalyseVocaleService {
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "audio illisible", e);
         } catch (MoteurClient.Indisponible e) {
+            etat.signalerPanne(); // la page d'exercice suivante le dit à l'enfant
             JOURNAL.warn("Moteur IA indisponible : {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "moteur IA indisponible", e);
         }
+        etat.signalerReponse();
         if (reponse.isEmpty()) {
             // Aucune voix entendue : confiance nulle, la page demande seulement de relire.
             boolean ar = "ar".equals(langue);

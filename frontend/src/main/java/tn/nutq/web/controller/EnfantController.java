@@ -4,6 +4,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,7 +34,9 @@ import tn.nutq.web.model.Programme;
 import tn.nutq.web.model.ResultatAnalyse;
 import tn.nutq.web.model.Seance;
 import tn.nutq.web.moteur.EssaisAnalyses;
+import tn.nutq.web.moteur.EtatMoteur;
 import tn.nutq.web.moteur.Parcours;
+import tn.nutq.web.moteur.VoixModele;
 import tn.nutq.web.securite.AccesEspaces;
 import tn.nutq.web.securite.AppareilEnfant;
 import tn.nutq.web.service.AnalyseVocaleService;
@@ -40,8 +46,11 @@ import tn.nutq.web.service.ProgressionService;
 import tn.nutq.web.service.SuiviService;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 
 /** Espace enfant : entrée par l'identifiant, carte, exercices, bilan. L'accès est contrôlé par AccesEspaces. */
@@ -70,11 +79,14 @@ public class EnfantController {
     private final EssaisAnalyses essais;
     /** Présent quand le moteur IA est branché (nutq.moteur.actif=true). */
     private final ObjectProvider<Parcours> parcours;
+    private final ObjectProvider<EtatMoteur> etatMoteur;
+    private final ObjectProvider<VoixModele> voixModele;
 
     public EnfantController(ProgrammeService programmes, AnalyseVocaleService analyse, SuiviService suivi,
                             ProgressionService progressions, PatientService patients,
                             AppareilEnfant appareil, AccordsVideo accords, VideosBouche videos,
-                            EssaisAnalyses essais, ObjectProvider<Parcours> parcours) {
+                            EssaisAnalyses essais, ObjectProvider<Parcours> parcours,
+                            ObjectProvider<EtatMoteur> etatMoteur, ObjectProvider<VoixModele> voixModele) {
         this.programmes = programmes;
         this.analyse = analyse;
         this.suivi = suivi;
@@ -85,6 +97,8 @@ public class EnfantController {
         this.videos = videos;
         this.essais = essais;
         this.parcours = parcours;
+        this.etatMoteur = etatMoteur;
+        this.voixModele = voixModele;
     }
 
     @ModelAttribute("enfantNom")
@@ -173,7 +187,40 @@ public class EnfantController {
         model.addAttribute("derniere", seance.estDerniere(etape));
         model.addAttribute("mots", seance.getProgramme().exercice(etape));
         model.addAttribute("filmer", filmer(joueur(session)));
+        EtatMoteur etat = etatMoteur.getIfAvailable();
+        model.addAttribute("moteurEnPanne", etat != null && !etat.disponible());
         return "enfant/exercice";
+    }
+
+    /**
+     * Bouton « Écouter » : le mot ou la phrase lu par la voix modèle du moteur IA (MP3).
+     * Seulement les textes de la séance en cours, dans sa langue : ce n'est pas une voix pour n'importe quel texte.
+     * 404 ou 503 : la page prend la voix de l'appareil.
+     */
+    @GetMapping("/exercice/voix")
+    public ResponseEntity<byte[]> voixModele(@RequestParam(name = "texte", defaultValue = "") String texte,
+                                             HttpSession session) {
+        VoixModele voix = voixModele.getIfAvailable();
+        Seance seance = seanceCourante(session);
+        String demande = texte.strip();
+        if (voix == null || !textesAEcouter(seance.getProgramme()).contains(demande)) {
+            return ResponseEntity.notFound().build();
+        }
+        return voix.mp3(demande, seance.getLangue())
+            .map(mp3 -> ResponseEntity.ok().contentType(MediaType.valueOf("audio/mpeg"))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()).body(mp3))
+            .orElseGet(() -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build());
+    }
+
+    /** Ce que exercice.js peut faire lire : chaque mot, et chaque exercice entier (ses mots séparés par une espace). */
+    static Set<String> textesAEcouter(Programme programme) {
+        Set<String> textes = new HashSet<>();
+        for (int etape = 1; etape <= programme.total(); etape++) {
+            List<String> mots = programme.exercice(etape).stream().map(Mot::complet).toList();
+            textes.addAll(mots);
+            textes.add(String.join(" ", mots));
+        }
+        return textes;
     }
 
     /** Bouton « Continuer » : retour à la carte, ou fin de séance si tout est fait. Un exercice non lu est passé. */

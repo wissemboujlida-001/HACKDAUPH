@@ -33,8 +33,62 @@ function getLangueActive() {
 }
 
 // --- Écouter le modèle ---
+// D'abord la voix modèle du moteur IA (MP3 relayé par le serveur : voix tunisienne en arabe, voix d'enfant
+// en français). Si elle ne vient pas, la voix de l'appareil prend le relais.
 
-function parler(texte, vitesse, surMot) {
+const ATTENTE_VOIX_MODELE = 6000; // au-delà, la voix de l'appareil lit à la place
+let audioModele = null;
+
+function arreterVoix() {
+    window.speechSynthesis.cancel();
+    if (audioModele) {
+        const audio = audioModele;
+        audioModele = null; // avant pause() : une lecture arrêtée ne doit pas passer à la voix de l'appareil
+        audio.pause();
+        audio.removeAttribute('src');
+    }
+    surligner(null);
+}
+
+// surMot(position) : position du caractère lu dans texte. surDebut() : la lecture commence vraiment.
+function parler(texte, vitesse, surMot, surDebut) {
+    arreterVoix();
+    const audio = new Audio('/exercice/voix?' + new URLSearchParams({ texte: texte }));
+    audioModele = audio;
+    let commence = false;
+    const parAppareil = () => {
+        if (audioModele !== audio) return; // une autre lecture a pris la place
+        audioModele = null;
+        audio.pause();
+        audio.removeAttribute('src');
+        parlerAvecLAppareil(texte, vitesse, surMot, surDebut);
+    };
+    const delai = setTimeout(() => { if (!commence) parAppareil(); }, ATTENTE_VOIX_MODELE);
+    audio.playbackRate = vitesse < 1 ? Math.max(vitesse, 0.8) : 1; // plus lent, sans changer la voix
+    audio.onplaying = () => {
+        if (audioModele !== audio || commence) return;
+        commence = true;
+        clearTimeout(delai);
+        document.getElementById('voix-message').classList.add('hidden');
+        surDebut?.();
+    };
+    // Pas de repère mot par mot dans un MP3 : le mot allumé avance avec la durée, au prorata des lettres
+    audio.ontimeupdate = () => {
+        if (audioModele === audio && surMot && audio.duration > 0) {
+            surMot(Math.min(texte.length - 1, Math.floor(texte.length * audio.currentTime / audio.duration)));
+        }
+    };
+    audio.onended = () => {
+        if (audioModele === audio) {
+            audioModele = null;
+            surligner(null);
+        }
+    };
+    audio.onerror = () => { clearTimeout(delai); if (!commence) parAppareil(); };
+    audio.play().catch(() => { clearTimeout(delai); if (!commence) parAppareil(); });
+}
+
+function parlerAvecLAppareil(texte, vitesse, surMot, surDebut) {
     const lang = getLangueActive();
     const voix = window.speechSynthesis.getVoices();
     const voixLangue = voix.find(v => v.lang.toLowerCase().startsWith(lang));
@@ -56,6 +110,7 @@ function parler(texte, vitesse, surMot) {
     utterance.onboundary = event => surMot?.(event.charIndex);
     utterance.onend = utterance.onerror = () => surligner(null);
     window.speechSynthesis.speak(utterance);
+    surDebut?.();
 }
 
 function surligner(mot) {
@@ -63,11 +118,10 @@ function surligner(mot) {
 }
 
 function ecouterMot(buttonElement) {
-    parler(buttonElement.getAttribute('data-mot'), 0.75);
-    if (document.getElementById('voix-message').classList.contains('hidden')) surligner(buttonElement);
+    parler(buttonElement.getAttribute('data-mot'), 0.75, null, () => surligner(buttonElement));
 }
 
-// Chaque mot s'allume quand il est prononcé, si la voix de l'appareil le permet
+// Chaque mot s'allume quand il est prononcé
 function ecouterPhraseComplete() {
     const mots = Array.from(document.querySelectorAll('.mot-item'));
     const debuts = [];
@@ -81,7 +135,7 @@ function ecouterPhraseComplete() {
 
 function ecouterMaVoix() {
     if (lastRecordedAudioUrl) {
-        window.speechSynthesis.cancel();
+        arreterVoix();
         new Audio(lastRecordedAudioUrl).play();
     }
 }
@@ -94,7 +148,7 @@ async function toggleEnregistrement() {
             changerEtat('analyse');
             cameraBouche.arreter(); // envoie l'audio et la vidéo de la bouche (onEnregistrement)
         } else {
-            window.speechSynthesis.cancel();
+            arreterVoix(); // le modèle se tait pendant que l'enfant lit
             changerEtat('ecoute');
             document.getElementById('feedback-zone').classList.add('hidden');
             document.querySelectorAll('.mot-item').forEach(element => colorerMot(element, 'neutre'));
@@ -110,7 +164,7 @@ async function toggleEnregistrement() {
 
     const btn = document.getElementById('btn-record');
     btn.disabled = true; // évite un double démarrage pendant la demande d'autorisation
-    window.speechSynthesis.cancel();
+    arreterVoix();
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         mediaRecorder = new MediaRecorder(stream);
