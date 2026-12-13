@@ -156,7 +156,7 @@ def enregistrer(cle: str, max_secondes: int = 8, filmable: bool = True):
     return st.file_uploader("Fichier audio", type=["wav", "mp3", "m4a", "ogg"], key=cle)
 
 
-def ecouter(audio, langue: str, prenom: str):
+def ecouter(audio, langue: str, prenom: str, texte: str = ""):
     """Réduit le bruit de fond, puis retourne les sons entendus (None si personne n'a parlé)."""
     contenu = audio.getvalue()
     propre = nettoyer(contenu)
@@ -164,7 +164,7 @@ def ecouter(audio, langue: str, prenom: str):
     sons = []
     # La présence d'une voix se mesure sur l'enregistrement d'origine
     if voix_presente(*mesurer_voix(lire_audio(contenu)), niveau_habituel(prenom)):
-        sons = reconnaisseur(langue).transcrire(pour_le_modele(propre))
+        sons = reconnaisseur(langue).transcrire(pour_le_modele(propre, langue=langue, texte=texte))
     if not sons:
         st.info("Je n'ai pas entendu ta voix. Approche-toi du micro, appuie et parle." if langue == "fr"
                 else "لَمْ أَسْمَعْ صَوْتَكَ. اِقْتَرِبْ مِنَ الْمِيكْرُوفُونِ، اِضْغَطْ وَتَكَلَّمْ.")
@@ -508,7 +508,7 @@ with onglet_mot:
     bouton_ecouter(mot["mot"], langue, "ecouter_mot")
     # Clé propre à chaque mot : sinon l'ancien enregistrement reste et est jugé sur le nouveau mot
     audio = enregistrer(f"audio_mot_{langue}_{son}_{mot['mot']}")
-    sons = ecouter(audio, langue, prenom) if audio is not None else None
+    sons = ecouter(audio, langue, prenom, mot["mot"]) if audio is not None else None
     if sons is not None:
         r = analyser_mot(sons, mot["api"], son, langue, mot["mot"])
         afficher_retour(r, sons, mot, langue)

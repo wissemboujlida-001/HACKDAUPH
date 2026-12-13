@@ -27,7 +27,7 @@ import java.util.Set;
  * Une séance réussie (80 % des mots lus réussis) ouvre le niveau suivant ; après les phrases, le son suivant.
  * Le parent peut demander seulement des syllabes, des mots ou des phrases (toutes formules) : le niveau ne change plus.
  * Le parent choisit le son (formule gratuite) ; les mots choisis par l'orthophoniste passent avant le parcours.
- * Quand le moteur ne répond pas, programme() est vide : la séance prend les mots de démonstration.
+ * Quand le moteur ne répond pas, seuls les parcours déjà chargés sont disponibles.
  * Le niveau de chaque enfant est gardé dans la base de données (Sauvegardes).
  */
 @Component
@@ -193,7 +193,7 @@ public class Parcours {
             return Optional.of(connu);
         }
         if (!etatMoteur.disponible()) {
-            return Optional.empty(); // mots de démonstration, sans attendre le moteur
+            return Optional.empty();
         }
         try {
             List<String> lignes = type == SELON_NIVEAU

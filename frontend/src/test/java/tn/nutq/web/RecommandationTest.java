@@ -84,9 +84,9 @@ class RecommandationTest {
 
     @Test
     void unNouvelOrthophonisteASaChance() {
-        Reputation unSeulAvis = reputation(orthophoniste("un", "Tunis", List.of("Autisme"), List.of("Arabe"), true), 5);
-        Reputation nouveau = reputation(orthophoniste("nouveau", "Tunis", List.of("Autisme"), List.of("Arabe"), true));
-        Reputation malNote = reputation(orthophoniste("mal", "Tunis", List.of("Autisme"), List.of("Arabe"), true), 2, 2, 2);
+        Reputation unSeulAvis = reputation(orthophoniste("un", "Tunis", List.of("Articulation"), List.of("Arabe"), true), 5);
+        Reputation nouveau = reputation(orthophoniste("nouveau", "Tunis", List.of("Articulation"), List.of("Arabe"), true));
+        Reputation malNote = reputation(orthophoniste("mal", "Tunis", List.of("Articulation"), List.of("Arabe"), true), 2, 2, 2);
         assertEquals("", Criteres.lire("Anglais", List.of(), "Autisme").langue()); // pas proposé aux parents
         Criteres aucun = Criteres.lire(null, null, null);
 
@@ -101,7 +101,7 @@ class RecommandationTest {
         assertEquals(new Criteres("Français", List.of("Gabès", "Le Kef"), "Bégaiement"),
             Criteres.lire(" francais ", List.of("le kef", "GABES"), "begaiement"));
         assertEquals(List.of("Gabès"), Recommandation.sansCabinet(List.of("Gabès", "Tunis"), List.of(
-            orthophoniste("1", " tunis ", List.of("Autisme"), List.of("Arabe"), true))));
+            orthophoniste("1", " tunis ", List.of("Articulation"), List.of("Arabe"), true))));
     }
 
     // ---------- Dans le site ----------
@@ -111,7 +111,7 @@ class RecommandationTest {
         // 1. L'orthophoniste crée son compte et remplit son profil
         MockHttpSession ortho = new MockHttpSession();
         mvc.perform(post("/inscription").session(ortho).param("espace", "orthophoniste").param("nom", "Dr. Ines Gharbi")
-                .param("identifiant", "ines@exemple.tn").param("motDePasse", "UnBonMotDePasse!"))
+                .param("identifiant", "ines@exemple.tn").param("motDePasse", "nuage forêt cuivre tulipe"))
             .andExpect(redirectedUrl("/orthophoniste/profil"));
         mvc.perform(post("/orthophoniste/profil").session(ortho).param("ville", "Nabeul")
                 .param("debut", String.valueOf(LocalDate.now().getYear() - 3)).param("diplome", "Licence en orthophonie")
@@ -144,10 +144,10 @@ class RecommandationTest {
 
         // 3. Seulement les choix de Nutq
         assertTrue(page.contains("value=\"Français\" selected"));
-        for (String retire : List.of("Peu importe", "value=\"Anglais\"", "value=\"Surdité\"", "value=\"Autisme\"")) {
+        for (String retire : List.of("Peu importe", "value=\"Anglais\"", "value=\"Bilinguisme\"", "value=\"Surdité\"", "value=\"Autisme\"")) {
             assertFalse(page.contains(retire), retire);
         }
-        for (String propose : List.of("Arabe", "Retard de langage", "Bilinguisme", "Bégaiement", "Problèmes de lecture")) {
+        for (String propose : List.of("Arabe", "Retard de langage", "Bégaiement", "Problèmes de lecture")) {
             assertTrue(page.contains("value=\"" + propose + "\""), propose);
         }
         // Les 24 gouvernorats, avec plusieurs choix possibles

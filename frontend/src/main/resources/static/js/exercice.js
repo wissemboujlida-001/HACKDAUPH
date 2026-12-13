@@ -1,10 +1,28 @@
 let isRecording = false;
+document.querySelectorAll('.mot-item').forEach(mot => mot.addEventListener('click', () => ecouterMot(mot)));
+document.getElementById('btn-ecouter').addEventListener('click', ecouterPhraseComplete);
+document.getElementById('btn-record').addEventListener('click', toggleEnregistrement);
+document.getElementById('btn-ma-voix').addEventListener('click', ecouterMaVoix);
 let captureBrute = null; // micro seul (formule gratuite) : voir demarrerMicroBrut
 let lastRecordedAudioUrl = null;
-let volumeMax = null; // null si le volume ne peut pas être mesuré
+const relectureBouche = document.getElementById('relecture-bouche');
+relectureBouche?.addEventListener('play', arreterVoix);
+if (relectureBouche) window.addEventListener('pagehide', () => montrerVideoDeLEssai(null));
+
+function montrerVideoDeLEssai(video) {
+    if (!relectureBouche) return;
+    const precedente = relectureBouche.getAttribute('src');
+    if (precedente) {
+        relectureBouche.pause();
+        relectureBouche.removeAttribute('src');
+        relectureBouche.load();
+        URL.revokeObjectURL(precedente);
+    }
+    if (video?.size) relectureBouche.src = URL.createObjectURL(video);
+    document.getElementById('relecture-essai').hidden = !video?.size;
+}
 
 const DUREE_MAX = 60000;      // arrêt automatique si l'enfant oublie d'arrêter
-const VOLUME_SILENCE = 0.005; // en dessous, le micro n'a rien capté
 
 // Nutq Plus, avec l'accord des parents : l'enregistreur de la bouche (nutq-enregistreur.js) remplace le micro seul.
 // Il filme seulement la zone de la bouche et garde le moment où l'enfant parle. Sans caméra, on revient au micro seul.
@@ -39,7 +57,7 @@ const ATTENTE_VOIX_MODELE = 6000; // au-delà, la voix de l'appareil lit à la p
 let audioModele = null;
 
 function arreterVoix() {
-    window.speechSynthesis.cancel();
+    window.speechSynthesis?.cancel();
     if (audioModele) {
         const audio = audioModele;
         audioModele = null; // avant pause() : une lecture arrêtée ne doit pas passer à la voix de l'appareil
@@ -51,8 +69,9 @@ function arreterVoix() {
 
 // surMot(position) : position du caractère lu dans texte. surDebut() : la lecture commence vraiment.
 function parler(texte, vitesse, surMot, surDebut) {
+    relectureBouche?.pause();
     arreterVoix();
-    const audio = new Audio('/exercice/voix?' + new URLSearchParams({ texte: texte }));
+    const audio = new Audio('/exercice/voix?' + new URLSearchParams({ texte, seance: document.body.dataset.seance }));
     audioModele = audio;
     let commence = false;
     const parAppareil = () => {
@@ -89,11 +108,11 @@ function parler(texte, vitesse, surMot, surDebut) {
 
 function parlerAvecLAppareil(texte, vitesse, surMot, surDebut) {
     const lang = getLangueActive();
-    const voix = window.speechSynthesis.getVoices();
+    const voix = window.speechSynthesis?.getVoices() || [];
     const voixLangue = voix.find(v => v.lang.toLowerCase().startsWith(lang));
     const message = document.getElementById('voix-message');
 
-    const voixAbsente = voix.length > 0 && !voixLangue;
+    const voixAbsente = !window.speechSynthesis || (voix.length > 0 && !voixLangue);
     message.classList.toggle('hidden', !voixAbsente);
     if (voixAbsente) {
         message.innerText = (lang === 'ar' ? "La voix arabe n'est pas installée" : "La voix française n'est pas installée")
@@ -134,38 +153,38 @@ function ecouterPhraseComplete() {
 
 function ecouterMaVoix() {
     if (lastRecordedAudioUrl) {
+        relectureBouche?.pause();
         arreterVoix();
-        new Audio(lastRecordedAudioUrl).play();
+        audioModele = new Audio(lastRecordedAudioUrl);
+        audioModele.play().catch(() => {});
     }
 }
 
 // --- Enregistrer la lecture ---
 
 async function toggleEnregistrement() {
-    if (cameraBouche && cameraPrete) {
+    try {
         if (isRecording) {
             changerEtat('analyse');
-            cameraBouche.arreter(); // envoie l'audio et la vidéo de la bouche (onEnregistrement)
-        } else {
-            arreterVoix(); // le modèle se tait pendant que l'enfant lit
-            changerEtat('ecoute');
-            document.getElementById('feedback-zone').classList.add('hidden');
-            document.querySelectorAll('.mot-item').forEach(element => colorerMot(element, 'neutre'));
-            cameraBouche.demarrer();
+            if (captureBrute) await arreterMicroBrut();
+            else await cameraBouche.arreter();
+            return;
         }
-        return;
-    }
-    if (isRecording) {
-        changerEtat('analyse');
-        arreterMicroBrut();
-        return;
-    }
-
-    const btn = document.getElementById('btn-record');
-    btn.disabled = true; // évite un double démarrage pendant la demande d'autorisation
-    arreterVoix();
-    try {
-        await demarrerMicroBrut();
+        changerEtat('ouverture', 'Ouverture du micro…');
+        montrerVideoDeLEssai(null);
+        arreterVoix();
+        if (cameraPrete) {
+            try {
+                await cameraBouche.demarrer();
+            } catch (error) {
+                cameraBouche.fermer();
+                cameraBouche = null;
+                cameraPrete = false;
+                await demarrerMicroBrut();
+            }
+        } else {
+            await demarrerMicroBrut();
+        }
         changerEtat('ecoute');
         document.getElementById('feedback-zone').classList.add('hidden'); // l'ancien résultat ne compte plus
         document.querySelectorAll('.mot-item').forEach(element => colorerMot(element, 'neutre'));
@@ -181,14 +200,7 @@ async function toggleEnregistrement() {
 // les « s » et les « ch ». Le son est gardé tel quel (fréquence native du micro), sans compression.
 // Le micro n'est ouvert que pendant la lecture.
 
-const CODE_CAPTEUR = `class NutqCapteurBrut extends AudioWorkletProcessor {
-    process(entrees) {
-        const c = entrees[0] && entrees[0][0];
-        if (c) this.port.postMessage(c.slice(0));
-        return true;
-    }
-}
-registerProcessor("nutq-capteur-brut", NutqCapteurBrut);`;
+const MODULE_CAPTEUR = new URL("../nutq/enregistreur/capteur-audio.js", document.currentScript.src).href;
 
 async function ouvrirMicroBrut() {
     const brut = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
@@ -211,7 +223,7 @@ async function demarrerMicroBrut() {
     muet.connect(contexte.destination);
     let capteur;
     try {
-        await contexte.audioWorklet.addModule(URL.createObjectURL(new Blob([CODE_CAPTEUR], { type: 'application/javascript' })));
+        await contexte.audioWorklet.addModule(MODULE_CAPTEUR);
         capteur = new AudioWorkletNode(contexte, 'nutq-capteur-brut');
         capteur.port.onmessage = ev => morceaux.push(ev.data);
     } catch (e) { // ancien navigateur
@@ -222,7 +234,7 @@ async function demarrerMicroBrut() {
     capteur.connect(muet);
     captureBrute = {
         stream, contexte, morceaux, noeuds: [source, capteur, muet],
-        arreterMesure: mesurerVolume(stream),
+        arreterMesure: mesurerVolume(contexte, source),
         arretAuto: setTimeout(() => isRecording && toggleEnregistrement(), DUREE_MAX)
     };
 }
@@ -238,11 +250,6 @@ async function arreterMicroBrut() {
     c.stream.getTracks().forEach(piste => piste.stop()); // libère le micro
     const frequence = c.contexte.sampleRate;
     c.contexte.close();
-    if (volumeMax !== null && volumeMax < VOLUME_SILENCE) {
-        changerEtat('pret', 'Réessayer');
-        afficherMessage("Je n'ai rien entendu.", 'Approche-toi du micro et lis un peu plus fort.');
-        return;
-    }
     const total = c.morceaux.reduce((somme, m) => somme + m.length, 0);
     const tout = new Float32Array(total);
     let k = 0;
@@ -268,34 +275,35 @@ function changerEtat(etat, texte) {
     const btn = document.getElementById('btn-record');
     isRecording = etat === 'ecoute';
     btn.dataset.etat = etat;
-    btn.disabled = etat === 'analyse';
+    btn.disabled = etat === 'analyse' || etat === 'ouverture';
+    const microActif = etat === 'ouverture' || isRecording;
+    document.querySelectorAll('.mot-item, #btn-ecouter').forEach(b => { b.disabled = microActif; });
+    document.getElementById('btn-ma-voix').disabled = microActif || !lastRecordedAudioUrl;
     document.getElementById('record-text').innerText = texte || { pret: 'Je lis', ecoute: "J'ai fini", analyse: "J'écoute..." }[etat];
 }
 
 // L'anneau du bouton grandit avec la voix : l'enfant voit que le micro l'entend
-function mesurerVolume(stream) {
-    volumeMax = null;
-    if (!window.AudioContext) return () => {};
-    const contexte = new AudioContext();
+function mesurerVolume(contexte, source) {
     const analyseur = contexte.createAnalyser();
-    contexte.createMediaStreamSource(stream).connect(analyseur);
+    source.connect(analyseur);
     const donnees = new Float32Array(analyseur.fftSize);
     const btn = document.getElementById('btn-record');
     const minuterie = setInterval(() => {
         if (contexte.state !== 'running') return;
         analyseur.getFloatTimeDomainData(donnees);
         const volume = Math.sqrt(donnees.reduce((somme, v) => somme + v * v, 0) / donnees.length);
-        volumeMax = Math.max(volumeMax ?? 0, volume);
         btn.style.setProperty('--volume', Math.min(1, volume * 6).toFixed(2));
     }, 60);
     return () => {
         clearInterval(minuterie);
-        contexte.close();
+        source.disconnect(analyseur);
+        btn.style.removeProperty('--volume');
     };
 }
 
 // video : la bouche filmée (Nutq Plus, avec l'accord des parents), sinon null
 async function envoyerAuBackend(audioBlob, nomFichier, video) {
+    montrerVideoDeLEssai(video);
     // Sauvegarde locale pour le bouton "Écouter ma voix"
     if (lastRecordedAudioUrl) URL.revokeObjectURL(lastRecordedAudioUrl);
     lastRecordedAudioUrl = URL.createObjectURL(audioBlob);
@@ -304,10 +312,19 @@ async function envoyerAuBackend(audioBlob, nomFichier, video) {
     const formData = new FormData();
     formData.append('audio', audioBlob, nomFichier);
     formData.append('etape', document.body.getAttribute('data-etape'));
+    formData.append('seance', document.body.dataset.seance);
     if (video && video.size) formData.append('video', video, 'bouche.webm');
 
     try {
         const response = await fetch('/api/analyser-audio', { method: 'POST', body: formData });
+        if (response.status === 409) {
+            afficherMessage("La séance a changé.", "Reviens à la carte pour ouvrir l’exercice en cours.");
+            return;
+        }
+        if (response.status === 503) {
+            afficherMessage("Le moteur de Nutq est indisponible.", "Réessaie quand le moteur sera prêt.");
+            return;
+        }
         if (!response.ok) throw new Error('HTTP ' + response.status);
         afficherResultats(await response.json());
     } catch (error) {

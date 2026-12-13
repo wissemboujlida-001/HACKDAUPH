@@ -16,6 +16,7 @@ VOIX = {
 }
 VITESSE = "-20%"                  # un peu plus lent pour les enfants
 DOSSIER_CACHE = Path(__file__).resolve().parent.parent / "data" / "audio_cache"
+REFERENCE_CHOU = Path(__file__).resolve().parent.parent / "data" / "voix_modeles" / "ar-shu.mp3"
 
 
 async def _generer(texte: str, voix: str, chemin: Path) -> None:
@@ -27,6 +28,10 @@ async def _generer(texte: str, voix: str, chemin: Path) -> None:
 def audio_du_texte(texte: str, langue: str, voix: str | None = None) -> bytes | None:
     """Retourne le MP3 du texte lu par la voix de la langue (None si indisponible)."""
     voix = voix or VOIX.get(langue, VOIX["fr"])
+    if langue == "ar" and voix == VOIX["ar"] and texte == "شُ":
+        # Première syllabe de « شُ، شُ، شُ » lue par Reem à −20 %, coupée
+        # dans la pause à 0,73 s. L'exemple fonctionne aussi hors connexion.
+        return REFERENCE_CHOU.read_bytes()
     DOSSIER_CACHE.mkdir(parents=True, exist_ok=True)
     cle = hashlib.sha1(f"{voix}|{VITESSE}|{texte}".encode("utf-8")).hexdigest()[:16]
     chemin = DOSSIER_CACHE / f"{cle}.mp3"

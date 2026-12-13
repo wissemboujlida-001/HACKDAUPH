@@ -16,21 +16,23 @@ app = FastAPI(
     title="Nutq — API",
     version="1.0",
     description="Coach de prononciation (français / arabe) pour enfants, avec l'orthophoniste dans la boucle. "
-                "Routes « orthophoniste » : en-tête X-Cle-Orthophoniste si NUTQ_CLE_ORTHOPHONISTE est défini.",
+                "Les routes métier sont réservées au serveur Nutq. Les routes de suivi du cabinet exigent aussi sa clé.",
 )
 app.add_middleware(CORSMiddleware, allow_origins=config.ORIGINES_FRONTEND, allow_credentials=False,
                    allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["*"])
 
-LIBRES = ("/sante", "/docs", "/openapi.json", "/static/")    # sans clé serveur
+LIBRES = {"/sante", "/docs", "/docs/oauth2-redirect", "/openapi.json"}
 
 
 @app.middleware("http")
 async def cle_serveur(requete: Request, suite):
-    """Si NUTQ_CLE_SERVEUR est défini, seul le serveur Spring Boot (qui connaît la clé) peut appeler le moteur :
-    un navigateur ne peut pas obtenir les services de l'offre payante en appelant l'API directement."""
-    if (config.CLE_SERVEUR and requete.method != "OPTIONS" and not requete.url.path.startswith(LIBRES)
-            and not hmac.compare_digest(requete.headers.get("x-cle-serveur", ""), config.CLE_SERVEUR)):
-        return JSONResponse({"detail": "clé serveur absente ou incorrecte (en-tête X-Cle-Serveur)"}, status_code=401)
+    """Authentifie les appels du serveur avant de lire des données de patients."""
+    chemin = requete.url.path
+    if requete.method != "OPTIONS" and chemin not in LIBRES and not chemin.startswith("/static/"):
+        if not config.CLE_SERVEUR:
+            return JSONResponse({"detail": "Clé serveur à configurer."}, status_code=503)
+        if not hmac.compare_digest(requete.headers.get("x-cle-serveur", "").encode(), config.CLE_SERVEUR.encode()):
+            return JSONResponse({"detail": "Clé serveur incorrecte ou absente."}, status_code=401)
     return await suite(requete)
 
 

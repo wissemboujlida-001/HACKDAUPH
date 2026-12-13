@@ -2,14 +2,17 @@ package tn.nutq.web.compte;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import tn.nutq.web.model.Compte;
 import tn.nutq.web.model.Compte.Role;
+import tn.nutq.web.saisie.LecteurCompte;
 import tn.nutq.web.service.CompteService;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -25,8 +28,6 @@ import java.util.regex.Pattern;
 public class CompteBase implements CompteService {
 
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
-    /** + facultatif puis 8 à 15 chiffres, par exemple +21622123456 ou 22123456. */
-    private static final Pattern TELEPHONE = Pattern.compile("\\+?[0-9]{8,15}");
 
     /** cle du compte, et nom affiché. Les patients de démonstration sont reliés à ces clés. */
     private static final List<String[]> DEMONSTRATION = List.of(
@@ -37,11 +38,16 @@ public class CompteBase implements CompteService {
 
     private final ComptesEnBase base;
     private final boolean verification;
+    private final boolean comptesExemples;
 
     public CompteBase(ComptesEnBase base, Environment reglages,
                       @Value("${nutq.verification.active:false}") boolean verification) {
         this.base = base;
         this.verification = verification;
+        this.comptesExemples = DemonstrationLocale.comptesActifs(reglages);
+        if (!comptesExemples) {
+            return;
+        }
         for (String[] d : DEMONSTRATION) {
             String identifiant = reglages.getProperty("nutq.demo." + d[0] + ".identifiant");
             String motDePasse = reglages.getProperty("nutq.demo." + d[0] + ".mot-de-passe");
@@ -55,8 +61,14 @@ public class CompteBase implements CompteService {
     @Override
     public Optional<Compte> verifier(String identifiant, String motDePasse) {
         return base.parIdentifiant(identifiant)
-            .filter(l -> l.verifie() && MotsDePasse.verifier(motDePasse, l.motDePasse()))
-            .map(ComptesEnBase.Ligne::compte);
+            .filter(l -> l.verifie() && (comptesExemples || !cleReservee(l.cle())))
+            .filter(l -> MotsDePasse.verifier(motDePasse, l.motDePasse()))
+            .map(l -> {
+                if (MotsDePasse.ancienneEmpreinte(l.motDePasse())) {
+                    base.moderniserEmpreinte(l.id(), l.motDePasse(), MotsDePasse.hacher(motDePasse));
+                }
+                return l.compte();
+            });
     }
 
     /** Le bon mot de passe, mais le compte attend encore son code de vérification. */
@@ -84,20 +96,30 @@ public class CompteBase implements CompteService {
         if (EMAIL.matcher(identifiant).matches()) {
             return Optional.of(ComptesEnBase.TypeContact.EMAIL);
         }
-        return TELEPHONE.matcher(identifiant).matches() ? Optional.of(ComptesEnBase.TypeContact.TELEPHONE) : Optional.empty();
+        return ContactTelephone.international(identifiant).map(numero -> ComptesEnBase.TypeContact.TELEPHONE);
     }
 
     private synchronized Compte creer(String nom, String identifiant, String motDePasse, Role role) {
-        Optional<ComptesEnBase.TypeContact> type = typeDeContact(identifiant);
+        String login = ContactTelephone.international(identifiant).orElse(identifiant);
+        LecteurCompte.verifierMotDePasse(login, motDePasse);
+        Optional<ComptesEnBase.TypeContact> type = typeDeContact(login);
         if (verification && type.isEmpty()) {
             throw new IllegalArgumentException("Indiquez une adresse e-mail (nom@exemple.tn) ou un numéro de téléphone "
-                + "sans espace (+21622123456) : nous y envoyons un code pour vérifier votre compte.");
+                + "(par exemple 22 123 456 en Tunisie ou avec l’indicatif international).");
         }
-        if (base.pris(identifiant)) {
+        if (cleReservee(login) || base.pris(login)) {
             throw new IllegalArgumentException("Cet identifiant est déjà pris. Choisissez-en un autre.");
         }
-        String contact = type.map(t -> t == ComptesEnBase.TypeContact.EMAIL ? identifiant.toLowerCase() : identifiant).orElse(null);
-        base.creer(identifiant, nom, role, MotsDePasse.hacher(motDePasse), contact, type.orElse(null), !verification);
-        return new Compte(identifiant, nom, role);
+        String contact = type.map(t -> t == ComptesEnBase.TypeContact.EMAIL ? login.toLowerCase(Locale.ROOT) : login).orElse(null);
+        try {
+            base.creer(login, nom, role, MotsDePasse.hacher(motDePasse), contact, type.orElse(null), !verification);
+        } catch (DuplicateKeyException e) {
+            throw new IllegalArgumentException("Cet identifiant est déjà pris. Choisissez-en un autre.");
+        }
+        return new Compte(login, nom, role);
+    }
+
+    private static boolean cleReservee(String cle) {
+        return DEMONSTRATION.stream().anyMatch(d -> d[0].equalsIgnoreCase(cle));
     }
 }

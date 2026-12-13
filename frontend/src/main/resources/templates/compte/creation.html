@@ -24,19 +24,27 @@
                 <input id="identifiant" name="identifiant" th:value="${param.identifiant}" required minlength="3" maxlength="60"
                        autocomplete="username" autocapitalize="none" spellcheck="false" class="champ"
                        th:attr="aria-describedby=${verification} ? 'aide-identifiant'">
-                <p th:if="${verification}" id="aide-identifiant" class="aide">Nous y envoyons un code à 6 chiffres pour vérifier votre compte.
-                    Téléphone sans espace, par exemple +21622123456.</p>
+                <p th:if="${verification}" id="aide-identifiant" class="aide">
+                    <span th:if="${emailDisponible and smsDisponible and !demoEmail and !demoSms}">Recevez un code par e-mail ou par SMS.</span>
+                    <span th:if="${demoEmail and demoSms}">Démonstration locale. Le code de test s’affichera sur la page suivante.</span>
+                    <span th:if="${demoSms and !demoEmail}">Le code est envoyé par e-mail. Pour le SMS, le code de test s’affiche à l’écran.</span>
+                    <span th:if="${demoEmail and !demoSms}">Le code est envoyé par SMS. Pour l’e-mail, le code de test s’affiche à l’écran.</span>
+                    <span th:if="${smsDisponible}">Pour un mobile tunisien, saisissez les huit chiffres ou le numéro avec +216.</span>
+                    <span th:if="${emailDisponible and !smsDisponible}">Utilisez une adresse e-mail pour recevoir votre code. Le SMS sera disponible après activation.</span>
+                    <span th:if="${!emailDisponible and smsDisponible}">Utilisez votre numéro de mobile pour recevoir votre code par SMS.</span>
+                    <span th:if="${!emailDisponible and !smsDisponible}">Les inscriptions ouvriront dès l’activation de l’envoi des codes par e-mail ou SMS. Vous pouvez déjà vous connecter avec un compte existant.</span>
+                </p>
             </div>
             <div>
                 <label for="motDePasse" class="nom">Mot de passe</label>
-                <input type="password" id="motDePasse" name="motDePasse" required minlength="8" maxlength="64"
+                <input type="password" id="motDePasse" name="motDePasse" required minlength="15"
                        autocomplete="new-password" aria-describedby="aide-mot-de-passe" class="champ">
-                <p id="aide-mot-de-passe" class="aide">8 caractères au minimum, à n'utiliser que sur ce site.</p>
+                <p id="aide-mot-de-passe" class="aide">Choisissez entre 15 et 128 caractères. Plusieurs mots sans lien entre eux forment une phrase de passe facile à retenir. Réservez-la à Nutq.</p>
                 <label class="case mt-3"><input type="checkbox" id="afficher"> Afficher le mot de passe</label>
             </div>
 
             <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
-            <button type="submit" class="btn large" th:text="${espace == 'orthophoniste'} ? 'Saisir mes informations' : 'Créer mon compte'">Créer mon compte</button>
+            <button type="submit" class="btn large" th:disabled="${verification and !emailDisponible and !smsDisponible}" th:text="${espace == 'orthophoniste'} ? 'Saisir mes informations' : 'Créer mon compte'">Créer mon compte</button>
 
             <p class="text-sm flex flex-wrap gap-x-6 gap-y-2">
                 <a th:href="@{/connexion(espace=${espace})}" class="lien">J'ai déjà un compte</a>
@@ -48,7 +56,7 @@
 
     <footer th:replace="~{fragments/layout :: pied}"></footer>
 
-    <script>
+    <script th:attr="nonce=${nonceCsp}">
         document.getElementById('afficher').addEventListener('change', event => {
             document.getElementById('motDePasse').type = event.target.checked ? 'text' : 'password';
         });

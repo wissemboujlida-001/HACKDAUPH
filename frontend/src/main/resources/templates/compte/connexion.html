@@ -43,7 +43,7 @@
 
     <footer th:replace="~{fragments/layout :: pied}"></footer>
 
-    <script>
+    <script th:attr="nonce=${nonceCsp}">
         document.getElementById('afficher').addEventListener('change', event => {
             document.getElementById('motDePasse').type = event.target.checked ? 'text' : 'password';
         });

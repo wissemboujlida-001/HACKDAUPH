@@ -66,6 +66,35 @@ def test_jim_tunisien_accepte():
     assert r.statut == "correct"
 
 
+def test_haraka_de_la_syllabe_arabe():
+    from nutq.phonetics import normaliser
+
+    def lecture(sons):
+        return analyser_mot(entendu(sons), ["ʃ", "u"], "ʃ", "ar", "شُ")
+
+    assert lecture("ʃ u5").mot_reussi
+    assert lecture("ʃ ʊ").mot_reussi
+    assert not lecture("ʃ i5").mot_reussi
+    assert not lecture("s u5").mot_reussi
+    assert not lecture("ʃ u5 l").mot_reussi
+    assert lecture("ʃ").statut == "incertain"
+    assert normaliser("iɛ5", "ar") == "iɛ5"
+    assert normaliser("u5", "fr") == "u5"
+
+
+def test_contexte_acoustique_des_syllabes_breves():
+    import numpy as np
+    from nutq.recognizer import pour_le_modele, SR, SR_MICRO
+
+    onde = np.sin(2 * np.pi * 220 * np.arange(SR_MICRO // 2) / SR_MICRO).astype(np.float32)
+    brut = pour_le_modele(onde, False)
+    for texte in ("شُ", "شَ", "شِ"):
+        entree = pour_le_modele(onde, False, langue="ar", texte=texte)
+        np.testing.assert_array_equal(entree, np.pad(brut, SR // 5))
+    np.testing.assert_array_equal(pour_le_modele(onde, False, langue="ar", texte="شَمْس"), brut)
+    assert len(pour_le_modele(onde[:SR_MICRO // 20], False, langue="ar", texte="شُ")) < SR // 10
+
+
 def test_phrase_son_et_mot_saute():
     ph = phrases_du_son("fr", "ʃ")[0]          # Le chat cherche la vache
     # l'enfant dit « le sa serse vache » en sautant « la »
@@ -583,10 +612,13 @@ def _api_sans_modele(monkeypatch, dits: list[str]):
     monkeypatch.setattr(moteur, "mesurer_voix", lambda signal: (1.0, 1.0))
     monkeypatch.setattr(moteur, "voix_presente", lambda *a: True)
     monkeypatch.setattr(moteur, "nettoyer", lambda wav: wav)
-    monkeypatch.setattr(moteur, "pour_le_modele", lambda x: x)
+    monkeypatch.setattr(moteur, "pour_le_modele", lambda x, **contexte: x)
     monkeypatch.setattr(moteur, "reconnaisseur", lambda langue: type("R", (), {"transcrire": lambda self, x: [
         SonEntendu(s, 0.95, 0.1 * k, 0.1 * k + 0.08) for k, s in enumerate(dits)]})())
-    return TestClient(app)
+    from api import config
+    monkeypatch.setattr(config, "CLE_SERVEUR", "serveur-test")
+    monkeypatch.setattr(config, "CLE_ORTHOPHONISTE", "cabinet-test")
+    return TestClient(app, headers={"X-Cle-Serveur": "serveur-test", "X-Cle-Orthophoniste": "cabinet-test"})
 
 
 def test_api_details_pour_le_suivi(monkeypatch):
@@ -698,15 +730,14 @@ def test_parcours_trois_niveaux(monkeypatch):
             assert ligne and not set("/()") & set(ligne) and len(ligne.split()) <= 10
         niveaux[niveau] = p["lignes"]
     assert all(len(l.split()) == 1 for l in niveaux[1]) and len(niveaux[1]) == 6  # 1 syllabe par exercice
-    assert all(len(l.split()) == 1 for l in niveaux[2])                     # 1 mot (ou sa syllabe) par exercice
-    assert any(len(l.split()) > 1 for l in niveaux[3])                      # des phrases
-    assert niveaux[3][-1] in {"Le chat cherche la vache", "Le chien mange du chocolat"}
+    assert len(niveaux[2]) == 4 and all(len(l.split()) == 1 for l in niveaux[2])
+    assert set(niveaux[3]) == {"Le chat cherche la vache", "Le chien mange du chocolat"}
     # Même graine, même séance ; autre graine, autre ordre
     meme = client.get("/parcours", params={"langue": "fr", "son": "ʃ", "niveau": 2, "graine": 4}).json()["lignes"]
     autre = client.get("/parcours", params={"langue": "fr", "son": "ch", "niveau": 2, "graine": 5}).json()["lignes"]
     assert meme == niveaux[2] and autre != niveaux[2]
     ar = client.get("/parcours", params={"langue": "ar", "son": "ش", "niveau": 3}).json()
-    assert ar["son"] == "ش" and any(" " in l for l in ar["lignes"])
+    assert ar["son"] == "ش" and set(ar["lignes"]) == {"مِشْمِشُ شَادِي", "شَرِبَ شَادِي الشَّايَ"}
     assert client.get("/parcours", params={"langue": "fr", "son": "θ"}).status_code == 404
     assert client.get("/parcours", params={"langue": "fr", "son": "ch", "niveau": 4}).status_code == 422
 
@@ -782,20 +813,32 @@ def test_syllabes_pour_aller_droit_a_la_difficulte(monkeypatch):
     assert r.status_code == 200, r.text
     assert [(m["mot"], m["syllabes"], m["aTravailler"]) for m in r.json()] == [
         ("chapeau", ["cha", "peau"], ["cha"]), ("vache", ["vache"], []), ("machine", ["ma", "chine"], ["chine"])]
+    # La même graphie dans « maison » et « poisson » : seule la syllabe
+    # que le moteur peut juger correctement hors de son contexte est proposée.
+    for son, mot, attentes in [("z", "maison", []), ("s", "poisson", ["son"])]:
+        r = client.post("/syllabes", json={"langue": "fr", "son": son, "mots": [mot]})
+        assert r.json()[0]["aTravailler"] == attentes
     assert client.post("/syllabes", json={"langue": "fr", "son": "θ", "mots": ["x"]}).status_code == 404
     # « cha » lu « cha » : jugé avec la prononciation tirée de « chapeau », pas devinée
     j = _analyser(client, '["cha"]', son="ch")
     assert j["motsStatuts"] == ["ok"] and j["retour"]["entendu"].endswith("attendu : /ʃ a/")
 
-    # Le jeu : niveaux 2 et 3, la syllabe difficile juste avant son mot ; 8 exercices au plus
+
+def test_contenu_de_chaque_niveau_dans_les_deux_langues():
+    """Chaque niveau puise uniquement dans la liste du lexique correspondant à son type."""
+    from api.moteur import api_attendu
     from api.parcours import lignes
     from nutq.lexique import charger
     for langue in ("fr", "ar"):
         for cle, infos in charger(langue)["sons"].items():
             mots = {m["mot"]: m["api"] for m in infos["mots"]}
-            for niveau in (2, 3):
-                l = lignes(langue, cle, niveau, 0)
-                assert len(l) <= 8, (langue, cle, niveau, l)
-                for i, ligne in enumerate(l):
-                    if ligne in mots and (avant := avec_le_son(ligne, mots[ligne], cle, langue)):
-                        assert l[i - 1] == avant[0].texte, (langue, cle, niveau, l)
+            syllabes_seules = {s["mot"]: s["api"] for s in infos["syllabes"]}
+            phrases = {p["texte"] for p in infos["phrases"]}
+            for graine in range(5):
+                for niveau, catalogue, nombre in ((1, syllabes_seules, 6), (2, mots, 4)):
+                    exercices = lignes(langue, cle, niveau, graine)
+                    assert len(exercices) == len(set(exercices)) == nombre
+                    for ligne in exercices:
+                        assert api_attendu(langue, ligne) == catalogue[ligne]
+                exercices = lignes(langue, cle, 3, graine)
+                assert len(exercices) == 2 and set(exercices) == phrases

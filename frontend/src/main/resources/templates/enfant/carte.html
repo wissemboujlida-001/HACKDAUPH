@@ -120,7 +120,7 @@
 
     <footer th:replace="~{fragments/layout :: pied}"></footer>
 
-    <script>
+    <script th:attr="nonce=${nonceCsp}">
         // On arrive directement là où se trouve la mascotte
         document.getElementById('mascotte').scrollIntoView({ block: 'center', behavior: 'instant' });
     </script>

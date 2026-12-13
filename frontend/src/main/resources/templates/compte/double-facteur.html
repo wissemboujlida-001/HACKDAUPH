@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Double authentification')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: publique}"></header>
+    <main class="page etroite">
+        <h1 th:text="${defi.configuration()} ? 'Associer une application d’authentification' : 'Confirmer votre connexion'">Double authentification</h1>
+        <form th:action="@{/connexion/verification}" method="post" class="bloc champs">
+            <div th:if="${defi.configuration()}">
+                <p>Dans votre application d’authentification, ajoutez un compte nommé <strong>Nutq</strong>.
+                    Choisissez une clé à saisir manuellement et le mode basé sur l’heure (TOTP).</p>
+                <p class="mt-3">Clé à saisir dans votre application</p>
+                <code id="cle-totp" style="overflow-wrap:anywhere" th:text="${defi.nouvelleCle()}"></code>
+                <p class="mt-3">Entrez ensuite le code à six chiffres affiché par l’application pour confirmer l’association.</p>
+            </div>
+            <p th:unless="${defi.configuration()}">Entrez le code à six chiffres de votre application.
+                Si vous avez perdu votre appareil, un code de secours permet d’en associer un nouveau.</p>
+            <div>
+                <label for="code" class="nom" th:text="${defi.configuration()} ? 'Code de l’application' : 'Code de l’application ou code de secours'">Code</label>
+                <input id="code" name="code" type="text" th:attr="inputmode=${defi.configuration() ? 'numeric' : 'text'}"
+                       maxlength="32" autocapitalize="none" spellcheck="false" autocomplete="one-time-code" required class="champ" autofocus>
+            </div>
+            <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}"></p>
+            <button type="submit" class="btn large">Vérifier</button>
+        </form>
+        <form th:action="@{/deconnexion}" method="post"><button type="submit" class="btn second">Annuler la connexion</button></form>
+    </main>
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

@@ -87,11 +87,16 @@ def charger_audio(source, couper_silences: bool = True) -> np.ndarray:
     return pour_le_modele(nettoyer(source), couper_silences)
 
 
-def pour_le_modele(propre: np.ndarray, couper_silences: bool = True) -> np.ndarray:
+def pour_le_modele(propre: np.ndarray, couper_silences: bool = True, *, langue: str = "", texte: str = "") -> np.ndarray:
     """Passe un enregistrement nettoyé (48 kHz) au format du modèle (16 kHz)."""
     import librosa
 
-    return preparer(librosa.resample(propre, orig_sr=SR_MICRO, target_sr=SR), couper_silences)
+    signal = preparer(librosa.resample(propre, orig_sr=SR_MICRO, target_sr=SR), couper_silences)
+    if langue == "ar" and texte in {"شَ", "شِ", "شُ"} and SR // 10 <= len(signal) <= SR:
+        # Sur ces syllabes brèves le modèle multilingue perd des phonèmes en bord de fenêtre.
+        # Donner le même contexte silencieux aux trois lectures, avant tout décodage.
+        signal = np.pad(signal, SR // 5)
+    return signal
 
 
 def preparer(signal: np.ndarray, couper_silences: bool = True) -> np.ndarray:

@@ -14,8 +14,10 @@ _VIDEO = re.compile(r"[A-Za-z0-9_\-]+\.(webm|mp4)")
 
 
 def orthophoniste(x_cle_orthophoniste: str | None = Header(default=None)) -> None:
-    """Routes de l'orthophoniste : la clé doit correspondre (si une clé est configurée)."""
-    if config.CLE_ORTHOPHONISTE and not hmac.compare_digest(x_cle_orthophoniste or "", config.CLE_ORTHOPHONISTE):
+    """Seuls les clients du cabinet munis de la seconde clé peuvent consulter le suivi."""
+    if not config.CLE_ORTHOPHONISTE:
+        raise HTTPException(503, "Clé du cabinet à configurer.")
+    if not hmac.compare_digest((x_cle_orthophoniste or "").encode(), config.CLE_ORTHOPHONISTE.encode()):
         raise HTTPException(401, "clé de l'orthophoniste absente ou incorrecte (en-tête X-Cle-Orthophoniste)")
 
 

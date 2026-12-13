@@ -54,7 +54,7 @@
                 <section class="bloc">
                     <div class="tete">
                         <h2>Ses progrès</h2>
-                        <button type="button" onclick="window.print()" class="btn second petit print:hidden"><svg th:replace="~{fragments/adulte :: ico('imprimer')}"></svg>Imprimer le bilan</button>
+                        <button type="button" data-imprimer class="btn second petit print:hidden"><svg th:replace="~{fragments/adulte :: ico('imprimer')}"></svg>Imprimer le bilan</button>
                     </div>
                     <div th:replace="~{fragments/adulte :: progres(${avancement}, ${progression}, false)}"></div>
                 </section>
@@ -74,7 +74,7 @@
                 <!-- Formule gratuite : l'IA prépare les séances -->
                 <section th:unless="${enfant.suivi}" id="seance" class="bloc print:hidden scroll-mt-4">
                     <h2>Les mots de sa prochaine séance</h2>
-                    <form th:action="@{/parents/enfants/{id}/seance(id=${enfant.id})}" method="post" class="flex flex-wrap items-end gap-3">
+                    <form th:unless="${#lists.isEmpty(sons)}" th:action="@{/parents/enfants/{id}/seance(id=${enfant.id})}" method="post" class="flex flex-wrap items-end gap-3">
                         <div class="flex-1 min-w-48">
                             <label for="son" class="nom-champ">Son à travailler</label>
                             <select id="son" name="son" class="champ">
@@ -86,10 +86,12 @@
                     <p th:if="${niveaux != null and typeExercices == 0}" class="discret mt-3">L'IA prépare chaque séance avec les mots du moteur Nutq : d'abord les syllabes, puis les mots, puis les phrases.
                         Votre enfant passe au niveau suivant quand il réussit 8 mots sur 10, et peut réessayer autant qu'il veut.</p>
                     <p th:if="${seancePrete}" role="status" class="ok mt-4">Les nouveaux mots sont prêts. Relisez-les avant de faire jouer votre enfant.</p>
+                    <p th:if="${parcoursIndisponible}" role="status" class="discret mt-4">Le son est enregistré. Le parcours sera disponible lorsque le moteur aura chargé les exercices.</p>
                     <p th:if="${erreurSeance}" role="alert" class="erreur mt-4">L'IA n'a rien proposé pour ce son. Les mots n'ont pas changé.</p>
                     <div th:each="p, sp : ${programmes}" class="mt-5" th:with="niveau=${niveaux != null and niveaux[sp.index].son == p.son} ? ${niveaux[sp.index]} : null">
                         <p class="discret mb-2"><span th:text="${p.langue == 'ar'} ? 'En arabe' : 'En français'">En français</span>, son <strong><bdi th:text="${p.son}">ch</bdi></strong>
                             <span th:if="${niveau != null}" th:text="${typeExercices > 0} ? '· seulement ' + ${ {'', 'les syllabes', 'les mots', 'les phrases'}[typeExercices] } : |· niveau ${niveau.niveau} sur 3 : ${niveau.nomNiveau}|">· niveau 1 sur 3 : les syllabes</span></p>
+                        <p th:if="${p.total() == 0}" class="discret">Le moteur Nutq n’a pas pu charger ces exercices.</p>
                         <ul class="etiqs" th:lang="${p.langue}" th:dir="${p.langue == 'ar'} ? 'rtl' : 'ltr'">
                             <li th:each="exercice : ${p.exercices}" class="mot calme"><th:block th:each="m, st : ${exercice}" th:text="${m.complet + (st.last ? '' : ' ')}">mot</th:block></li>
                         </ul>
@@ -150,7 +152,7 @@
                     <h2 style="font-size: 1.3rem">Passer à Nutq <span class="plus">Plus</span></h2>
                     <p>Un orthophoniste choisit les mots, vérifie les résultats de l'IA et vous écrit. L'IA ne remplace pas son avis.</p>
                     <a th:href="@{/parents/enfants/{id}/orthophoniste(id=${enfant.id})}" class="btn jaune">Découvrir Nutq Plus</a>
-                    <p class="text-sm">Formule payante, sans paiement pendant la démonstration.</p>
+                    <p class="text-sm" th:text="${@tarifPlus.affichage()}">Formule payante</p>
                 </section>
 
                 <!-- Confidentialité Loi 2004-63 -->

@@ -12,6 +12,7 @@ import tn.nutq.web.model.Compte.Role;
 import tn.nutq.web.model.Patient;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.Optional;
 
 /**
@@ -32,6 +33,18 @@ public class AccesEspaces implements WebMvcConfigurer {
 
     /** Nom de l'attribut de session qui contient le patient en train de jouer. */
     public static final String JOUEUR = "joueur";
+
+    private static final String PARTIE = "nutq.jeu:";
+
+    /** Chaque partie est accessible après identification du joueur. L'enfant est fourni par le serveur. */
+    public static String cleDuJeu(Patient joueur, String rubrique) {
+        return PARTIE + joueur.id() + ":" + rubrique;
+    }
+
+    public static void effacerIdentite(HttpSession session) {
+        Collections.list(session.getAttributeNames()).stream().filter(nom -> !nom.startsWith(PARTIE))
+            .forEach(session::removeAttribute);
+    }
 
     private final AppareilEnfant appareil;
 
@@ -59,9 +72,7 @@ public class AccesEspaces implements WebMvcConfigurer {
         public boolean preHandle(HttpServletRequest requete, HttpServletResponse reponse, Object handler) throws IOException {
             Optional<Patient> joueur = appareil.joueur(requete);
             if (joueur.isPresent()) {
-                HttpSession session = requete.getSession();
-                session.setAttribute(JOUEUR, joueur.get());
-                session.removeAttribute(COMPTE);
+                appareil.restaurer(requete, joueur.get());
                 return true;
             }
             if (requete.getRequestURI().contains("/api/")) {

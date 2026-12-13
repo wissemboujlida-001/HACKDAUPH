@@ -22,17 +22,18 @@
                 <li>Ouvrez le site Nutq et cliquez sur <strong>Parents</strong>.</li>
                 <li>Connectez-vous, ou cliquez sur <strong>Créer un compte parent</strong>.</li>
                 <li>Sur la page <strong>Inscrire un enfant</strong>, cliquez sur <strong>Utiliser mon code</strong>.</li>
-                <li>Écrivez ce code et la date de naissance de votre enfant, puis donnez votre accord.</li>
+                <li>Écrivez ce code et la date de naissance de votre enfant.</li>
+                <li>Vérifiez le nom de votre orthophoniste, puis confirmez l'activation de Nutq Plus.</li>
             </ol>
             <p class="discret">Orthophoniste : <strong th:text="${patient.orthophoniste}">Dr.</strong></p>
         </section>
 
         <div class="actions print:hidden">
-            <button type="button" onclick="window.print()" class="btn"><svg th:replace="~{fragments/adulte :: ico('imprimer')}"></svg>Imprimer</button>
+            <button type="button" data-imprimer class="btn"><svg th:replace="~{fragments/adulte :: ico('imprimer')}"></svg>Imprimer</button>
             <a th:href="@{/orthophoniste/patients/{id}(id=${patient.id})}" class="btn second">Préparer ses mots</a>
         </div>
         <form th:action="@{/orthophoniste/patients/{id}/annulation(id=${patient.id})}" method="post" class="print:hidden discret"
-              onsubmit="return confirm('Retirer cet enfant de votre liste ? Son code ne marchera plus.')">
+              data-confirmer="Retirer cet enfant de votre liste ? Son code ne marchera plus.">
             Une erreur dans le nom ou la date ?
             <button type="submit" class="erreur underline py-1" style="font-size: .875rem">Annuler cet ajout</button>
         </form>

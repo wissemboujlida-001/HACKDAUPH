@@ -17,7 +17,7 @@
                     par <bdi th:text="${compte.nom}">Dr. Amel Ben Ali</bdi>
                 </p>
             </div>
-            <button type="button" onclick="window.print()" class="btn second print:hidden">Imprimer ou enregistrer en PDF</button>
+            <button type="button" data-imprimer class="btn second print:hidden">Imprimer ou enregistrer en PDF</button>
         </div>
 
         <p class="avis-msg attention text-sm"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>

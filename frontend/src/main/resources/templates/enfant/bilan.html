@@ -91,7 +91,7 @@
 
     <footer th:replace="~{fragments/layout :: pied}"></footer>
 
-    <script>
+    <script th:attr="nonce=${nonceCsp}">
         const coffre = document.getElementById('coffre');
         const animations = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 

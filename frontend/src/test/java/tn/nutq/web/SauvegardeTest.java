@@ -5,6 +5,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.core.env.Environment;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.annotation.DirtiesContext;
 import tn.nutq.web.bouche.AccordsVideo;
 import tn.nutq.web.compte.OrthophonistesEnBase;
 import tn.nutq.web.demo.PatientDemo;
@@ -18,12 +21,14 @@ import tn.nutq.web.model.DetailMot;
 import tn.nutq.web.model.FeedbackSeance;
 import tn.nutq.web.model.InfosParents;
 import tn.nutq.web.model.Inscription;
+import tn.nutq.web.model.PaiementPlus;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.Programme;
 import tn.nutq.web.moteur.EssaisAnalyses;
 import tn.nutq.web.saisie.LecteurProgramme;
 import tn.nutq.web.sauvegarde.Sauvegardes;
 import tn.nutq.web.sauvegarde.SeancesEnCours;
+import tn.nutq.web.service.TarifPlus;
 
 import java.net.URI;
 import java.time.LocalDate;
@@ -34,6 +39,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -52,6 +59,8 @@ class SauvegardeTest {
     @Autowired
     private PatientDemo patients;
     @Autowired
+    private Environment environnement;
+    @Autowired
     private SuiviDemo suivi;
     @Autowired
     private ProgressionDemo progressions;
@@ -69,6 +78,90 @@ class SauvegardeTest {
     private ObjectProvider<OrthophonistesEnBase> fiches;
     @Autowired
     private JdbcClient base;
+    @Autowired
+    private TarifPlus tarif;
+
+    @Test
+    @DirtiesContext
+    void lesCodesDeDemonstrationSontRemplacesHorsDemonstration() {
+        Patient avant = patients.parIdentifiant("youssef-2741").orElseThrow();
+        MockEnvironment environnementPublic = new MockEnvironment().withProperty("server.address", "0.0.0.0")
+            .withProperty("nutq.demo.comptes-actifs", "true");
+        PatientDemo securise = new PatientDemo(fiches, sauvegardes, tarif, environnementPublic);
+        assertTrue(securise.parIdentifiant(avant.identifiant()).isEmpty());
+        Patient renouvele = securise.trouver(PARENT, avant.id()).orElseThrow();
+        assertEquals(avant.prenom(), renouvele.prenom());
+        assertEquals(avant.orthophoniste(), renouvele.orthophoniste());
+        assertTrue(renouvele.identifiant().matches("[A-Z2-9]{4}(-[A-Z2-9]{4}){2}"));
+        PatientDemo relu = new PatientDemo(fiches, sauvegardes, tarif, environnementPublic);
+        assertEquals(renouvele, relu.parIdentifiant(renouvele.identifiant()).orElseThrow());
+    }
+
+    @Test
+    void lesPaiementsConfirmesGardentLeurMontantEtLeurOrigine() {
+        // Un prix au demi-millime de commission permet aussi de vérifier l'arrondi.
+        PatientDemo service = new PatientDemo(fiches, sauvegardes, new TarifPlus("12.350"), environnement);
+        LocalDate naissance = LocalDate.of(2017, 5, 18);
+        Compte parent = new Compte("parent-test-paiement", "Parent", Compte.Role.PARENT);
+        int nombreInitial = service.paiementsDe(ORTHO).size();
+        Patient invite = service.ajouter(ORTHO, new Inscription("Hanen", "Test", naissance, "o1"));
+        String code = service.codeParent(invite.id()).orElseThrow();
+        assertNull(service.previsualiserInvitation(parent, code, naissance).originePlus());
+        assertEquals(nombreInitial, service.paiementsDe(ORTHO).size());
+
+        Patient active = service.rejoindre(parent, code, naissance);
+        assertEquals(Patient.OriginePlus.CABINET, active.originePlus());
+        assertThrows(IllegalArgumentException.class, () -> service.rejoindre(parent, code, naissance));
+        Patient gratuit = service.inscrire(parent, new Inscription("Lamia", "Test", naissance, ""));
+        assertNull(gratuit.originePlus());
+        Patient suivi = service.choisirOrthophoniste(parent, gratuit.id(), "o1");
+        assertEquals(Patient.OriginePlus.PLATEFORME, suivi.originePlus());
+        assertThrows(IllegalArgumentException.class, () -> service.choisirOrthophoniste(parent, gratuit.id(), "o1"));
+
+        PatientDemo relu = new PatientDemo(fiches, sauvegardes, new TarifPlus("99"), environnement);
+        List<PaiementPlus> historique = relu.paiementsDe(ORTHO);
+        assertEquals(nombreInitial + 2, historique.size());
+        assertEquals(suivi.id(), historique.get(0).patientId());
+        assertEquals(60, historique.get(0).taux());
+        assertEquals(7410, historique.get(0).gainMillimes());
+        PaiementPlus cabinet = historique.get(1);
+        assertEquals(85, cabinet.taux());
+        assertEquals(12350, cabinet.montantMillimes());
+        assertEquals(10498, cabinet.gainMillimes());
+        assertEquals(1852, cabinet.partNutqMillimes());
+        assertEquals(service.paiementsDe(ORTHO), historique);
+        assertTrue(relu.paiementsDe(parent).isEmpty());
+        assertNull(relu.parIdentifiant("youssef-2741").orElseThrow().originePlus());
+    }
+
+    @Test
+    void lesTroisActivationsSansTarifConserventLeurOrigineSansGenererDePaiement() {
+        LocalDate naissance = LocalDate.of(2018, 9, 17);
+        Compte parent = new Compte("parent-test-sans-tarif", "Parent", Compte.Role.PARENT);
+        PatientDemo avant = new PatientDemo(fiches, sauvegardes, new TarifPlus("9.500"), environnement);
+        Patient dejaPaye = avant.inscrire(parent, new Inscription("Amina", "Test", naissance, "o1"));
+        List<PaiementPlus> historique = avant.paiementsDe(ORTHO);
+        assertEquals(dejaPaye.id(), historique.get(0).patientId());
+
+        PatientDemo service = new PatientDemo(fiches, sauvegardes, new TarifPlus(""), environnement);
+        Patient invite = service.ajouter(ORTHO, new Inscription("Lina", "Test", naissance, "o1"));
+        String code = service.codeParent(invite.id()).orElseThrow();
+        Patient avecCode = service.rejoindre(parent, code, naissance);
+        Patient direct = service.inscrire(parent, new Inscription("Imen", "Test", naissance, "o1"));
+        Patient gratuit = service.inscrire(parent, new Inscription("Omar", "Test", naissance, ""));
+        Patient surclasse = service.choisirOrthophoniste(parent, gratuit.id(), "o1");
+
+        assertEquals(Patient.OriginePlus.CABINET, avecCode.originePlus());
+        assertEquals(Patient.OriginePlus.PLATEFORME, direct.originePlus());
+        assertEquals(Patient.OriginePlus.PLATEFORME, surclasse.originePlus());
+        assertThrows(IllegalArgumentException.class, () -> service.rejoindre(parent, code, naissance));
+        assertThrows(IllegalArgumentException.class, () -> service.choisirOrthophoniste(parent, gratuit.id(), "o1"));
+
+        PatientDemo relu = new PatientDemo(fiches, sauvegardes, new TarifPlus("18"), environnement);
+        assertTrue(relu.patientsDe(parent).containsAll(List.of(avecCode, direct, surclasse)));
+        assertTrue(relu.patientsDe(ORTHO).containsAll(List.of(avecCode, direct, surclasse)));
+        assertEquals(historique, relu.paiementsDe(ORTHO));
+    }
 
     @Test
     void unRedemarrageNePerdRien() {
@@ -97,7 +190,7 @@ class SauvegardeTest {
         enCours.noter(zoe.id(), seance);
 
         // « Redémarrage » : de nouveaux services, qui ne lisent que la base
-        PatientDemo patients2 = new PatientDemo(fiches, sauvegardes);
+        PatientDemo patients2 = new PatientDemo(fiches, sauvegardes, tarif, environnement);
         SuiviDemo suivi2 = new SuiviDemo(sauvegardes);
         ProgressionDemo progressions2 = new ProgressionDemo(sauvegardes);
         ProgrammeDemo programmes2 = new ProgrammeDemo(sauvegardes);

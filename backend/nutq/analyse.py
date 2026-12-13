@@ -425,6 +425,10 @@ def analyser_mot(entendus: list[SonEntendu], attendu_api: list[str], cible: str,
         res.statut, res.raison = "incertain", "rien_entendu"
     elif len(juge.sons) > len(attendus) + MAX_SONS_EN_TROP:
         res.statut, res.raison = "incertain", "bruit"
+    elif (langue == "ar" and len(mot) == 2 and mot[1] in "َُِ" and len(attendus) == 2
+          and any(p.i_attendu == 1 and p.operation == "oubli" for p in paires)):
+        # شَ, شِ et شُ se distinguent par la voyelle. La consonne seule ne suffit pas.
+        res.statut, res.raison = "incertain", "mot_non_reconnu"
     elif not _reconnu(paires, res.cible):
         res.statut, res.raison = "incertain", "mot_non_reconnu"
     else:

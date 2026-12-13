@@ -18,7 +18,7 @@ def sante() -> dict:
 
 @routeur.post("/analyser", response_model=ReponseAnalyse,
               summary="Analyser un essai sans l'enregistrer dans le suivi")
-async def analyser(audio: UploadFile, langue: str = Form(...), mots: str = Form(...),
+def analyser(audio: UploadFile, langue: str = Form(...), mots: str = Form(...),
                    etape: int = Form(1), essai: int = Form(1),
                    offre: str = Form("gratuite", description="gratuite | payante (selon l'abonnement du parent)"),
                    son: str = Form("", max_length=20, description="son travaillé : « ch », « ʃ », « ش »… "
@@ -34,7 +34,7 @@ async def analyser(audio: UploadFile, langue: str = Form(...), mots: str = Form(
     offre = offre_valide(offre)
     if etape < 1 or essai < 1:
         raise HTTPException(422, "etape et essai commencent à 1")
-    contenu = await audio.read()
+    contenu = audio.file.read(config.TAILLE_MAX_AUDIO + 1)
     if len(contenu) > config.TAILLE_MAX_AUDIO:
         raise HTTPException(413, "audio trop gros")
     reponse, _, _ = moteur.analyser_audio(contenu, langue, moteur.liste_mots(mots), essai, offre,

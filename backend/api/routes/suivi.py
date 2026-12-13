@@ -83,7 +83,7 @@ async def envoyer_essai(patient: str, seance: str,
     s = _seance(sv, seance)
     if s.terminee:
         raise HTTPException(409, "séance terminée : commencez-en une nouvelle")
-    contenu = await audio.read()
+    contenu = await audio.read(config.TAILLE_MAX_AUDIO + 1)
     if len(contenu) > config.TAILLE_MAX_AUDIO:
         raise HTTPException(413, "audio trop gros")
     liste = moteur.liste_mots(mots)
@@ -95,7 +95,7 @@ async def envoyer_essai(patient: str, seance: str,
     if video is not None and offre != "payante":
         raison = "vidéo de la bouche : offre payante seulement"
     elif video is not None:
-        octets = await video.read()
+        octets = await video.read(config.TAILLE_MAX_VIDEO + 1)
         if not octets:
             raison = "vidéo vide"
         elif len(octets) > config.TAILLE_MAX_VIDEO:
@@ -206,7 +206,10 @@ def retirer_accord(patient: str) -> Accord:
 @routeur.get("/patients/{patient}/videos/{nom}", dependencies=ORTHO, summary="Revoir la vidéo de la bouche d'un essai",
              responses={200: {"content": {"video/webm": {}}}})
 def video(patient: str, nom: str) -> FileResponse:
-    chemin = camera.chemin_video(config.DOSSIER_ENFANTS, patient_valide(patient), "videos/" + video_valide(nom))
+    patient = patient_valide(patient)
+    if not camera.accord(config.DOSSIER_ENFANTS, patient):
+        raise HTTPException(404, "vidéo introuvable")
+    chemin = camera.chemin_video(config.DOSSIER_ENFANTS, patient, "videos/" + video_valide(nom))
     if chemin is None:
         raise HTTPException(404, "vidéo introuvable")
     return FileResponse(chemin, media_type="video/mp4" if chemin.suffix == ".mp4" else "video/webm",

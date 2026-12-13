@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Confirmer Nutq Plus')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('parents', 'inscription')}"></header>
+    <main class="page etroite">
+        <h1>Nutq Plus pour <bdi th:text="${enfant.prenom}">Lina</bdi></h1>
+        <form th:action="@{/parents/code/confirmer}" method="post" class="bloc champs">
+            <input type="hidden" name="enfant" th:value="${enfant.id}">
+            <div>
+                <p>Votre orthophoniste</p>
+                <strong><bdi th:text="${enfant.orthophoniste}">Orthophoniste</bdi></strong>
+            </div>
+            <p th:replace="~{fragments/formules :: prix}">Tarif</p>
+            <p th:if="${@tarifPlus.disponible()}" class="discret">Le paiement est simulé dans cette démonstration.</p>
+            <label class="case">
+                <input type="checkbox" name="accord" value="true" required>
+                <span>Je suis le parent ou le responsable légal de cet enfant. J'accepte que sa voix soit analysée pendant les exercices et que ses résultats soient transmis à cet orthophoniste.</span>
+            </label>
+            <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
+            <button th:replace="~{fragments/formules :: activation}">Activer Nutq Plus</button>
+            <a th:href="@{/parents/code}" class="lien">Saisir un autre code</a>
+        </form>
+    </main>
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

@@ -12,7 +12,7 @@
             <label for="identifiant" class="block font-bold mt-5 mb-2">Écris ton identifiant</label>
             <input id="identifiant" name="identifiant" th:value="${identifiant}" required maxlength="60" autofocus
                    autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
-                   placeholder="prénom-1234" th:aria-describedby="${erreur} ? 'erreur-identifiant'"
+                   placeholder="XXXX-XXXX-XXXX" th:aria-describedby="${erreur} ? 'erreur-identifiant'"
                    class="w-full border-2 border-slate-300 rounded-2xl px-4 py-4 text-2xl text-center font-bold placeholder:font-normal">
             <p th:if="${erreur}" id="erreur-identifiant" role="alert" class="font-bold text-rose-700 mt-3">
                 Je ne connais pas cet identifiant. Vérifie les lettres et les chiffres.

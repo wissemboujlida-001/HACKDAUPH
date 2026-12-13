@@ -10,8 +10,8 @@ import java.util.List;
 public record ProfilOrthophoniste(String ville, int debut, String diplome, List<String> specialites,
                                   List<String> langues, String presentation) {
 
-    public static final List<String> SPECIALITES = List.of("Articulation", "Retard de langage", "Bilinguisme",
-        "Bégaiement", "Problèmes de lecture", "Surdité", "Autisme");
+    public static final List<String> SPECIALITES = List.of("Articulation", "Retard de langage",
+        "Bégaiement", "Problèmes de lecture");
     public static final List<String> LANGUES = List.of("Arabe", "Français", "Anglais");
 
     /** Les 24 gouvernorats de Tunisie : où se trouve le cabinet (ville). */
@@ -21,7 +21,7 @@ public record ProfilOrthophoniste(String ville, int debut, String diplome, List<
 
     /** Ce que le parent peut choisir pour classer les orthophonistes : les langues et les difficultés de Nutq. */
     public static final List<String> LANGUES_PARENTS = List.of("Français", "Arabe");
-    public static final List<String> BESOINS_PARENTS = SPECIALITES.subList(0, 5);
+    public static final List<String> BESOINS_PARENTS = SPECIALITES;
 
     public String getExperience() {
         int annees = Year.now().getValue() - debut;

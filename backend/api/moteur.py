@@ -3,6 +3,7 @@ L'audio est décodé et analysé EN MÉMOIRE, puis oublié (rien n'est écrit su
 from __future__ import annotations
 
 import json
+from threading import Lock
 from typing import Literal
 
 import numpy as np
@@ -24,19 +25,26 @@ from .modeles import FauteDetail, MotDetail, ReponseAnalyse, VideoConseil
 from .parcours import trouver_son
 
 _MODELES_CHARGES: dict[str, ReconnaisseurPhonemes] = {}
+_CHARGEMENT = Lock()
 SANS_CONSEIL = {"oubli du son", "son ajouté", "substitution"}    # le message dit déjà tout
 
 
 def reconnaisseur(langue: str) -> ReconnaisseurPhonemes:
     """Un seul modèle chargé par langue, gardé en mémoire entre les requêtes."""
     nom = MODELES.get(langue, MODELES["ar"])
-    if nom not in _MODELES_CHARGES:
+    with _CHARGEMENT:
+        if nom in _MODELES_CHARGES:
+            return _MODELES_CHARGES[nom]
         try:
             _MODELES_CHARGES[nom] = ReconnaisseurPhonemes(nom)
         except Exception:
-            nom = MODELES["ar"]
-            _MODELES_CHARGES.setdefault(nom, ReconnaisseurPhonemes(nom))
-    return _MODELES_CHARGES[nom]
+            secours = MODELES["ar"]
+            if secours == nom:
+                raise
+            if secours not in _MODELES_CHARGES:
+                _MODELES_CHARGES[secours] = ReconnaisseurPhonemes(secours)
+            return _MODELES_CHARGES[secours]
+        return _MODELES_CHARGES[nom]
 
 
 # Syllabes déjà découpées (« cha » de « chapeau ») : leur prononciation vient du mot entier, jamais devinée.
@@ -63,16 +71,23 @@ def api_attendu(langue: str, mot: str) -> list[str]:
     connue = api_du_mot(langue, mot)
     if connue is not None:
         return connue
-    syllabe = _SYLLABES_CONNUES.get((langue, mot)) or _syllabes_du_lexique(langue).get(mot)
+    syllabe = _syllabes_du_lexique(langue).get(mot) or _SYLLABES_CONNUES.get((langue, mot))
     return list(syllabe) if syllabe else deviner_api(mot, langue)
 
 
 def syllabes_a_travailler(langue: str, cle: str, mot: str) -> list[Syllabe]:
     """Les syllabes du mot qui contiennent le son travaillé ; retenues pour juger leur lecture ensuite."""
     choisies = avec_le_son(mot, api_attendu(langue, mot), cle, langue)
+    travaillables = []
     for s in choisies:
-        _SYLLABES_CONNUES.setdefault((langue, s.texte), list(s.api))
-    return choisies
+        # L'enfant verra cette graphie seule. Ne pas la proposer si le moteur
+        # lui associe déjà une autre prononciation (ex. « son » de « maison »).
+        connue = api_du_mot(langue, s.texte) or _syllabes_du_lexique(langue).get(s.texte)
+        if connue is None:
+            connue = _SYLLABES_CONNUES.setdefault((langue, s.texte), list(s.api))
+        if tuple(connue) == s.api:
+            travaillables.append(s)
+    return travaillables
 
 
 def liste_mots(mots: str) -> list[str]:
@@ -168,7 +183,8 @@ def analyser_audio(contenu: bytes, langue: str, mots: list[str], essai: int, off
     if not voix_presente(niveau, contraste, niveau_habituel):
         raise HTTPException(422, "aucune voix détectée dans l'audio")
 
-    sons = reconnaisseur(langue).transcrire(pour_le_modele(nettoyer(wav)))
+    signal = pour_le_modele(nettoyer(wav), langue=langue, texte=mots[0] if len(mots) == 1 else "")
+    sons = reconnaisseur(langue).transcrire(signal)
     if not sons:
         raise HTTPException(422, "audio illisible : aucun son reconnu")
 

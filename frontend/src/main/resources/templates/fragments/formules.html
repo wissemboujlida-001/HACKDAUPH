@@ -5,8 +5,8 @@
 <!-- Ce que contient chaque formule. Utilisé par l'accueil et par l'inscription. -->
 <div th:fragment="gratuite">
     <p class="titre">Nutq</p>
-    <p class="discret">Formule gratuite, avec l'IA</p>
-    <p class="prix">0 DT</p>
+    <p class="discret">Avec l'IA</p>
+    <p class="prix">Formule gratuite</p>
     <ul class="formule mt-4">
         <li>L'IA prépare les séances : syllabes, puis mots, puis phrases</li>
         <li>L'IA écoute la lecture et souligne l'endroit où l'enfant s'est trompé</li>
@@ -19,7 +19,7 @@
 
 <div th:fragment="plus">
     <p class="titre">Nutq <span class="plus">Plus</span></p>
-    <p class="discret">Formule payante, avec l'IA et un orthophoniste</p>
+    <p class="discret">Avec l'IA et un orthophoniste</p>
     <p th:replace="~{:: prix}">Tarif</p>
     <ul class="formule mt-4">
         <li>Tout ce que contient Nutq gratuit</li>
@@ -33,9 +33,10 @@
     </ul>
 </div>
 
-<!-- Le prix s'écrit dans application.properties (nutq.formule.prix) -->
-<p th:fragment="prix" class="prix" th:with="prix=${@environment.getProperty('nutq.formule.prix')}"
-   th:text="${#strings.isEmpty(prix)} ? 'Tarif à définir' : ${prix}">Tarif à définir</p>
+<p th:fragment="prix" class="prix" th:text="${@tarifPlus.affichage()}">Formule payante</p>
+
+<button th:fragment="activation" type="submit" class="btn large"
+        th:text="${@tarifPlus.disponible()} ? |Payer ${@tarifPlus.affichage()} (simulation)| : 'Activer Nutq Plus'">Activer Nutq Plus</button>
 
 </body>
 </html>

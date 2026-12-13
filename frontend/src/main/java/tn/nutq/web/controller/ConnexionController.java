@@ -29,14 +29,19 @@ public class ConnexionController {
     private static final String VERIFICATION = "redirect:/inscription/verification";
 
     private final CompteService comptes;
+    private final DoubleFacteurController doubleFacteur;
+    private final EnvoiCode envoi;
     /** Comptes en base de données, avec la vérification de l'e-mail ou du téléphone (nutq.verification.active). */
     private final ObjectProvider<CompteBase> base;
     private final ObjectProvider<VerificationContact> verification;
     private final ObjectProvider<ComptesEnBase> table;
 
     public ConnexionController(CompteService comptes, ObjectProvider<CompteBase> base,
-                               ObjectProvider<VerificationContact> verification, ObjectProvider<ComptesEnBase> table) {
+                               ObjectProvider<VerificationContact> verification, ObjectProvider<ComptesEnBase> table,
+                               DoubleFacteurController doubleFacteur, EnvoiCode envoi) {
         this.comptes = comptes;
+        this.doubleFacteur = doubleFacteur;
+        this.envoi = envoi;
         this.base = base;
         this.verification = verification;
         this.table = table;
@@ -60,12 +65,13 @@ public class ConnexionController {
                             @RequestParam(name = "espace", defaultValue = "parent") String espace,
                             HttpServletRequest requete, RedirectAttributes messages) {
         Optional<Compte> compte = comptes.verifier(identifiant.strip(), motDePasse);
-        if (compte.isEmpty() && verificationActive()
-                && base.getObject().enAttenteDeVerification(identifiant.strip(), motDePasse).isPresent()) {
-            // Bon mot de passe, mais l'adresse n'est pas encore vérifiée : un nouveau code part
-            requete.getSession().setAttribute(A_VERIFIER, identifiant.strip());
-            messages.addFlashAttribute("pasEncoreVerifie", true);
-            return envoyerCode(identifiant.strip(), messages);
+        if (compte.isEmpty() && verificationActive()) {
+            var enAttente = base.getObject().enAttenteDeVerification(identifiant.strip(), motDePasse);
+            if (enAttente.isPresent()) {
+                var ligne = enAttente.get();
+                DoubleFacteurController.nouvelleIdentite(requete).setAttribute(A_VERIFIER, ligne.identifiant());
+                return verification.getObject().codeEnCours(ligne) ? VERIFICATION : envoyerCode(ligne.identifiant(), messages);
+            }
         }
         if (compte.isEmpty()) {
             messages.addFlashAttribute("erreur", true);
@@ -73,21 +79,22 @@ public class ConnexionController {
             messages.addAttribute("espace", espace);
             return "redirect:/connexion";
         }
-        HttpSession session = ouvrirSession(requete, compte.get());
-
-        // Page demandée avant la connexion, si elle appartient à l'espace de ce compte
+        HttpSession session = requete.getSession();
         String espaceDuCompte = compte.get().role().espace();
         boolean aDestination = session.getAttribute(AccesEspaces.DESTINATION) instanceof String page
-            && page.startsWith(espaceDuCompte + "/");
+            && page.startsWith(espaceDuCompte + "/") && !page.contains("..") && !page.contains("%") && !page.contains("\\");
         String destination = aDestination ? (String) session.getAttribute(AccesEspaces.DESTINATION) : espaceDuCompte;
-        session.removeAttribute(AccesEspaces.DESTINATION);
-        return "redirect:" + destination;
+        return doubleFacteur.commencer(requete, compte.get(), destination);
     }
 
     @GetMapping("/inscription")
     public String pageCreation(@RequestParam(name = "espace", defaultValue = "parent") String espace, Model model) {
         model.addAttribute("espace", "orthophoniste".equals(espace) ? "orthophoniste" : "parent");
         model.addAttribute("verification", verificationActive());
+        model.addAttribute("emailDisponible", envoi.disponible(ComptesEnBase.TypeContact.EMAIL));
+        model.addAttribute("smsDisponible", envoi.disponible(ComptesEnBase.TypeContact.TELEPHONE));
+        model.addAttribute("demoEmail", envoi.enDemonstration(ComptesEnBase.TypeContact.EMAIL));
+        model.addAttribute("demoSms", envoi.enDemonstration(ComptesEnBase.TypeContact.TELEPHONE));
         return "compte/creation";
     }
 
@@ -101,16 +108,24 @@ public class ConnexionController {
         boolean orthophoniste = "orthophoniste".equals(espace);
         try {
             LecteurCompte.verifier(nom, identifiant.strip(), motDePasse);
+            if (verificationActive()) {
+                CompteBase.typeDeContact(identifiant.strip()).ifPresent(type -> {
+                    if (!envoi.disponible(type)) {
+                        throw new IllegalArgumentException(type == ComptesEnBase.TypeContact.EMAIL
+                            ? "La vérification par e-mail est momentanément indisponible."
+                            : "La vérification par SMS est momentanément indisponible.");
+                    }
+                });
+            }
             Compte compte = orthophoniste
                 ? comptes.creerOrthophoniste(nom.strip(), identifiant.strip(), motDePasse)
                 : comptes.creerParent(nom.strip(), identifiant.strip(), motDePasse);
             if (verificationActive()) {
                 // Le compte existe, mais ne s'ouvre qu'avec le code envoyé à l'e-mail ou au téléphone
-                requete.getSession().setAttribute(A_VERIFIER, compte.identifiant());
+                DoubleFacteurController.nouvelleIdentite(requete).setAttribute(A_VERIFIER, compte.identifiant());
                 return envoyerCode(compte.identifiant(), messages);
             }
-            ouvrirSession(requete, compte).removeAttribute(AccesEspaces.DESTINATION);
-            return orthophoniste ? "redirect:/orthophoniste/profil" : "redirect:/parents/inscription";
+            return doubleFacteur.commencer(requete, compte, orthophoniste ? "/orthophoniste/profil" : "/parents/inscription");
         } catch (IllegalArgumentException e) {
             model.addAttribute("erreur", e.getMessage()); // la page réaffiche la saisie, sauf le mot de passe
             return pageCreation(espace, model);
@@ -123,9 +138,13 @@ public class ConnexionController {
         if (!(session.getAttribute(A_VERIFIER) instanceof String identifiant) || !verificationActive()) {
             return "redirect:/connexion";
         }
-        model.addAttribute("contact", verification.getObject().contactMasque(identifiant));
-        boolean orthophoniste = table.getObject().parIdentifiant(identifiant)
-            .map(l -> l.role() == Compte.Role.ORTHOPHONISTE).orElse(false);
+        var compte = table.getObject().parIdentifiant(identifiant).orElse(null);
+        if (compte == null || compte.verifie() || compte.contact() == null) return "redirect:/connexion";
+        model.addAttribute("contact", EnvoiCode.masquer(compte.contact(), compte.typeContact()));
+        model.addAttribute("sms", compte.typeContact() == ComptesEnBase.TypeContact.TELEPHONE);
+        model.addAttribute("codeEnCours", verification.getObject().codeEnCours(compte));
+        model.addAttribute("modeDemo", envoi.enDemonstration(compte.typeContact()));
+        boolean orthophoniste = compte.role() == Compte.Role.ORTHOPHONISTE;
         model.addAttribute("espace", orthophoniste ? "orthophoniste" : "parent");
         model.addAttribute("validite", VerificationContact.VALIDITE.toMinutes());
         return "compte/verification";
@@ -145,8 +164,8 @@ public class ConnexionController {
         }
         // Compte vérifié : il s'ouvre, comme après une connexion
         Compte compte = resultat.compte();
-        ouvrirSession(requete, compte).removeAttribute(AccesEspaces.DESTINATION);
-        return compte.role() == Compte.Role.ORTHOPHONISTE ? "redirect:/orthophoniste/profil" : "redirect:/parents/inscription";
+        return doubleFacteur.commencer(requete, compte,
+            compte.role() == Compte.Role.ORTHOPHONISTE ? "/orthophoniste/profil" : "/parents/inscription");
     }
 
     @PostMapping("/inscription/verification/renvoi")
@@ -171,20 +190,9 @@ public class ConnexionController {
         return VERIFICATION;
     }
 
-    /** Change le numéro de session : un ancien numéro connu d'un tiers ne donne pas accès au compte. */
-    private static HttpSession ouvrirSession(HttpServletRequest requete, Compte compte) {
-        requete.getSession();
-        requete.changeSessionId();
-        HttpSession session = requete.getSession();
-        session.setAttribute(AccesEspaces.COMPTE, compte);
-        session.removeAttribute(AccesEspaces.INSCRIPTION); // commencée par un autre compte
-        session.removeAttribute(A_VERIFIER);
-        return session;
-    }
-
     @PostMapping("/deconnexion")
     public String deconnecter(HttpSession session) {
-        session.removeAttribute(AccesEspaces.COMPTE); // la séance de l'enfant continue
+        session.invalidate();
         return "redirect:/";
     }
 }

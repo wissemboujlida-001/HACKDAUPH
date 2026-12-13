@@ -37,7 +37,7 @@
                 "name": "Lancer Nutq avec le moteur IA",
                 "request": "launch",
                 "mainClass": "tn.nutq.web.NutqApplication",
-                "args": "--nutq.moteur.actif=true",
+                "args": "--server.address=127.0.0.1 --nutq.moteur.actif=true --nutq.demo.comptes-actifs=true --nutq.verification.demo=true",
                 "console": "integratedTerminal",
                 "serverReadyAction": {
                     "pattern": "Tomcat started on port ([0-9]+)",
@@ -51,7 +51,7 @@
                 "name": "Lancer Nutq (démonstration, sans moteur IA)",
                 "request": "launch",
                 "mainClass": "tn.nutq.web.NutqApplication",
-                "args": "--nutq.moteur.actif=false",
+                "args": "--server.address=127.0.0.1 --nutq.moteur.actif=false --nutq.demo.comptes-actifs=true --nutq.verification.demo=true",
                 "console": "integratedTerminal",
                 "serverReadyAction": {
                     "pattern": "Tomcat started on port ([0-9]+)",

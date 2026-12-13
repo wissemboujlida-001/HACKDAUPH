@@ -181,6 +181,9 @@ def retour_mot(r: ResultatMot, brut: list[str], api: list[str], mot: str, langue
                       titre=f"Je ne suis pas sûr d'avoir bien entendu « {flou} ». Redis le mot, s'il te plaît." if fr
                       else f"لَسْتُ مُتَأَكِّدًا مِنْ « {flou} ». أَعِدِ الْكَلِمَةَ مِنْ فَضْلِكَ.",
                       mots=[MotAffiche(mot=mot, morceaux=morceaux(mot, api, [], langue, r.doutes))]), None
+    if langue == "ar" and r.raison == "mot_non_reconnu" and len(mot) == 2 and mot[1] in "َُِ":
+        titre = f"لَمْ أَسْمَعِ الْمَقْطَعَ بِوُضُوحٍ. أَعِدْ «{mot}» بِصَوْتِ الْحَرْفِ مَعَ الْحَرَكَةِ."
+        return Retour(genre="rien", entendu=entendu, titre=titre), None
     return Retour(genre="rien", entendu=entendu, titre=_t(langue, INCERTAIN.get(r.raison, PAS_BIEN_ENTENDU))), None
 
 

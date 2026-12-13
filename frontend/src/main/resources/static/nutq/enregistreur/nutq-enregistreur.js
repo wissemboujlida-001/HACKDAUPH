@@ -69,29 +69,13 @@
 
   // Capture du micro sur le fil audio (AudioWorklet) : aucun morceau perdu même si la page est occupée
   // (détection du visage). Chaque paquet porte son instant (horloge audio) pour synchroniser image et voix.
-  const CODE_CAPTEUR = `class NutqCapteur extends AudioWorkletProcessor {
-    constructor() { super(); this.paquet = []; this.taille = 0; this.debut = 0; }
-    process(entrees) {
-      const c = entrees[0] && entrees[0][0];
-      if (c) {
-        if (!this.taille) this.debut = currentTime;
-        this.paquet.push(c.slice(0)); this.taille += c.length;
-        if (this.taille >= 2048) {
-          const tout = new Float32Array(this.taille); let k = 0;
-          for (const p of this.paquet) { tout.set(p, k); k += p.length; }
-          this.port.postMessage({ t: this.debut, d: tout }, [tout.buffer]); this.paquet = []; this.taille = 0;
-        }
-      }
-      return true;
-    }
-  }
-  registerProcessor("nutq-capteur", NutqCapteur);`;
+  const MODULE_CAPTEUR = SCRIPT ? new URL("capteur-audio.js", SCRIPT.src).href : "/static/enregistreur/capteur-audio.js";
   async function brancherMicro(contexte, flux, surPaquet) {
     const source = contexte.createMediaStreamSource(flux), muet = contexte.createGain();
     muet.gain.value = 0; muet.connect(contexte.destination);
     try {
       if (!contexte.nutqCapteur) {
-        await contexte.audioWorklet.addModule(URL.createObjectURL(new Blob([CODE_CAPTEUR], { type: "application/javascript" })));
+        await contexte.audioWorklet.addModule(MODULE_CAPTEUR);
         contexte.nutqCapteur = true;
       }
       const noeud = new AudioWorkletNode(contexte, "nutq-capteur");

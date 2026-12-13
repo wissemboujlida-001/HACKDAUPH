@@ -35,14 +35,16 @@ public class VideosBouche {
     private static final int TAILLE_MAX = 8 * 1024 * 1024;
 
     private final Path dossier;
+    private final AccordsVideo accords;
 
-    public VideosBouche(@Value("${nutq.videos.dossier:data/videos-bouche}") String dossier) {
+    public VideosBouche(@Value("${nutq.videos.dossier:data/videos-bouche}") String dossier, AccordsVideo accords) {
+        this.accords = accords;
         this.dossier = Path.of(dossier).toAbsolutePath().normalize();
     }
 
     /** Remplace la vidéo de cet exercice. Refuse un identifiant qui pourrait sortir du dossier. */
-    public void enregistrer(String patientId, String seanceId, int etape, byte[] video) {
-        if (video.length == 0 || video.length > TAILLE_MAX || etape < 1 || etape > 99) {
+    public synchronized void enregistrer(String patientId, String seanceId, int etape, byte[] video) {
+        if (!accords.donne(patientId) || video.length == 0 || video.length > TAILLE_MAX || etape < 1 || etape > 99) {
             return;
         }
         Path cible = fichierDe(patientId, seanceId, etape);
@@ -57,7 +59,7 @@ public class VideosBouche {
     /** Les séances de ce patient qui ont un dossier de vidéos, terminées ou non. */
     public Set<String> seances(String patientId) {
         Path patient = dossierDe(patientId);
-        if (!Files.isDirectory(patient)) {
+        if (!accords.donne(patientId) || !Files.isDirectory(patient)) {
             return Set.of();
         }
         try (Stream<Path> dossiers = Files.list(patient)) {
@@ -82,7 +84,7 @@ public class VideosBouche {
     public Set<Integer> etapes(String patientId, String seanceId) {
         Set<Integer> etapes = new TreeSet<>();
         Path seance = dossierDe(patientId).resolve(valide(seanceId));
-        if (!Files.isDirectory(seance)) {
+        if (!accords.donne(patientId) || !Files.isDirectory(seance)) {
             return etapes;
         }
         try (Stream<Path> fichiers = Files.list(seance)) {
@@ -100,11 +102,23 @@ public class VideosBouche {
 
     public Optional<Path> video(String patientId, String seanceId, int etape) {
         Path f = fichierDe(patientId, seanceId, etape);
-        return Files.isRegularFile(f) ? Optional.of(f) : Optional.empty();
+        return accords.donne(patientId) && Files.isRegularFile(f) ? Optional.of(f) : Optional.empty();
     }
 
-    /** Toutes les vidéos de ce patient, par exemple quand le parent retire son accord. */
-    public void supprimer(String patientId) {
+    /** Sérialise les changements de consentement avec les écritures vidéo en cours. */
+    public synchronized void consentement(String patientId, boolean accord) {
+        if (accord) {
+            if (!accords.donne(patientId)) {
+                supprimer(patientId);
+                accords.donner(patientId);
+            }
+        } else {
+            accords.retirer(patientId);
+            supprimer(patientId);
+        }
+    }
+
+    private void supprimer(String patientId) {
         try {
             FileSystemUtils.deleteRecursively(dossierDe(patientId));
         } catch (IOException e) {

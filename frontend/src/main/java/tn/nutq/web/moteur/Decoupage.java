@@ -13,10 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Les mots choisis par l'orthophoniste, découpés pour l'enfant : chaque mot de plusieurs syllabes est précédé
- * de la syllabe qui contient le son travaillé (« cha », puis « chapeau »). L'enfant va droit à la difficulté.
- * Le jeu fait la même chose (le moteur le fait déjà dans ses niveaux). L'orthophoniste voit toujours ses mots.
- * Sans moteur, le programme reste tel quel.
+ * Prépare les exercices prescrits par l'orthophoniste. Lorsqu'une syllabe peut se lire seule,
+ * l'enfant la travaille avant le mot choisi (« cha », puis « chapeau »).
  */
 @Component
 @ConditionalOnProperty(name = "nutq.moteur.actif", havingValue = "true")
@@ -34,7 +32,7 @@ public class Decoupage {
         this.etat = etat;
     }
 
-    /** Le programme choisi par l'orthophoniste, avec la syllabe difficile avant chaque mot seul. */
+    /** Ajoute aux mots prescrits les syllabes préparatoires proposées par le moteur. */
     public synchronized Programme pourLEnfant(Programme choisi) {
         Programme connu = deja.get(choisi);
         if (connu != null) {

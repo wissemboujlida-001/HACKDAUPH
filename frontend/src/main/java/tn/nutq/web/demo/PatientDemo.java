@@ -2,23 +2,28 @@ package tn.nutq.web.demo;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
+import tn.nutq.web.compte.DemonstrationLocale;
 import tn.nutq.web.compte.OrthophonistesEnBase;
 import tn.nutq.web.model.Compte;
 import tn.nutq.web.model.Inscription;
 import tn.nutq.web.model.Orthophoniste;
+import tn.nutq.web.model.PaiementPlus;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.ProfilOrthophoniste;
 import tn.nutq.web.sauvegarde.Sauvegardes;
 import tn.nutq.web.service.PatientService;
+import tn.nutq.web.service.TarifPlus;
 
 import java.io.Serializable;
 import java.security.SecureRandom;
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Les enfants, reliés à leur parent et à leur orthophoniste, gardés dans la base de données (Sauvegardes),
@@ -57,16 +62,16 @@ public class PatientDemo implements PatientService {
     /** Profils inventés. Les deux derniers n'ont pas de compte : une espace est interdite dans un identifiant. */
     private final List<Fiche> fiches = new ArrayList<>(List.of(
         fiche("o1", AMEL, "orthophoniste", new ProfilOrthophoniste("Tunis", 2012, "Licence en orthophonie",
-            List.of("Articulation", "Problèmes de lecture", "Bilinguisme"), List.of("Arabe", "Français"),
+            List.of("Articulation", "Problèmes de lecture"), List.of("Arabe", "Français"),
             "Je travaille surtout avec des enfants qui parlent arabe et français. J'avance par le jeu, et je donne aux parents un petit exercice à faire à la maison.")),
         fiche("o2", KARIM, "orthophoniste2", new ProfilOrthophoniste("Sousse", 2019, "Licence en orthophonie",
             List.of("Retard de langage", "Bégaiement"), List.of("Arabe", "Français"),
             "J'accompagne les enfants qui parlent peu ou qui bégaient, avec un point régulier avec la famille.")),
         fiche("o3", "Dr. Sonia Mejri", "sans compte 3", new ProfilOrthophoniste("Sfax", 2006, "Master en sciences du langage",
-            List.of("Articulation", "Surdité"), List.of("Arabe", "Français", "Anglais"),
+            List.of("Articulation"), List.of("Arabe", "Français", "Anglais"),
             "Spécialisée dans le suivi des enfants sourds ou malentendants.")),
         fiche("o4", "Dr. Hatem Jlassi", "sans compte 4", new ProfilOrthophoniste("Bizerte", 2024, "Licence en orthophonie",
-            List.of("Articulation", "Autisme"), List.of("Arabe", "Français"),
+            List.of("Articulation"), List.of("Arabe", "Français"),
             "Jeune praticien, j'ai des rendez-vous disponibles le soir et le samedi."))));
 
     private static Fiche fiche(String id, String nom, String compte, ProfilOrthophoniste profil) {
@@ -74,7 +79,7 @@ public class PatientDemo implements PatientService {
     }
 
     /** Ce qui est gardé dans la base : les dossiers et le dernier numéro de patient donné. */
-    private record Etat(List<Dossier> dossiers, int dernierNumero) implements Serializable {
+    private record Etat(List<Dossier> dossiers, int dernierNumero, List<PaiementPlus> paiements) implements Serializable {
     }
 
     private static final String CLE = "patients";
@@ -82,8 +87,11 @@ public class PatientDemo implements PatientService {
     /** null si la base de données n'est pas utilisée (nutq.comptes.base=false) : tout reste en mémoire. */
     private final OrthophonistesEnBase base;
     private final Sauvegardes sauvegardes;
+    private final TarifPlus tarif;
+    private List<PaiementPlus> paiements = List.of();
 
-    public PatientDemo(ObjectProvider<OrthophonistesEnBase> base, ObjectProvider<Sauvegardes> sauvegardes) {
+    public PatientDemo(ObjectProvider<OrthophonistesEnBase> base, ObjectProvider<Sauvegardes> sauvegardes, TarifPlus tarif, Environment environnement) {
+        this.tarif = tarif;
         this.base = base.getIfAvailable();
         if (this.base != null) {
             fiches.forEach(f -> this.base.ajouterSiAbsente(new OrthophonistesEnBase.Fiche(f.orthophoniste(), f.compte())));
@@ -97,17 +105,44 @@ public class PatientDemo implements PatientService {
                 dossiers.clear();
                 dossiers.addAll(garde.get().dossiers());
                 dernierNumero = garde.get().dernierNumero();
-            } else {
-                garderDossiers();
+                if (garde.get().paiements() != null) {
+                    paiements = garde.get().paiements();
+                }
             }
+            if (migrerCodesEnfant(DemonstrationLocale.comptesActifs(environnement)) || garde.isEmpty()) {
+                garderDossiers(dossiers, paiements);
+            }
+        } else {
+            migrerCodesEnfant(DemonstrationLocale.comptesActifs(environnement));
         }
     }
 
     /** Appelé après chaque changement des dossiers, sous le verrou de l'objet. */
-    private void garderDossiers() {
+    private void garderDossiers(List<Dossier> nouveauxDossiers, List<PaiementPlus> nouveauxPaiements) {
         if (sauvegardes != null) {
-            sauvegardes.ecrire(CLE, new Etat(new ArrayList<>(dossiers), dernierNumero));
+            sauvegardes.ecrire(CLE, new Etat(nouveauxDossiers, dernierNumero, nouveauxPaiements));
         }
+    }
+
+    private PaiementPlus paiementPour(Patient patient, String cabinet) {
+        if (cabinet.isEmpty() || !tarif.disponible()) {
+            return null;
+        }
+        return PaiementPlus.confirmer(patient, cabinet, tarif.montantMillimes());
+    }
+
+    /** L'invitation et l'origine de la formule sont publiées ensemble après l'écriture en base. */
+    private void modifierDossiers(Consumer<List<Dossier>> modifier, PaiementPlus paiement) {
+        List<Dossier> nouveauxDossiers = new ArrayList<>(dossiers);
+        modifier.accept(nouveauxDossiers);
+        List<PaiementPlus> historique = paiements;
+        if (paiement != null) {
+            historique = new ArrayList<>(paiements);
+            historique.add(paiement);
+        }
+        garderDossiers(nouveauxDossiers, historique);
+        dossiers = nouveauxDossiers;
+        paiements = historique;
     }
 
     private void garder(Fiche fiche) {
@@ -118,7 +153,7 @@ public class PatientDemo implements PatientService {
 
     private final SecureRandom hasard = new SecureRandom();
     private int dernierNumero = 4;
-    private final List<Dossier> dossiers = new ArrayList<>(List.of(
+    private List<Dossier> dossiers = new ArrayList<>(List.of(
         new Dossier(YOUSSEF, "parent", "orthophoniste"),
         new Dossier(LINA, "parent2", "orthophoniste"),
         new Dossier(ADAM, "parent2", "orthophoniste"),
@@ -130,6 +165,21 @@ public class PatientDemo implements PatientService {
             .filter(d -> compte.identifiant().equals(compte.role() == Compte.Role.PARENT ? d.parent() : d.orthophoniste()))
             .map(Dossier::patient)
             .toList();
+    }
+
+    @Override
+    public synchronized List<PaiementPlus> paiementsDe(Compte orthophoniste) {
+        if (orthophoniste.role() != Compte.Role.ORTHOPHONISTE) {
+            return List.of();
+        }
+        List<PaiementPlus> historique = new ArrayList<>();
+        for (PaiementPlus paiement : paiements) {
+            if (paiement.compteOrthophoniste().equals(orthophoniste.identifiant())) {
+                historique.add(paiement);
+            }
+        }
+        Collections.reverse(historique);
+        return List.copyOf(historique);
     }
 
     @Override
@@ -183,9 +233,10 @@ public class PatientDemo implements PatientService {
     @Override
     public synchronized Patient inscrire(Compte parent, Inscription i) {
         refuserDoublon(parent, i.prenom(), i.naissance(), " est déjà inscrit.");
-        Patient patient = creer(i);
-        dossiers.add(new Dossier(patient, parent.identifiant(), i.orthophonisteId().isEmpty() ? "" : ficheDe(i.orthophonisteId()).compte()));
-        garderDossiers();
+        Patient patient = creer(i, i.orthophonisteId().isEmpty() ? null : Patient.OriginePlus.PLATEFORME);
+        String cabinet = i.orthophonisteId().isEmpty() ? "" : ficheDe(i.orthophonisteId()).compte();
+        PaiementPlus paiement = paiementPour(patient, cabinet);
+        modifierDossiers(liste -> liste.add(new Dossier(patient, parent.identifiant(), cabinet)), paiement);
         return patient;
     }
 
@@ -197,18 +248,17 @@ public class PatientDemo implements PatientService {
             .orElseThrow(() -> new IllegalArgumentException("Cet enfant est déjà suivi par un orthophoniste."));
         Patient p = dossier.patient();
         Fiche fiche = ficheDe(orthophonisteId);
-        Patient suivi = new Patient(p.id(), p.identifiant(), p.prenom(), p.nom(), p.naissance(), fiche.orthophoniste().nom());
-        dossiers.set(dossiers.indexOf(dossier), new Dossier(suivi, dossier.parent(), fiche.compte()));
-        garderDossiers();
+        Patient suivi = p.activerPlus(fiche.orthophoniste().nom(), Patient.OriginePlus.PLATEFORME);
+        modifierDossiers(liste -> liste.set(liste.indexOf(dossier), new Dossier(suivi, dossier.parent(), fiche.compte())),
+            paiementPour(suivi, fiche.compte()));
         return suivi;
     }
 
     @Override
     public synchronized Patient ajouter(Compte orthophoniste, Inscription i) {
         refuserDoublon(orthophoniste, i.prenom(), i.naissance(), " est déjà dans votre liste.");
-        Patient patient = creer(i);
-        dossiers.add(new Dossier(patient, "", orthophoniste.identifiant(), nouveauCode()));
-        garderDossiers();
+        Patient patient = creer(i, null);
+        modifierDossiers(liste -> liste.add(new Dossier(patient, "", orthophoniste.identifiant(), nouveauCode())), null);
         return patient;
     }
 
@@ -218,7 +268,11 @@ public class PatientDemo implements PatientService {
     }
 
     @Override
-    public synchronized Patient rejoindre(Compte parent, String code, LocalDate naissance) {
+    public synchronized Patient previsualiserInvitation(Compte parent, String code, LocalDate naissance) {
+        return invitation(parent, code, naissance).patient();
+    }
+
+    private Dossier invitation(Compte parent, String code, LocalDate naissance) {
         String propre = code.toUpperCase().replaceAll("[^A-Z0-9]", "");
         Dossier dossier = dossiers.stream()
             .filter(d -> d.code() != null && d.code().replace("-", "").equals(propre) && d.patient().naissance().equals(naissance))
@@ -226,17 +280,23 @@ public class PatientDemo implements PatientService {
             .orElseThrow(() -> new IllegalArgumentException("Le code et la date de naissance ne correspondent pas. Vérifiez les deux."));
         Patient patient = dossier.patient();
         refuserDoublon(parent, patient.prenom(), naissance, " est déjà inscrit sur votre compte.");
-        dossiers.set(dossiers.indexOf(dossier), new Dossier(patient, parent.identifiant(), dossier.orthophoniste()));
-        garderDossiers();
+        return dossier;
+    }
+
+    @Override
+    public synchronized Patient rejoindre(Compte parent, String code, LocalDate naissance) {
+        Dossier dossier = invitation(parent, code, naissance);
+        Patient patient = dossier.patient().activerPlus(dossier.patient().orthophoniste(), Patient.OriginePlus.CABINET);
+        modifierDossiers(liste -> liste.set(liste.indexOf(dossier), new Dossier(patient, parent.identifiant(), dossier.orthophoniste())),
+            paiementPour(patient, dossier.orthophoniste()));
         return patient;
     }
 
     @Override
     public synchronized void annulerAjout(Compte orthophoniste, String patientId) {
-        if (dossiers.removeIf(d -> d.patient().id().equals(patientId) && d.code() != null
-            && d.orthophoniste().equals(orthophoniste.identifiant()))) {
-            garderDossiers();
-        }
+        dossiers.stream().filter(d -> d.patient().id().equals(patientId) && d.code() != null
+            && d.orthophoniste().equals(orthophoniste.identifiant())).findFirst()
+            .ifPresent(d -> modifierDossiers(liste -> liste.remove(d), null));
     }
 
     private void refuserDoublon(Compte compte, String prenom, LocalDate naissance, String message) {
@@ -245,17 +305,36 @@ public class PatientDemo implements PatientService {
         }
     }
 
-    private Patient creer(Inscription i) {
+    private Patient creer(Inscription i, Patient.OriginePlus origine) {
         String orthophoniste = i.orthophonisteId().isEmpty() ? "" : ficheDe(i.orthophonisteId()).orthophoniste().nom();
-        return new Patient("p" + ++dernierNumero, nouvelIdentifiant(i.prenom()), i.prenom(), i.nom(), i.naissance(), orthophoniste);
+        return new Patient("p" + ++dernierNumero, nouvelIdentifiant(), i.prenom(), i.nom(), i.naissance(), orthophoniste, origine);
     }
 
-    /** Prénom sans accent suivi de quatre chiffres, par exemple lina-5308. Un prénom en arabe donne enfant-5308. */
-    private String nouvelIdentifiant(String prenom) {
-        String base = Normalizer.normalize(prenom, Normalizer.Form.NFD).toLowerCase().replaceAll("[^a-z]", "");
+    /** Remplace les anciens codes à quatre chiffres en gardant les dossiers, séances et accords. */
+    private boolean migrerCodesEnfant(boolean demonstration) {
+        boolean modifie = false;
+        for (int i = 0; i < dossiers.size(); i++) {
+            Dossier dossier = dossiers.get(i);
+            Patient patient = dossier.patient();
+            if (!patient.identifiant().matches("[a-z]+-[0-9]{4}")) {
+                continue;
+            }
+            if (demonstration && List.of(YOUSSEF, LINA, ADAM, NOUR).stream()
+                    .anyMatch(exemple -> exemple.id().equals(patient.id()) && exemple.identifiant().equals(patient.identifiant()))) {
+                continue;
+            }
+            Patient renouvele = new Patient(patient.id(), nouvelIdentifiant(), patient.prenom(), patient.nom(),
+                patient.naissance(), patient.orthophoniste(), patient.originePlus());
+            dossiers.set(i, new Dossier(renouvele, dossier.parent(), dossier.orthophoniste(), dossier.code()));
+            modifie = true;
+        }
+        return modifie;
+    }
+
+    private String nouvelIdentifiant() {
         String identifiant;
         do {
-            identifiant = (base.isEmpty() ? "enfant" : base) + "-" + (1000 + hasard.nextInt(9000));
+            identifiant = codeAleatoire(12);
         } while (identifiantPris(identifiant));
         return identifiant;
     }
@@ -267,9 +346,16 @@ public class PatientDemo implements PatientService {
 
     /** Huit signes au hasard, par exemple 7K4P-92XM. */
     private String nouveauCode() {
+        return codeAleatoire(8);
+    }
+
+    private String codeAleatoire(int longueur) {
         StringBuilder code = new StringBuilder();
-        for (int i = 0; i < 8; i++) {
-            code.append(i == 4 ? "-" : "").append(SIGNES_CODE.charAt(hasard.nextInt(SIGNES_CODE.length())));
+        for (int i = 0; i < longueur; i++) {
+            if (i > 0 && i % 4 == 0) {
+                code.append('-');
+            }
+            code.append(SIGNES_CODE.charAt(hasard.nextInt(SIGNES_CODE.length())));
         }
         return code.toString();
     }

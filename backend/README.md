@@ -17,7 +17,7 @@ backend/
 │   ├── modeles.py          schémas JSON échangés avec le frontend
 │   ├── moteur.py           audio + mots attendus -> résultat détaillé (utilisé par les routes)
 │   ├── retour.py           ce que voit l'enfant, comme app.py : message, mot en couleurs, fautes, conseil, vidéo
-│   ├── parcours.py         niveaux 1 syllabes, 2 mots, 3 phrases ; la syllabe difficile avant chaque mot
+│   ├── parcours.py         exercices du lexique par niveau (syllabes, mots, puis les deux phrases du son)
 │   └── routes/
 │       ├── analyse.py      /sante, /analyser
 │       ├── exercices.py    /parcours, /parcours/sons, /syllabes, /lexique, /voix, /videos-youtube/suggestion

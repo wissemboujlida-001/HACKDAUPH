@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Mes paiements')}"></head>
+<body class="adulte">
+    <header th:replace="~{fragments/adulte :: barre('orthophoniste', 'paiements')}"></header>
+    <main class="page">
+        <div>
+            <h1>Mes paiements</h1>
+            <p class="mt-1">Votre part de chaque abonnement Nutq Plus est de 85 % avec un code du cabinet et de 60 % si le parent vous choisit sur Nutq.</p>
+            <p th:unless="${@tarifPlus.disponible()}" class="mt-1" th:text="${@tarifPlus.affichage()}">Formule payante</p>
+            <p th:if="${!paiements.isEmpty() or @tarifPlus.disponible()}" class="discret mt-1">Les paiements et les gains affichés sont simulés.</p>
+        </div>
+        <div class="chiffres" th:if="${!paiements.isEmpty() or @tarifPlus.disponible()}">
+            <div>Vos gains cumulés<b th:text="${@tarifPlus.formater(totalGains)}"></b></div>
+            <div>Montant total des abonnements<b th:text="${@tarifPlus.formater(totalAbonnements)}"></b></div>
+            <div>Nombre de paiements<b th:text="${paiements.size()}">0</b></div>
+        </div>
+        <section class="bloc">
+            <h2>Historique des paiements</h2>
+            <p th:if="${paiements.isEmpty()}" class="mt-3">Aucun paiement enregistré.</p>
+            <div th:unless="${paiements.isEmpty()}" class="mt-3 overflow-x-auto">
+                <table class="tableau">
+                    <caption class="sr-only">Répartition des paiements, du plus récent au plus ancien</caption>
+                    <thead><tr>
+                        <th scope="col">Date</th><th scope="col">Patient</th><th scope="col">Origine</th>
+                        <th scope="col">Abonnement</th><th scope="col">Votre taux</th><th scope="col">Votre gain</th><th scope="col">Part de Nutq</th>
+                    </tr></thead>
+                    <tbody><tr th:each="p : ${paiements}">
+                        <td th:text="${#temporals.format(p.date, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td><bdi th:text="${p.nomPatient}"></bdi></td>
+                        <td th:text="${p.origine.name() == 'CABINET'} ? 'Code du cabinet' : 'Choix sur Nutq'"></td>
+                        <td class="whitespace-nowrap" th:text="${@tarifPlus.formater(p.montantMillimes)}"></td>
+                        <td class="whitespace-nowrap" th:text="|${p.taux} %|"></td>
+                        <td class="whitespace-nowrap"><strong th:text="${@tarifPlus.formater(p.gainMillimes)}"></strong></td>
+                        <td class="whitespace-nowrap" th:text="${@tarifPlus.formater(p.partNutqMillimes)}"></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+    <footer th:replace="~{fragments/layout :: pied}"></footer>
+</body>
+</html>

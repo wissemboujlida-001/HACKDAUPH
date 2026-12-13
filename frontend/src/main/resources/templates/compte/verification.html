@@ -9,29 +9,26 @@
 
         <div class="porte-form champs">
             <div>
-                <p class="discret mb-1">Dernière étape</p>
                 <h1>Vérifiez votre compte</h1>
-                <p class="mt-1">Nous avons envoyé un code à 6 chiffres à <strong th:text="${contact}">s***@exemple.tn</strong>.
-                    Il est valable <span th:text="${validite}">15</span> minutes.</p>
+                <p class="mt-1"><span th:text="${sms} ? 'Numéro à vérifier' : 'Adresse à vérifier'">Adresse à vérifier</span> · <strong th:text="${contact}">s***@exemple.tn</strong></p>
             </div>
 
-            <p th:if="${pasEncoreVerifie}" role="status" class="avis-msg attention">Votre compte n'est pas encore vérifié : un nouveau code vient de partir.</p>
+            <p th:if="${modeDemo and codeDemonstration != null}" role="status" class="avis-msg attention">
+                Démonstration locale. Code de test <strong id="code-demonstration" class="text-lg" th:text="${codeDemonstration}"></strong></p>
+            <p th:if="${envoye != null and !modeDemo}" role="status" class="ok"
+               th:text="${sms} ? 'Le code est parti par SMS.' : 'Le code est parti par e-mail. Pensez à vérifier les courriers indésirables.'"></p>
+            <p th:if="${codeEnCours}" class="discret">Le dernier code est valable <span th:text="${validite}">15</span> minutes à compter de son émission.</p>
+            <p th:if="${!codeEnCours and erreurCode == null}" class="discret">Demandez un code pour continuer.</p>
+            <p th:if="${erreurCode}" id="erreur-code" role="alert" class="erreur" th:text="${erreurCode}">Erreur</p>
 
-            <!-- Aucun envoi configuré sur ce serveur : le code est montré ici, pour la démonstration seulement -->
-            <p th:if="${codeDemonstration}" role="status" class="avis-msg attention">
-                <span><strong>Démonstration :</strong> l'envoi d'e-mails et de SMS n'est pas configuré sur ce serveur.
-                    Votre code : <strong id="code-demonstration" class="text-lg" th:text="${codeDemonstration}">123456</strong></span></p>
-            <p th:if="${envoye != null and codeDemonstration == null}" role="status" class="ok">Le code est parti. Pensez à regarder dans les courriers indésirables.</p>
-
-            <form th:action="@{/inscription/verification}" method="post" class="champs">
+            <form th:if="${codeEnCours}" th:action="@{/inscription/verification}" method="post" class="champs">
                 <div>
                     <label for="code" class="nom">Code reçu</label>
                     <input id="code" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7"
                            autofocus class="champ text-2xl tracking-widest" style="max-width: 12rem" placeholder="123456"
                            th:aria-describedby="${erreurCode} ? 'erreur-code'">
                 </div>
-                <p th:if="${erreurCode}" id="erreur-code" role="alert" class="erreur" th:text="${erreurCode}">Erreur</p>
-                <button type="submit" class="btn large">Vérifier et ouvrir mon compte</button>
+                <button type="submit" class="btn large">Vérifier le code</button>
             </form>
 
             <form th:action="@{/inscription/verification/renvoi}" method="post" class="border-t pt-5" style="border-color: var(--ligne)">

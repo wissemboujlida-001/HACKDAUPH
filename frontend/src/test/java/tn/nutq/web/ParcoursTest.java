@@ -22,6 +22,7 @@ import tn.nutq.web.model.Orthophoniste;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.ProfilOrthophoniste;
 import tn.nutq.web.model.Reputation;
+import tn.nutq.web.model.Seance;
 import tn.nutq.web.saisie.LecteurInscription;
 import tn.nutq.web.saisie.LecteurProgramme;
 import tn.nutq.web.service.AvisService;
@@ -48,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -85,7 +87,7 @@ class ParcoursTest {
     private static final String LINA = "p2";
     private static final String NOUR = "p4"; // suivi par un autre orthophoniste
 
-    private final MockHttpSession session = new MockHttpSession();
+    private MockHttpSession session = new MockHttpSession();
 
     @BeforeEach
     void youssefEntre() throws Exception {
@@ -99,6 +101,26 @@ class ParcoursTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"entete-nutq\"")));
         }
+    }
+
+    @Test
+    void uneLectureDunAncienOngletNeNotePasLaNouvelleSeance() throws Exception {
+        demarrer("fr");
+        var page = mvc.perform(get("/exercice").session(session)).andReturn().getModelAndView();
+        Seance francaise = (Seance) page.getModel().get("seance");
+        mvc.perform(multipart("/api/analyser-audio").file(new MockMultipartFile("audio", new byte[]{1}))
+                .param("etape", "1").param("seance", francaise.getId()).session(session))
+            .andExpect(status().isOk());
+
+        demarrer("ar");
+        page = mvc.perform(get("/exercice").session(session)).andReturn().getModelAndView();
+        Seance arabe = (Seance) page.getModel().get("seance");
+        mvc.perform(multipart("/api/analyser-audio").file(new MockMultipartFile("audio", new byte[]{1}))
+                .param("etape", "1").param("seance", francaise.getId()).session(session))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/exercice/suite").param("etape", "1").param("seance", francaise.getId()).session(session))
+            .andExpect(redirectedUrl("/enfant"));
+        assertFalse(arabe.isCommencee());
     }
 
     @Test
@@ -184,6 +206,7 @@ class ParcoursTest {
         analyser(1);
         connecter("orthophoniste", motDePasseOrtho);
         donner("r", "rou/g(e)\r\n\r\nLe ra(t) rit");
+        entrer("youssef-2741"); // reprendre le jeu après la rotation de la session adulte
         mvc.perform(get("/exercice").session(session)) // la séance en cours ne change pas
             .andExpect(content().string(containsString("data-mot=\"chat\"")));
 
@@ -285,13 +308,21 @@ class ParcoursTest {
         int deLina = suivi.feedbacks(LINA).size();
 
         // Deux enfants jouent à tour de rôle : chacun retrouve sa séance
+        entrer("youssef-2741");
         analyser(1);
+        Seance partieYoussef = (Seance) mvc.perform(get("/exercice").session(session)).andReturn()
+            .getModelAndView().getModel().get("seance");
         mvc.perform(post("/enfant/sortie").session(session));
         mvc.perform(get("/enfant").session(session)).andExpect(redirectedUrl("/enfant/entree"));
         entrer("nour-6475");
-        mvc.perform(get("/exercice").session(session)).andExpect(content().string(containsString("data-mot=\"chat\"")));
+        var pageNour = mvc.perform(get("/exercice").session(session))
+            .andExpect(content().string(containsString("data-mot=\"chat\"")))
+            .andExpect(content().string(not(containsString(partieYoussef.getId())))).andReturn();
+        Seance partieNour = (Seance) pageNour.getModelAndView().getModel().get("seance");
+        assertFalse(partieNour.isCommencee());
         entrer("youssef-2741");
         mvc.perform(get("/enfant").session(session)).andExpect(content().string(containsString("Étape 1, 1 étoiles sur 3")));
+        mvc.perform(get("/exercice").session(session)).andExpect(model().attribute("seance", partieYoussef));
 
         terminer();
         assertEquals(1, suivi.feedbacks(YOUSSEF).size());
@@ -326,6 +357,7 @@ class ParcoursTest {
     void lAppareilSeSouvientDeLEnfant() throws Exception {
         Cookie cookie = entrer("lina-5308").andReturn().getResponse().getCookie("nutq-joueur");
         assertTrue(cookie.isHttpOnly());
+        assertTrue(cookie.getValue().matches("[a-zA-Z0-9_-]{43}"));
 
         // Navigateur rouvert : nouvelle session, même cookie
         mvc.perform(get("/").cookie(cookie))
@@ -338,6 +370,7 @@ class ParcoursTest {
         Cookie efface = mvc.perform(post("/enfant/sortie").cookie(cookie).session(session))
             .andExpect(redirectedUrl("/enfant/entree")).andReturn().getResponse().getCookie("nutq-joueur");
         assertEquals(0, efface.getMaxAge());
+        mvc.perform(get("/enfant").cookie(cookie)).andExpect(redirectedUrl("/enfant/entree"));
         mvc.perform(get("/").session(session)).andExpect(content().string(not(containsString("Continuer avec"))));
     }
 
@@ -392,8 +425,8 @@ class ParcoursTest {
         List<Patient> enfants = patients.patientsDe(parent);
         assertEquals(3, enfants.size());
         Patient zoe = enfants.get(1);
-        assertTrue(zoe.identifiant().matches("zoe-\\d{4}"), zoe.identifiant());
-        assertTrue(enfants.get(2).identifiant().matches("enfant-\\d{4}"));
+        assertTrue(zoe.identifiant().matches("[A-Z2-9]{4}(-[A-Z2-9]{4}){2}"), zoe.identifiant());
+        assertTrue(enfants.get(2).identifiant().matches("[A-Z2-9]{4}(-[A-Z2-9]{4}){2}"));
 
         // Reliée au bon orthophoniste seulement, et elle entre avec son identifiant, même en majuscules
         assertTrue(patients.trouver(new Compte("orthophoniste2", "", Compte.Role.ORTHOPHONISTE), zoe.id()).isPresent());
@@ -405,10 +438,10 @@ class ParcoursTest {
     @Test
     @DirtiesContext
     void unParentCreeSonCompte() throws Exception {
-        String motDePasse = "pour-le-test";
+        String motDePasse = "nuage forêt cuivre tulipe";
         creerCompte("", "sami", motDePasse).andExpect(content().string(containsString("Vérifiez votre nom")));
         creerCompte("Sami", "sa mi", motDePasse).andExpect(content().string(containsString("sans espace")));
-        creerCompte("Sami", "sami", "court").andExpect(content().string(containsString("entre 8 et 64")));
+        creerCompte("Sami", "sami", "court").andExpect(content().string(containsString("entre 15 et 128")));
         creerCompte("Sami", "Orthophoniste", motDePasse)
             .andExpect(content().string(containsString("déjà pris")))
             .andExpect(content().string(not(containsString(motDePasse)))); // jamais renvoyé dans la page
@@ -424,6 +457,7 @@ class ParcoursTest {
         mvc.perform(get("/orthophoniste").session(session)).andExpect(redirectedUrl("/connexion?espace=orthophoniste"));
 
         mvc.perform(post("/deconnexion").session(session));
+        session = new MockHttpSession();
         creerCompte("Autre", "SAMI@exemple.tn", motDePasse).andExpect(content().string(containsString("déjà pris")));
         connecter("sami@exemple.tn", motDePasse);
         mvc.perform(get("/parents").session(session)).andExpect(status().isOk());
@@ -522,7 +556,7 @@ class ParcoursTest {
             .andExpect(content().string(containsString("Relire &lt;doucement&gt;")));
 
         mvc.perform(post("/deconnexion").session(session)).andExpect(redirectedUrl("/"));
-        mvc.perform(get("/parents").session(session)).andExpect(redirectedUrl("/connexion?espace=parent"));
+        mvc.perform(get("/parents")).andExpect(redirectedUrl("/connexion?espace=parent"));
     }
 
     @Test
@@ -637,13 +671,22 @@ class ParcoursTest {
         connecter("parent", motDePasseParent);
         mvc.perform(get("/parents/inscription").session(session)).andExpect(content().string(containsString("Utiliser mon code")));
         mvc.perform(get("/parents/code").session(session)).andExpect(status().isOk());
-        rejoindre("AAAA-AAAA", naissance, true).andExpect(content().string(containsString("ne correspondent pas")));
-        rejoindre(code, "2015-05-05", true).andExpect(content().string(containsString("ne correspondent pas")));
-        rejoindre(code, naissance, false).andExpect(content().string(containsString("Votre accord")));
+        verifierInvitation("AAAA-AAAA", naissance).andExpect(content().string(containsString("ne correspondent pas")))
+            .andExpect(content().string(not(containsString(sami.orthophoniste()))));
+        verifierInvitation(code, "2015-05-05").andExpect(content().string(containsString("ne correspondent pas")));
+        confirmerInvitation(sami.id(), true).andExpect(redirectedUrl("/parents/code"));
+        verifierInvitation(" " + code.toLowerCase().replace("-", " "), naissance)
+            .andExpect(content().string(containsString(sami.orthophoniste())))
+            .andExpect(content().string(containsString("Le paiement est simulé")));
+        confirmerInvitation(YOUSSEF, true).andExpect(redirectedUrl("/parents/code"));
+        confirmerInvitation(sami.id(), false).andExpect(content().string(containsString("Votre accord")));
         assertEquals(1, patients.patientsDe(parent).size());
-        rejoindre(" " + code.toLowerCase().replace("-", " "), naissance, true).andExpect(redirectedUrl("/parents?enfant=" + sami.id()));
+        assertEquals(code, patients.codeParent(sami.id()).orElseThrow());
+        assertTrue(patients.parIdentifiant(sami.identifiant()).isEmpty());
+        confirmerInvitation(sami.id(), true).andExpect(redirectedUrl("/parents?enfant=" + sami.id()));
         assertEquals(List.of(YOUSSEF, sami.id()), patients.patientsDe(parent).stream().map(Patient::id).toList());
-        rejoindre(code, naissance, true).andExpect(content().string(containsString("ne correspondent pas"))); // une seule fois
+        confirmerInvitation(sami.id(), true).andExpect(redirectedUrl("/parents/code"));
+        verifierInvitation(code, naissance).andExpect(content().string(containsString("ne correspondent pas")));
 
         connecter("orthophoniste", motDePasseOrtho);
         mvc.perform(get(fiche).session(session)).andExpect(content().string(containsString(sami.identifiant())));
@@ -663,8 +706,13 @@ class ParcoursTest {
             .param("naissance", naissance).session(session));
     }
 
-    private ResultActions rejoindre(String code, String naissance, boolean accord) throws Exception {
+    private ResultActions verifierInvitation(String code, String naissance) throws Exception {
         return mvc.perform(post("/parents/code").param("code", code).param("naissance", naissance)
+            .session(session));
+    }
+
+    private ResultActions confirmerInvitation(String enfant, boolean accord) throws Exception {
+        return mvc.perform(post("/parents/code/confirmer").param("enfant", enfant)
             .param("accord", String.valueOf(accord)).session(session));
     }
 
@@ -707,7 +755,7 @@ class ParcoursTest {
     @Test
     @DirtiesContext
     void unOrthophonisteCreeSonCompteEtSonProfil() throws Exception {
-        String motDePasse = "pour-le-test";
+        String motDePasse = "nuage forêt cuivre tulipe";
         mvc.perform(get("/inscription").param("espace", "orthophoniste").session(session))
             .andExpect(content().string(containsString("Créer un compte orthophoniste")));
         creerOrthophoniste("Dr. Ines Gharbi", "orthophoniste", motDePasse)
@@ -726,12 +774,12 @@ class ParcoursTest {
         assertEquals(4, patients.orthophonistes().size());
 
         int debut = LocalDate.now().getYear() - 9;
-        publierProfil(debut + 20, "Autisme", "Bonjour").andExpect(content().string(containsString("année de vos débuts")));
-        publierProfil(debut, "Magie", "Bonjour").andExpect(content().string(containsString("au moins une spécialité")));
-        publierProfil(debut, "Autisme", " ").andExpect(content().string(containsString("la présentation")))
+        publierProfil(debut + 20, "Articulation", "Bonjour").andExpect(content().string(containsString("année de vos débuts")));
+        publierProfil(debut, "Autisme", "Bonjour").andExpect(content().string(containsString("au moins une spécialité")));
+        publierProfil(debut, "Articulation", " ").andExpect(content().string(containsString("la présentation")))
             .andExpect(content().string(containsString("value=\"Nabeul\""))); // la saisie est gardée
         assertEquals(4, patients.orthophonistes().size());
-        publierProfil(debut, "Autisme", "Je joue <beaucoup>").andExpect(redirectedUrl("/orthophoniste/profil"));
+        publierProfil(debut, "Articulation", "Je joue <beaucoup>").andExpect(redirectedUrl("/orthophoniste/profil"));
         publierProfil(debut, "Bégaiement", "Je joue <toujours>"); // modifier ne crée pas une deuxième fiche
         assertEquals(5, patients.orthophonistes().size());
         Orthophoniste fiche = patients.orthophonistesDe(ines).get(0);
@@ -767,7 +815,7 @@ class ParcoursTest {
         Compte amel = new Compte("orthophoniste", "", Compte.Role.ORTHOPHONISTE);
         String formule = "/parents/inscription/formule";
         mvc.perform(get("/")).andExpect(content().string(containsString("Formule gratuite")))
-            .andExpect(content().string(containsString("Tarif à définir")));
+            .andExpect(content().string(containsString("12,350 DT")));
         connecter("parent", motDePasseParent);
         mvc.perform(get(formule).session(session)).andExpect(redirectedUrl("/parents/inscription")); // pas encore d'enfant
         mvc.perform(post(formule).param("accord", "true").session(session)).andExpect(redirectedUrl("/parents/inscription"));

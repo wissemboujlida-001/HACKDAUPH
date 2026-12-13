@@ -6,6 +6,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tn.nutq.web.compte.CourrielVerification;
+import tn.nutq.web.compte.SmsTransactionnel;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -16,7 +19,6 @@ import java.util.regex.Pattern;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,12 +35,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CompteTest {
 
     private static final Pattern CODE = Pattern.compile("id=\"code-demonstration\"[^>]*>(\\d{6})<");
-    private static final String MOT_DE_PASSE = "UnBonMotDePasse!";
+    private static final String MOT_DE_PASSE = "nuage forêt cuivre tulipe";
 
     @Autowired
     private MockMvc mvc;
     @Autowired
     private JdbcClient base;
+    @MockitoBean private CourrielVerification courrielLocal;
+    @MockitoBean private SmsTransactionnel smsLocal;
 
     @Test
     void unParentCreeSonCompteEtLeVerifieAvecLeCodeEnvoyeParEmail() throws Exception {
@@ -55,8 +59,9 @@ class CompteTest {
 
         // Le mot de passe et le code ne sont jamais en clair dans la base
         String enregistre = base.sql("SELECT mot_de_passe FROM compte WHERE identifiant = 'sami@exemple.tn'").query(String.class).single();
-        assertTrue(enregistre.startsWith("pbkdf2$") && !enregistre.contains(MOT_DE_PASSE));
-        assertFalse(base.sql("SELECT code FROM compte WHERE identifiant = 'sami@exemple.tn'").query(String.class).single().contains(code));
+        assertTrue(enregistre.startsWith("pbkdf2-nfc$600000$") && !enregistre.contains(MOT_DE_PASSE));
+        assertTrue(base.sql("SELECT code FROM compte WHERE identifiant = 'sami@exemple.tn'").query(String.class).single()
+            .startsWith("pbkdf2-nfc$"));
 
         // Pas encore vérifié : la connexion renvoie vers le code, l'espace parents reste fermé
         MockHttpSession autre = new MockHttpSession();
@@ -123,6 +128,22 @@ class CompteTest {
         mvc.perform(post("/inscription/verification").param("code", "123456")).andExpect(redirectedUrl("/connexion"));
         mvc.perform(get("/connexion")).andExpect(content().string(containsString("Identifiant, e-mail ou téléphone")))
             .andExpect(content().string(not(containsString("code-demonstration"))));
+    }
+
+    @Test
+    void leQuotaHoraireEstConserveQuandLeParentReprendLaVerification() throws Exception {
+        var session = new MockHttpSession();
+        String adresse = "renvois@example.test";
+        creer(session, "Parent Essai", adresse).andExpect(redirectedUrl("/inscription/verification"));
+        String dernier = code(page(session));
+        base.sql("UPDATE compte SET nombre_envois=5, code_envoye=DATEADD('MINUTE', -1, CURRENT_TIMESTAMP) WHERE identifiant=?")
+            .param(adresse).update();
+        var reprise = new MockHttpSession();
+        connecter(reprise, adresse, MOT_DE_PASSE).andExpect(redirectedUrl("/inscription/verification"));
+        mvc.perform(post("/inscription/verification/renvoi").session(reprise));
+        assertTrue(page(reprise).contains("cinq codes en une heure"));
+        mvc.perform(post("/inscription/verification").param("code", dernier).session(reprise))
+            .andExpect(redirectedUrl("/parents/inscription"));
     }
 
     private ResultActions creer(MockHttpSession session, String nom, String identifiant) throws Exception {

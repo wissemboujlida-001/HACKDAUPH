@@ -36,6 +36,7 @@ import tn.nutq.web.service.ProgressionService;
 import tn.nutq.web.service.PropositionService;
 import tn.nutq.web.service.SuiviService;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -43,6 +44,9 @@ import java.util.stream.Collectors;
 /** Espace parents : chaque parent ne voit que ses enfants. Le rôle est contrôlé par AccesEspaces. */
 @Controller
 public class ParentController {
+
+    private static final String INVITATION = "invitationCabinet";
+    private record Invitation(String parent, String code, LocalDate naissance, String patientId) { }
 
     /** Formule gratuite : langue et son que le parent peut demander à l'IA. */
     private static final List<String> SONS = List.of("fr-ch", "fr-s", "fr-r", "ar-ش", "ar-س");
@@ -321,10 +325,10 @@ public class ParentController {
         String langue = choix.substring(0, 2);
         String son = choix.substring(3);
         Parcours p = parcours.getIfAvailable();
-        if (p != null && p.choixDesParents().contains(choix)) {
+        if (p != null) {
             // Moteur IA branché : l'enfant commence ce son au niveau 1, puis monte de niveau en réussissant
             p.choisirSon(enfant.id(), langue, son);
-            messages.addFlashAttribute("seancePrete", true);
+            messages.addFlashAttribute(p.programme(enfant.id(), langue).isPresent() ? "seancePrete" : "parcoursIndisponible", true);
             return "redirect:/parents?enfant=" + enfant.id() + "#seance";
         }
         List<String> lignes = new ArrayList<>(propositions.proposer(langue, son, "mots"));
@@ -350,12 +354,7 @@ public class ParentController {
         if (!enfant.isSuivi()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND); // fait partie de Nutq Plus
         }
-        if (accord) {
-            accords.donner(enfant.id());
-        } else {
-            accords.retirer(enfant.id());
-            videos.supprimer(enfant.id());
-        }
+        videos.consentement(enfant.id(), accord);
         messages.addFlashAttribute("accordVideoChange", true);
         return "redirect:/parents?enfant=" + enfant.id() + "#video-bouche";
     }
@@ -363,8 +362,7 @@ public class ParentController {
     /** Sons que le parent peut choisir : ceux du moteur IA s'il est branché. */
     private List<String> sons() {
         Parcours p = parcours.getIfAvailable();
-        List<String> duMoteur = p == null ? List.of() : p.choixDesParents();
-        return duMoteur.isEmpty() ? SONS : duMoteur;
+        return p == null ? SONS : p.choixDesParents();
     }
 
     /** L'orthophoniste a déjà créé la fiche : le parent la rejoint avec le code reçu au cabinet. */
@@ -374,19 +372,42 @@ public class ParentController {
     }
 
     @PostMapping("/parents/code")
-    public String rejoindre(@RequestParam("code") String code,
-                            @RequestParam("naissance") String naissance,
-                            @RequestParam(name = "accord", defaultValue = "false") boolean accord,
-                            @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
-                            Model model, RedirectAttributes messages) {
+    public String verifierInvitation(@RequestParam("code") String code, @RequestParam("naissance") String naissance,
+                                     @SessionAttribute(AccesEspaces.COMPTE) Compte compte, HttpSession session, Model model) {
+        session.removeAttribute(INVITATION);
         try {
-            LecteurInscription.verifierAccord(accord);
-            Patient enfant = patients.rejoindre(compte, code, LecteurInscription.lireDate(naissance));
-            messages.addFlashAttribute("inscrit", true);
-            messages.addAttribute("enfant", enfant.id());
-            return "redirect:/parents";
+            LocalDate date = LecteurInscription.lireDate(naissance);
+            Patient enfant = patients.previsualiserInvitation(compte, code, date);
+            session.setAttribute(INVITATION, new Invitation(compte.identifiant(), code, date, enfant.id()));
+            model.addAttribute("enfant", enfant);
+            return "parents/invitation-plus";
         } catch (IllegalArgumentException e) {
-            model.addAttribute("erreur", e.getMessage()); // la page réaffiche la saisie
+            model.addAttribute("erreur", e.getMessage());
+            return formulaireCode();
+        }
+    }
+
+    @PostMapping("/parents/code/confirmer")
+    public String confirmerInvitation(@RequestParam("enfant") String enfantId,
+                                      @RequestParam(name = "accord", defaultValue = "false") boolean accord,
+                                      @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
+                                      HttpSession session, Model model, RedirectAttributes messages) {
+        if (!(session.getAttribute(INVITATION) instanceof Invitation invitation)
+                || !invitation.parent().equals(compte.identifiant()) || !invitation.patientId().equals(enfantId)) {
+            return "redirect:/parents/code";
+        }
+        try {
+            if (!accord) {
+                model.addAttribute("enfant", patients.previsualiserInvitation(compte, invitation.code(), invitation.naissance()));
+                model.addAttribute("erreur", "Votre accord est nécessaire pour activer le suivi.");
+                return "parents/invitation-plus";
+            }
+            Patient enfant = patients.rejoindre(compte, invitation.code(), invitation.naissance());
+            session.removeAttribute(INVITATION);
+            return terminer(enfant, session, messages);
+        } catch (IllegalArgumentException e) {
+            session.removeAttribute(INVITATION);
+            model.addAttribute("erreur", e.getMessage());
             return formulaireCode();
         }
     }

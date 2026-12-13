@@ -7,6 +7,7 @@ import tn.nutq.web.model.Compte;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -23,7 +24,8 @@ public class ComptesEnBase {
     /** Une ligne de la table. Le mot de passe et le code ne sont que des empreintes. */
     public record Ligne(long id, String identifiant, String cle, String nom, Compte.Role role, String motDePasse,
                         String contact, TypeContact typeContact, boolean verifie, String code,
-                        LocalDateTime codeExpire, int codeEssais, LocalDateTime codeEnvoye) {
+                        LocalDateTime codeExpire, int codeEssais, LocalDateTime codeEnvoye, boolean codeDemo,
+                        LocalDateTime debutEnvois, int nombreEnvois) {
 
         public Compte compte() {
             return new Compte(cle, nom, role);
@@ -51,16 +53,30 @@ public class ComptesEnBase {
                 code_envoye  TIMESTAMP,
                 cree_le      TIMESTAMP    NOT NULL
             )""").update();
+        base.sql("ALTER TABLE compte ADD COLUMN IF NOT EXISTS code_demo BOOLEAN NOT NULL DEFAULT TRUE").update();
+        base.sql("ALTER TABLE compte ADD COLUMN IF NOT EXISTS debut_envois TIMESTAMP").update();
+        base.sql("ALTER TABLE compte ADD COLUMN IF NOT EXISTS nombre_envois INT NOT NULL DEFAULT 0").update();
     }
 
-    /** Sans tenir compte des majuscules. */
+    /** Une ancienne saisie exacte garde son compte même si plusieurs anciennes formes se ressemblent. */
     public Optional<Ligne> parIdentifiant(String identifiant) {
-        return base.sql("SELECT * FROM compte WHERE LOWER(identifiant) = LOWER(:i)").param("i", identifiant)
+        Optional<Ligne> exact = base.sql("SELECT * FROM compte WHERE LOWER(identifiant) = LOWER(:i)").param("i", identifiant)
             .query(ComptesEnBase::lire).optional();
+        if (exact.isPresent()) return exact;
+        return ContactTelephone.international(identifiant).flatMap(numero -> {
+            List<Ligne> comptes = base.sql("SELECT * FROM compte WHERE identifiant IN (:formes)")
+                .param("formes", ContactTelephone.anciennesFormes(numero)).query(ComptesEnBase::lire).list();
+            return comptes.size() == 1 ? Optional.of(comptes.get(0)) : Optional.empty();
+        });
     }
 
     /** Vrai si cet identifiant sert déjà à se connecter ou à relier des patients. */
     public boolean pris(String identifiant) {
+        Optional<String> numero = ContactTelephone.international(identifiant);
+        if (numero.isPresent()) {
+            return base.sql("SELECT COUNT(*) FROM compte WHERE identifiant IN (:formes) OR cle IN (:formes)")
+                .param("formes", ContactTelephone.anciennesFormes(numero.get())).query(Integer.class).single() > 0;
+        }
         return base.sql("SELECT COUNT(*) FROM compte WHERE LOWER(identifiant) = LOWER(:i) OR LOWER(cle) = LOWER(:i)")
             .param("i", identifiant).query(Integer.class).single() > 0;
     }
@@ -88,9 +104,22 @@ public class ComptesEnBase {
         }
     }
 
-    public void nouveauCode(long id, String empreinte, LocalDateTime expire, LocalDateTime envoye) {
-        base.sql("UPDATE compte SET code = :e, code_expire = :x, code_essais = 0, code_envoye = :s WHERE id = :id")
-            .param("e", empreinte).param("x", expire).param("s", envoye).param("id", id).update();
+    public void moderniserEmpreinte(long id, String precedente, String nouvelle) {
+        base.sql("UPDATE compte SET mot_de_passe = :n WHERE id = :id AND mot_de_passe = :p")
+            .param("id", id).param("p", precedente).param("n", nouvelle).update();
+    }
+
+    public Ligne verrouillerContact(long id) {
+        return base.sql("SELECT * FROM compte WHERE id = ? FOR UPDATE").param(id).query(ComptesEnBase::lire).single();
+    }
+
+    public void nouveauCode(long id, String empreinte, LocalDateTime expire, LocalDateTime envoye,
+                            boolean demo, LocalDateTime debutEnvois, int nombreEnvois) {
+        base.sql("""
+            UPDATE compte SET code = :e, code_expire = :x, code_essais = 0, code_envoye = :s,
+                code_demo = :demo, debut_envois = :debut, nombre_envois = :nombre WHERE id = :id""")
+            .param("e", empreinte).param("x", expire).param("s", envoye).param("demo", demo)
+            .param("debut", debutEnvois).param("nombre", nombreEnvois).param("id", id).update();
     }
 
     public void essaiRate(long id) {
@@ -108,6 +137,7 @@ public class ComptesEnBase {
             Compte.Role.valueOf(rs.getString("role")), rs.getString("mot_de_passe"), rs.getString("contact"),
             type == null ? null : TypeContact.valueOf(type), rs.getBoolean("verifie"), rs.getString("code"),
             rs.getObject("code_expire", LocalDateTime.class), rs.getInt("code_essais"),
-            rs.getObject("code_envoye", LocalDateTime.class));
+            rs.getObject("code_envoye", LocalDateTime.class), rs.getBoolean("code_demo"),
+            rs.getObject("debut_envois", LocalDateTime.class), rs.getInt("nombre_envois"));
     }
 }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(|Étape ${etape}|)}"></head>
-<body class="min-h-screen flex flex-col justify-between text-slate-800" th:data-lang="${seance.langue}" th:data-etape="${etape}" th:data-filmer="${filmer}">
+<body class="min-h-screen flex flex-col justify-between text-slate-800" th:data-lang="${seance.langue}" th:data-etape="${etape}" th:data-seance="${seance.id}" th:data-filmer="${filmer}">
 
     <header th:replace="~{fragments/layout :: entete(~{::progression}, 'carte')}"></header>
 
@@ -37,7 +37,6 @@
                 <button type="button"
                         th:each="mot : ${mots}" 
                         th:data-mot="${mot.complet}"
-                        onclick="ecouterMot(this)"
                         title="Clique pour écouter ce mot"
                         class="mot-item group relative px-5 py-3 rounded-2xl bg-[#FDFBF7] hover:bg-amber-50 border-2 border-slate-200 hover:border-amber-300 transition-all inline-flex items-baseline cursor-pointer">
                     
@@ -64,13 +63,13 @@
 
             <!-- Commandes : écouter, lire, se réécouter -->
             <div class="flex justify-center items-start gap-5 md:gap-10 mt-6" dir="ltr">
-                <button type="button" onclick="ecouterPhraseComplete()" class="commande">
+                <button type="button" id="btn-ecouter" class="commande">
                     <span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></span>
                     Écouter
                 </button>
 
                 <!-- data-etat : pret, ecoute ou analyse. --volume agrandit l'anneau quand la voix est captée. -->
-                <button type="button" id="btn-record" data-etat="pret" onclick="toggleEnregistrement()" class="commande principale">
+                <button type="button" id="btn-record" data-etat="pret" class="commande principale">
                     <span class="rond">
                         <svg class="icone-pret" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>
                         <svg class="icone-ecoute" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
@@ -79,11 +78,16 @@
                     <span id="record-text" aria-live="polite">Je lis</span>
                 </button>
 
-                <button type="button" id="btn-ma-voix" onclick="ecouterMaVoix()" disabled class="commande">
+                <button type="button" id="btn-ma-voix" disabled class="commande">
                     <span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="5" height="7" rx="2" fill="currentColor"/><rect x="16" y="13" width="5" height="7" rx="2" fill="currentColor"/></svg></span>
                     Ma voix
                 </button>
             </div>
+            <figure th:if="${filmer}" id="relecture-essai" hidden class="mt-4">
+                <figcaption id="titre-relecture" class="mb-2 font-bold">Revoir ma bouche et écouter ma voix</figcaption>
+                <video id="relecture-bouche" aria-labelledby="titre-relecture" controls playsinline
+                       preload="metadata" class="mx-auto w-full max-w-sm rounded-2xl"></video>
+            </figure>
             <p id="voix-message" role="status" class="hidden text-sm text-slate-600 mt-4"></p>
         </div>
 
@@ -109,6 +113,7 @@
                 </div>
 
                 <form th:action="@{/exercice/suite}" method="post">
+                    <input type="hidden" name="seance" th:value="${seance.id}">
                     <input type="hidden" name="etape" th:value="${etape}">
                     <button type="submit" class="btn-jeu whitespace-nowrap" th:text="${derniere} ? 'Ouvrir le coffre' : 'Continuer'">Continuer</button>
                 </form>

@@ -98,7 +98,9 @@ public class OrthophonistesEnBase {
 
     private static Fiche lire(ResultSet r, int ligne) throws SQLException {
         ProfilOrthophoniste profil = new ProfilOrthophoniste(r.getString("ville"), r.getInt("debut"), r.getString("diplome"),
-            liste(r.getString("specialites")).stream().map(s -> s.equals(ANCIEN_NOM_LECTURE) ? "Problèmes de lecture" : s).toList(),
+            liste(r.getString("specialites")).stream()
+                .map(s -> s.equals(ANCIEN_NOM_LECTURE) ? "Problèmes de lecture" : s)
+                .filter(ProfilOrthophoniste.SPECIALITES::contains).distinct().toList(),
             liste(r.getString("langues")), r.getString("presentation"));
         return new Fiche(new Orthophoniste(r.getString("id"), r.getString("nom"), profil, r.getBoolean("verifie")),
             r.getString("compte"));

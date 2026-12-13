@@ -18,9 +18,12 @@ L'**orthophoniste reste dans la boucle** : il suit les progrès et les fautes, r
 | Un orthophoniste, choisi parmi ceux qui correspondent aux critères du parent (langue, difficulté, gouvernorat), classés selon les avis et le diplôme vérifié | — | ✅ |
 | Pour l'orthophoniste : statistiques des fautes par lettre et par mot, vidéos, bilan imprimable, exercices à choisir | — | ✅ |
 
-**Aller droit à la difficulté.** Chaque mot de plusieurs syllabes est précédé de la syllabe qui contient le son
-travaillé : « cha », puis « chapeau » ; « شَ », puis « شَجَرَة ». C'est vrai dans le jeu comme pour les mots choisis par
-l'orthophoniste.
+Pour chaque son, le parcours suit la même progression en français et en arabe. Au niveau 1, l'enfant lit
+une syllabe par exercice. Au niveau 2, il lit un mot entier par exercice. Au niveau 3, il lit les deux phrases
+du lexique pour ce son, une par exercice.
+
+Dans une séance personnalisée par l'orthophoniste, un mot peut être précédé d'une syllabe préparatoire
+si elle garde la même prononciation à la lecture isolée.
 
 **Comment l'IA juge.** Un modèle de reconnaissance des sons (wav2vec2) écoute la voix brute de l'enfant, sans
 réduction de bruit du navigateur, qui déforme les « s » et les « ch ». Le moteur compare ensuite chaque son à la
@@ -51,8 +54,8 @@ backend/ — moteur IA Python (FastAPI)     analyse de la voix, niveaux et sylla
    moteur IA ». Le site s'ouvre sur http://localhost:8080. Java 17 ou plus.
 3. **Vérifier** : http://localhost:8080/etat-moteur doit afficher `"disponible":true`.
 
-Sans moteur, le site marche quand même : les séances prennent des mots de démonstration et l'enfant est prévenu
-que l'écoute de sa voix ne marche pas.
+Si le moteur est arrêté, les exercices déjà chargés ou prescrits restent consultables. Pour un nouveau parcours,
+la carte invite l’enfant à réessayer après le redémarrage du moteur.
 
 **Comptes de démonstration** (créés au premier démarrage) :
 

@@ -67,7 +67,7 @@
                     <div class="actions">
                         <button type="submit" class="btn" th:text="${monAvis == null} ? 'Publier' : 'Modifier mon avis'">Publier</button>
                         <button th:if="${monAvis != null}" type="submit" formnovalidate th:formaction="${adresse} + '/avis/suppression'"
-                                onclick="return confirm('Supprimer votre avis ?')" class="btn danger">Supprimer</button>
+                                data-confirmer="Supprimer votre avis ?" class="btn danger">Supprimer</button>
                     </div>
                 </form>
             </section>

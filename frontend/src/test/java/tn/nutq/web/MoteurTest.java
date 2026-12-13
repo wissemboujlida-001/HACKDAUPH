@@ -46,6 +46,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -511,6 +512,9 @@ class MoteurTest {
         // Le parent retire son accord : les vidéos sont supprimées et la caméra ne s'ouvre plus
         mvc.perform(post("/parents/enfants/" + YOUSSEF + "/video-bouche").param("accord", "false").session(parent));
         assertTrue(videosBouche.etapes(YOUSSEF, seance.id()).isEmpty());
+        videosBouche.enregistrer(YOUSSEF, seance.id(), 1, bouche);
+        assertFalse(Files.exists(videos.resolve(YOUSSEF).resolve(seance.id()).resolve("etape-1.webm")));
+        mvc.perform(get(verification + "/videos/1").session(ortho)).andExpect(status().isNotFound());
         mvc.perform(get("/exercice").session(enfant)).andExpect(content().string(not(containsString("camera-bouche"))));
     }
 

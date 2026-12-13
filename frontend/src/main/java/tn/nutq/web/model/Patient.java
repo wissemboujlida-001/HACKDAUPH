@@ -11,7 +11,18 @@ import java.time.Period;
  * identifiant : donné à l'inscription, l'enfant l'écrit pour entrer dans son espace.
  */
 public record Patient(String id, String identifiant, String prenom, String nom, LocalDate naissance,
-                      String orthophoniste) implements Serializable {
+                      String orthophoniste, OriginePlus originePlus) implements Serializable {
+
+    /** Origine enregistrée à l'activation de Nutq Plus. Absente avant activation et dans les anciennes fiches. */
+    public enum OriginePlus { CABINET, PLATEFORME }
+
+    public Patient(String id, String identifiant, String prenom, String nom, LocalDate naissance, String orthophoniste) {
+        this(id, identifiant, prenom, nom, naissance, orthophoniste, null);
+    }
+
+    public Patient activerPlus(String nomOrthophoniste, OriginePlus origine) {
+        return new Patient(id, identifiant, prenom, nom, naissance, nomOrthophoniste, origine);
+    }
 
     /** Nutq Plus : un orthophoniste suit l'enfant. Sinon, formule gratuite avec l'IA seule. */
     public boolean isSuivi() {

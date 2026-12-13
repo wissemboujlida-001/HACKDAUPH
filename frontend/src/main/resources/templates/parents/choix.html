@@ -8,6 +8,7 @@
         <ol th:unless="${dejaInscrit}" th:replace="~{fragments/adulte :: etapes(3)}"></ol>
         <div>
             <h1>Choisir l'orthophoniste de <bdi th:text="${prenom}">Lina</bdi></h1>
+            <p th:unless="${dejaInscrit}" class="mt-1">Déjà suivi au cabinet ? <a th:href="@{/parents/code}" class="lien">Utiliser le code de mon orthophoniste</a></p>
             <p class="mt-1">Vous voyez seulement les orthophonistes qui correspondent à tous vos critères, classés selon les avis des parents. Aucun orthophoniste ne paie pour être mieux placé.</p>
         </div>
 
@@ -73,14 +74,16 @@
                 </div>
                 <div class="border-y py-3" style="border-color: var(--ligne)">
                     <p th:replace="~{fragments/formules :: prix}">Tarif</p>
-                    <p class="discret">Version de démonstration : aucun paiement ne vous est demandé.</p>
+                    <p th:if="${@tarifPlus.disponible()}" class="discret">Le paiement est simulé dans cette démonstration.</p>
                 </div>
                 <label th:unless="${recommandes.isEmpty()}" class="case">
                     <input type="checkbox" name="accord" value="true" required th:checked="${param.accord != null}">
                     <span>Je suis le parent ou le responsable légal de cet enfant. J'accepte que sa voix soit analysée pendant les exercices et que ses résultats<th:block th:if="${dejaInscrit}">, y compris ceux des séances passées,</th:block> soient transmis à l'orthophoniste choisi.</span>
                 </label>
                 <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
-                <button th:unless="${recommandes.isEmpty()}" type="submit" class="btn large"><span><th:block th:text="${dejaInscrit} ? 'Choisir pour' : 'Inscrire'">Inscrire</th:block> <bdi th:text="${prenom}">Lina</bdi></span></button>
+                <th:block th:unless="${recommandes.isEmpty()}">
+                    <button th:replace="~{fragments/formules :: activation}">Activer Nutq Plus</button>
+                </th:block>
                 <p class="text-sm text-center">
                     <a th:unless="${dejaInscrit}" th:href="@{/parents/inscription/formule}" class="lien">Voir les deux formules</a>
                     <a th:if="${dejaInscrit}" th:href="@{/parents}" class="lien">Rester avec Nutq gratuit</a>
@@ -91,7 +94,7 @@
 
     <footer th:replace="~{fragments/layout :: pied}"></footer>
 
-    <script>
+    <script th:attr="nonce=${nonceCsp}">
         // Rappelle le nom choisi dans le panneau
         const choix = document.querySelectorAll('input[name="orthophoniste"]');
         function rappeler() {

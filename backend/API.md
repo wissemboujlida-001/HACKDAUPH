@@ -11,8 +11,11 @@ orthophoniste manquante, `404` introuvable, `409` séance terminée, `413` fichi
 
 ```powershell
 cd backend
+.venv\Scripts\python.exe -m api.initialiser_cles
 .venv\Scripts\python.exe -m uvicorn api.main:app --port 8000      # ou : lancer_api.bat
 ```
+
+Les routes métier exigent `X-Cle-Serveur`. Le lanceur local crée les deux clés dans `backend/.env` au premier démarrage. Garder ces clés côté serveur.
 
 Réglages (variables d'environnement, voir `.env.example`) : `NUTQ_CLE_ORTHOPHONISTE` (clé des routes
 orthophoniste), `NUTQ_CORS_ORIGINS` (adresses du frontend autorisées), `NUTQ_DONNEES` (dossier des données).
@@ -66,8 +69,8 @@ l'en-tête `X-Cle-Serveur` à chaque appel (sinon : 401). `/sante`, `/docs` et `
 | bouton « Écouter » : `GET /exercice/voix?texte=…` (exercice.js) | `GET /voix?texte=…&langue=ar` | voix modèle **tunisienne** (ar) / voix d'enfant (fr), MP3 — utile car la voix arabe manque souvent sur les appareils. Seulement les mots de la séance en cours ; sans réponse en 6 s, la voix de l'appareil |
 | vérification au démarrage, puis au plus toutes les 15 s ; `GET /etat-moteur` | `GET /sante` | le moteur répond-il ? Sinon : mots de démonstration et message à l'enfant, jamais une fausse analyse |
 | encadré `schema-bouche-box` | `videoConseil` dans la réponse d'`/analyser` | vidéo YouTube qui corrige **cette** faute (`<iframe src="urlIntegration">`) |
-| séances de l'enfant, niveau par niveau | `GET /parcours?langue=fr&son=ch&niveau=1&graine=0` | les exercices d'une séance (lignes au format de `LecteurProgramme`) : niveau 1 une syllabe par exercice ; niveau 2 les mots ; niveau 3 des mots puis les phrases. Aux niveaux 2 et 3, la syllabe qui contient le son précède chaque mot (« cha », « chapeau ») ; 8 exercices au plus |
-| mots choisis par l'orthophoniste | `POST /syllabes` | les mots coupés en syllabes, et celles qui contiennent le son : le site met la syllabe difficile avant chaque mot |
+| séances de l'enfant, niveau par niveau | `GET /parcours?langue=fr&son=ch&niveau=1&graine=0` | Une ligne par exercice au format de `LecteurProgramme`. Le niveau 1 puise dans `syllabes`, le niveau 2 dans `mots` et le niveau 3 présente les deux entrées de `phrases` du son travaillé. |
+| mots choisis par l'orthophoniste | `POST /syllabes` | découpage du mot et liste des syllabes contenant le son ciblé dont la prononciation isolée correspond à celle du mot |
 | choix du son par le parent | `GET /parcours/sons` | les sons du parcours, dans l'ordre, pour les deux langues |
 | — | `GET /sante` | le moteur répond ? |
 | — | `GET /lexique/{langue}` | tous les sons du lexique, avec syllabes, mots et phrases |
@@ -149,8 +152,9 @@ Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au na
 
 Réponse : `[{"mot": "chapeau", "syllabes": ["cha", "peau"], "aTravailler": ["cha"]}, {"mot": "vache",
 "syllabes": ["vache"], "aTravailler": []}, {"mot": "machine", "syllabes": ["ma", "chine"], "aTravailler": ["chine"]}]`.
-Un mot d'une syllabe n'a rien à travailler à part : il est déjà l'exercice. La lecture d'une syllabe est ensuite
-jugée avec la prononciation tirée du mot entier (« cha » = /ʃ a/), jamais devinée. `404` : son inconnu.
+Le champ `syllabes` donne le découpage complet du mot. Le champ `aTravailler` peut être vide, par exemple
+pour un mot d'une seule syllabe ou pour « maison » avec le son /z/. Dans ce dernier cas, « son » se prononce
+/sɔ̃/ isolément et /zɔ̃/ dans « maison ». Un son cible inconnu renvoie le statut HTTP 404.
 
 En mode autonome, la réponse d'un essai (`/patients/.../essais`) contient en plus `seance`, `essai` (numéro), `videoEnregistree` et `raisonVideo`.
 
@@ -170,7 +174,7 @@ Réponse : `{ "nbSeances", "nbEssais", "lettresDifficiles": [...], "motsDifficil
 
 ```java
 RestClient nutq = RestClient.builder().baseUrl("http://127.0.0.1:8000")
-        .defaultHeader("X-Cle-Serveur", cleServeur)              // si NUTQ_CLE_SERVEUR est défini
+        .defaultHeader("X-Cle-Serveur", cleServeur)
         .build();
 
 MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
@@ -212,7 +216,7 @@ List<String> mots = nutq.get().uri("/propositions?langue={l}&son={s}&type={t}", 
 | DELETE | `/patients/{patient}/videos` | ortho 🔑 | supprimer toutes ses vidéos |
 | PUT / DELETE | `/videos-youtube` | ortho 🔑 | choisir la vidéo d'un son ou d'une erreur |
 
-🔑 = en-tête `X-Cle-Orthophoniste: <clé>` si `NUTQ_CLE_ORTHOPHONISTE` est défini.
+🔑 = en-tête supplémentaire obligatoire `X-Cle-Orthophoniste: <clé>`.
 `patient` = **pseudonyme** (lettres, chiffres, `_`, `-`), jamais le vrai nom de l'enfant.
 
 ### Parcours d'un exercice en mode autonome (JavaScript)
@@ -245,11 +249,10 @@ await fetch(`${API}/patients/lina_07/seances/${seance}/terminer`, { method: "POS
 
 Seulement si le parent est abonné **et** a donné son accord écrit. La page envoie la vidéo à Spring Boot
 avec l'audio ; Spring Boot la garde pour l'orthophoniste et n'envoie que l'audio au moteur.
-Pour la démo sur un seul ordinateur, la page peut charger le script depuis l'API (CORS autorise
-`localhost:8080`). En production, l'API n'est pas joignable depuis le navigateur : servir les fichiers par
-Spring Boot (copier `backend/static/enregistreur/` dans `static/nutq/enregistreur/` et
-`backend/nutq/composants/camera_bouche/` dans `static/nutq/face_mesh/` : le script trouve le modèle tout seul
-dans le dossier voisin `../face_mesh/`).
+Le site Spring Boot sert les ressources livrées dans `frontend/src/main/resources/static/nutq/`.
+Le dossier `enregistreur/` contient l’enregistreur et son module audio. Les deux variantes WebAssembly de
+`face_mesh/` utilisent des adaptateurs JavaScript statiques compatibles avec la politique de sécurité du site.
+L’exemple ci-dessous illustre l’intégration indépendante du composant servi par l’API locale.
 
 
 ```html

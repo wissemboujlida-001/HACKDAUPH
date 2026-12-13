@@ -7,10 +7,11 @@ import org.springframework.stereotype.Service;
 import tn.nutq.web.model.Programme;
 import tn.nutq.web.service.ProgrammeService;
 
+import java.util.List;
+
 /**
  * Les mots de chaque séance : ceux choisis par l'orthophoniste s'il y en a, sinon le niveau actuel du parcours.
- * Garde les programmes choisis dans le service d'origine (démonstration ou back-end), qui sert aussi de secours
- * quand le moteur IA ne répond pas.
+ * Un parcours indisponible reste vide jusqu'à ce que le moteur fournisse les exercices.
  */
 @Service
 @Primary
@@ -27,7 +28,13 @@ public class ProgrammeMoteur implements ProgrammeService {
 
     @Override
     public Programme programme(String patientId, String langue) {
-        return parcours.programme(patientId, langue).orElseGet(() -> origine().programme(patientId, langue));
+        if (!parcours.suit(patientId, langue)) {
+            return origine().programme(patientId, langue);
+        }
+        return parcours.programme(patientId, langue).orElseGet(() -> {
+            Parcours.Etat etat = parcours.etat(patientId, langue);
+            return new Programme(etat.langue(), etat.son(), "", List.of());
+        });
     }
 
     @Override

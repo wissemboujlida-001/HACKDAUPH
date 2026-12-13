@@ -205,19 +205,17 @@ ignoré par Git), avec Spring JDBC. Classes du dossier `compte` :
 | `CompteBase` | Le `CompteService` utilisé par le site : connexion, création, comptes de démonstration ajoutés à la base |
 | `MotsDePasse` | Mots de passe hachés (PBKDF2-HMAC-SHA256, sel aléatoire) ; empreinte des codes |
 | `VerificationContact` | Code à 6 chiffres : valable 15 minutes, 5 essais, nouveau code après 30 secondes |
-| `EnvoiCode` | Envoi par e-mail (SMTP de `spring.mail.*`) ; sans envoi possible et en démonstration, le code s'affiche |
+| `EnvoiCode` | Acheminement par SMTP ou SMS transactionnel Infobip ou Brevo, simulation locale explicite |
 | `OrthophonistesEnBase` | La table `fiche_orthophoniste` : les profils publics, gardés par `PatientDemo` |
 | `AvisEnBase` | La table `avis` : l'`AvisService` utilisé par le site (avis de démonstration ajoutés au premier démarrage) |
 
-- **Parcours :** création du compte → page « Vérifiez votre compte » → bon code → le compte s'ouvre.
-  Un compte non vérifié ne peut pas se connecter : la connexion renvoie vers la page du code et en envoie un nouveau.
-- **Identifiant :** une adresse e-mail ou un numéro de téléphone (`+21622123456`), avec `nutq.verification.active=true`.
-- **E-mail réel :** décommenter `spring.mail.*` dans `application.properties` (Gmail : un « mot de passe d'application »),
-  et donner l'identifiant et le mot de passe au lancement (`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`), jamais dans Git.
-- **SMS :** il faut un service payant (Twilio ou autre) : à brancher dans `EnvoiCode`. En attendant, le téléphone ne marche
-  qu'en démonstration.
-- **Démonstration :** `nutq.verification.demo=true` affiche le code sur la page quand rien ne peut l'envoyer. À mettre à
-  `false` avec de vraies familles.
+- À l’inscription, le code confirme le contact de l’adulte. Le code de l’application d’authentification reste nécessaire pour ouvrir son espace. Une nouvelle connexion à un compte en attente reprend le code encore valable.
+- Le code de contact expire après quinze minutes et cinq tentatives. Le renvoi est possible après trente secondes, dans la limite de cinq envois réussis par heure et par compte. Si le fournisseur refuse un renvoi, le code précédent garde sa durée de validité.
+- Pour configurer le site local, copier [le modèle](../config/verification-locale.example.properties) dans `frontend/config/verification-locale.properties`, remplir le bloc du canal choisi et redémarrer le site. Cette copie est exclue de Git. En hébergement, utiliser les variables d’environnement du serveur.
+- Pour l’e-mail, valider l’adresse d’expédition dans Brevo et renseigner le relais SMTP sur le port 587, le login SMTP, la clé SMTP et l’adresse d’expédition. Les variables équivalentes sont `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` et `NUTQ_MAIL_EXPEDITEUR`. Un autre relais SMTP compatible STARTTLS peut aussi être utilisé. [Configurer le relais SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP).
+- Pour tester des SMS avec Infobip, activer l’essai SMS et vérifier le téléphone de test dans le compte. Sélectionner `nutq.sms.fournisseur=infobip` et remplir le bloc Infobip du fichier privé avec l’URL attribuée au compte, la clé API et l’expéditeur de test. L’essai pour une inscription en libre-service inclut 15 SMS sur 14 jours. [Configurer l’essai SMS](https://www.infobip.com/docs/sms/get-started).
+- Pour le SMS Brevo, sélectionner `nutq.sms.fournisseur=brevo`, activer le SMS transactionnel, enregistrer l’expéditeur pour la Tunisie et approvisionner les crédits. Les variables sont `NUTQ_SMS_BREVO_CLE` (clé API Brevo), `NUTQ_SMS_BREVO_EXPEDITEUR` (ID approuvé) et `NUTQ_SMS_INDICATIFS` (par défaut `+216`). Les numéros tunisiens à huit chiffres sont convertis au format international. [Couverture et crédits SMS](https://help.brevo.com/hc/fr/articles/208717449-Tarification-des-SMS-et-pays-pris-en-charge) · [Enregistrer un expéditeur SMS](https://help.brevo.com/hc/fr/articles/28255350696466-Enregistrer-un-ID-d-exp%C3%A9diteur-pour-envoyer-des-SMS).
+- Le mode de démonstration explicite permet de simuler un canal sans fournisseur uniquement sur le site local. En cas d’erreur d’un fournisseur configuré, la page signale l’échec. Pour de vraies familles, laisser `nutq.verification.demo=false`.
 - **Autre base :** changer `spring.datasource.url` (MySQL, PostgreSQL) et ajouter son pilote dans `pom.xml`.
   `nutq.comptes.base=false` rend la main au `CompteService` du back-end.
 - **Tests :** `CompteTest` (vérification, essais, expiration, mots de passe hachés) et `CourrielTest` (envoi par e-mail).
@@ -303,13 +301,12 @@ travaillé (`Programme.son()`, envoyé au moteur).
   « s » et les « ch »), enregistrée en WAV, micro ouvert seulement pendant la lecture (`exercice.js`).
 - **Tests** : `MoteurTest` (retour, doute, volume, formule gratuite).
 
-### Aller droit à la difficulté : la syllabe avant le mot
+### Exercices du parcours et séances personnalisées
 
-- **Jeu** : aux niveaux 2 et 3, le moteur place la syllabe qui contient le son avant chaque mot de plusieurs
-  syllabes (« cha », puis « chapeau » ; « شَ », puis « شَجَرَة »). Une seule par mot, 8 exercices au plus.
-- **Mots de l'orthophoniste** : `Decoupage` fait la même chose pour l'enfant (`POST /syllabes`). L'orthophoniste voit
-  toujours ses mots tels qu'il les a écrits. Les phrases et les mots d'une syllabe restent entiers.
-- La lecture d'une syllabe est jugée avec la prononciation du mot entier (« cha » de « chapeau » = /ʃ a/).
+- Le parcours automatique travaille un son dans une langue. Chaque exercice présente une syllabe au niveau 1,
+  un mot entier au niveau 2 et une phrase au niveau 3. Le troisième niveau comprend les deux phrases du lexique.
+- Pour les mots prescrits, `Decoupage` appelle `POST /syllabes`. Le moteur peut proposer une syllabe préparatoire
+  issue du mot si sa prononciation est identique dans le mot et à la lecture isolée (par exemple « cha » de « chapeau »).
 - **Tests** : `MoteurTest.lesMotsDeLOrthophonisteSontDecoupesPourAllerALaDifficulte`, et côté Python
   `test_syllabes_pour_aller_droit_a_la_difficulte`.
 
@@ -366,7 +363,9 @@ travaillé (`Programme.son()`, envoyé au moteur).
 | `POST /parents/orthophonistes/{id}/avis` | `note` (1 à 5), `commentaire` | Retour à la page |
 | `POST /parents/orthophonistes/{id}/avis/suppression` | aucun | Retour à la page |
 | `POST /orthophoniste/avis/{avis}` | `reponse` | Retour à la page |
-| `POST /parents/code` | `code`, `naissance` (AAAA-MM-JJ), `accord` | Page de l'enfant, ou formulaire avec une erreur |
+| `POST /parents/code` | `code`, `naissance` (AAAA-MM-JJ) | Affiche l'enfant, son orthophoniste et le tarif de Nutq Plus |
+| `POST /parents/code/confirmer` | `enfant`, `accord` | Confirme le paiement simulé et rattache la fiche du cabinet au parent |
+| `GET /orthophoniste/paiements` | Compte orthophoniste connecté | Détail des abonnements et gains de ce compte |
 | `POST /orthophoniste/ajout` | `prenom`, `nom`, `naissance` | Code du parent, ou formulaire avec une erreur |
 | `POST /orthophoniste/patients/{id}/annulation` | aucun | Retour à la liste |
 | `POST /parents/jouer` | `enfant` | Ouvre la carte de cet enfant |

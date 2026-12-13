@@ -3,6 +3,7 @@ package tn.nutq.web.service;
 import tn.nutq.web.model.Compte;
 import tn.nutq.web.model.Inscription;
 import tn.nutq.web.model.Orthophoniste;
+import tn.nutq.web.model.PaiementPlus;
 import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.ProfilOrthophoniste;
 
@@ -18,6 +19,9 @@ public interface PatientService {
      * Cette liste décide de qui voit quoi : elle ne doit jamais contenir le patient d'un autre.
      */
     List<Patient> patientsDe(Compte compte);
+
+    /** Les paiements simulés attribués au cabinet connecté, du plus récent au plus ancien. */
+    List<PaiementPlus> paiementsDe(Compte orthophoniste);
 
     /**
      * Patient qui a cet identifiant, sans tenir compte des majuscules.
@@ -66,6 +70,9 @@ public interface PatientService {
 
     /** Code à donner au parent, ou vide si un parent a déjà rejoint ce patient. Réservé à son orthophoniste. */
     Optional<String> codeParent(String patientId);
+
+    /** Vérifie le code et la naissance pour afficher la proposition de suivi, sans utiliser le code. */
+    Patient previsualiserInvitation(Compte parent, String code, LocalDate naissance);
 
     /**
      * Le parent a donné son accord : l'enfant est relié à son compte et le code ne marche plus.

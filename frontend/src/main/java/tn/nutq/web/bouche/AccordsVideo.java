@@ -20,7 +20,8 @@ public class AccordsVideo {
 
     /** Texte accepté par le parent, affiché tel quel sur sa page. */
     public static final String TEXTE = "J'accepte que la bouche de mon enfant soit filmée pendant ses exercices. "
-        + "Seule la zone de la bouche est enregistrée, pendant qu'il parle, et seul son orthophoniste peut voir ces vidéos. "
+        + "La caméra enregistre la zone de la bouche pendant qu'il parle. Mon enfant peut revoir son essai sur l'écran de lecture. "
+        + "Seul son orthophoniste peut consulter les vidéos sauvegardées. "
         + "Je peux retirer mon accord à tout moment : les vidéos sont alors supprimées.";
 
     private static final String CLE = "accords-video";

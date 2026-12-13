@@ -11,13 +11,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import tn.nutq.web.moteur.EtatMoteur;
 import tn.nutq.web.service.PropositionService;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -50,14 +47,18 @@ class MoteurEnPanneTest {
         mvc.perform(get("/etat-moteur")).andExpect(jsonPath("$.actif").value(true)).andExpect(jsonPath("$.disponible").value(false));
         assertFalse(etat.disponible());
 
-        // L'enfant joue avec les mots de démonstration (ceux choisis pour Lina), et sait que l'écoute ne marche pas
+        // Aucune séance automatique n'est créée avec les listes locales de démonstration.
         MockHttpSession lina = new MockHttpSession();
         mvc.perform(post("/enfant/entree").param("identifiant", "lina-5308").session(lina)).andExpect(redirectedUrl("/enfant"));
-        String page = mvc.perform(get("/exercice").session(lina))
-            .andExpect(status().isOk())
-            .andExpect(content().string(containsString("data-mot=\"rouge\"")))
-            .andExpect(content().string(containsString("id=\"moteur-en-panne\"")))
-            .andReturn().getResponse().getContentAsString();
+        for (String langue : new String[]{"fr", "ar"}) {
+            mvc.perform(get("/enfant").param("langue", langue).session(lina))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(containsString("Réessayer")));
+            mvc.perform(get("/exercice").session(lina)).andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(not(containsString("data-mot="))));
+            mvc.perform(post("/enfant/nouvelle").param("langue", langue).session(lina))
+                .andExpect(status().isServiceUnavailable());
+        }
 
         // Jamais une analyse inventée : 503, la page dit de réessayer
         MockMultipartFile audio = new MockMultipartFile("audio", "lecture.webm", "audio/webm", "OK".getBytes());
@@ -65,11 +66,9 @@ class MoteurEnPanneTest {
             .andExpect(status().isServiceUnavailable());
 
         // La voix modèle ne vient pas : 503, la page prend la voix de l'appareil
-        Matcher mot = Pattern.compile("data-mot=\"([^\"]+)\"").matcher(page);
-        assertTrue(mot.find());
-        mvc.perform(get("/exercice/voix").param("texte", mot.group(1)).session(lina)).andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/exercice/voix").param("texte", "rouge").session(lina)).andExpect(status().isServiceUnavailable());
 
-        // L'orthophoniste n'a pas de propositions de l'IA, les parents voient toujours la liste des sons
+        // Les autres espaces restent accessibles.
         assertEquals(0, propositions.proposer("fr", "ch", "mots").size());
         MockHttpSession parent = new MockHttpSession();
         mvc.perform(post("/connexion").param("identifiant", "parent").param("motDePasse", motDePasseParent)

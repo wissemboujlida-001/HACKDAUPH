@@ -7,7 +7,7 @@
     <main class="page etroite">
         <div>
             <h1>Utiliser mon code</h1>
-            <p class="mt-1">Il est sur la feuille donnée par votre orthophoniste.</p>
+            <p class="mt-1">Saisissez le code reçu au cabinet pour retrouver votre orthophoniste et activer Nutq Plus.</p>
         </div>
         <form th:action="@{/parents/code}" method="post" class="bloc champs">
             <div>
@@ -20,12 +20,8 @@
                 <input type="date" id="naissance" name="naissance" th:value="${param.naissance}" required
                        th:max="${#temporals.format(#temporals.createToday(), 'yyyy-MM-dd')}" class="champ">
             </div>
-            <label class="case">
-                <input type="checkbox" name="accord" value="true" required>
-                <span>Je suis le parent ou le responsable légal de cet enfant. J'accepte que sa voix soit analysée pendant les exercices et que ses résultats soient transmis à son orthophoniste.</span>
-            </label>
             <p th:if="${erreur}" role="alert" class="erreur" th:text="${erreur}">Erreur</p>
-            <button type="submit" class="btn large">Suivre mon enfant</button>
+            <button type="submit" class="btn large">Retrouver mon orthophoniste</button>
         </form>
         <p><a th:href="@{/parents/inscription}" class="lien">Je n'ai pas de code</a></p>
     </main>

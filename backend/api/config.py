@@ -3,14 +3,16 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 DOSSIER_BACKEND = Path(__file__).resolve().parent.parent
+load_dotenv(DOSSIER_BACKEND / ".env", override=False)
 
 # Données des enfants (séances, accords, vidéos) : sur ce serveur uniquement, jamais sur GitHub.
 DOSSIER_ENFANTS = Path(os.environ.get("NUTQ_DONNEES") or DOSSIER_BACKEND / "data" / "enfants")
 
 # Clé des routes réservées à l'orthophoniste (en-tête « X-Cle-Orthophoniste »).
-# Vide = mode développement : routes ouvertes (à ne pas utiliser avec de vrais patients).
+# Les routes du cabinet restent indisponibles tant que cette clé est vide.
 CLE_ORTHOPHONISTE = os.environ.get("NUTQ_CLE_ORTHOPHONISTE", "")
 
 # Adresses du frontend autorisées à appeler l'API depuis le navigateur (CORS).

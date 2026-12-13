@@ -73,7 +73,7 @@
 
     <footer th:replace="~{fragments/layout :: pied}"></footer>
 
-    <script>
+    <script th:attr="nonce=${nonceCsp}">
         // Recherche par nom, sans tenir compte des accents ni des majuscules
         const simple = texte => texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
         document.getElementById('recherche')?.addEventListener('input', event => {

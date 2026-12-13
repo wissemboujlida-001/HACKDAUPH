@@ -11,12 +11,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.SessionAttribute;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import tn.nutq.web.bouche.AccordsVideo;
 import tn.nutq.web.bouche.VideosBouche;
@@ -168,7 +171,7 @@ public class EnfantController {
     public String nouvelleSeance(@RequestParam("langue") String langue, HttpSession session) {
         Programme programme = programmes.programme(joueur(session).id(), langue);
         session.setAttribute(cle(session, LANGUE), programme.langue());
-        session.setAttribute(cle(session, SEANCE + programme.langue()), new Seance(programme));
+        session.setAttribute(cle(session, SEANCE + programme.langue()), ouvrir(programme));
         return CARTE;
     }
 
@@ -209,9 +212,13 @@ public class EnfantController {
      */
     @GetMapping("/exercice/voix")
     public ResponseEntity<byte[]> voixModele(@RequestParam(name = "texte", defaultValue = "") String texte,
+                                             @RequestParam(name = "seance", required = false) String idSeance,
                                              HttpSession session) {
         VoixModele voix = voixModele.getIfAvailable();
         Seance seance = seanceCourante(session);
+        if (!correspondALaPage(seance, idSeance)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
         String demande = texte.strip();
         if (voix == null || !textesAEcouter(seance.getProgramme()).contains(demande)) {
             return ResponseEntity.notFound().build();
@@ -235,8 +242,12 @@ public class EnfantController {
 
     /** Bouton « Continuer » : retour à la carte, ou fin de séance si tout est fait. Un exercice non lu est passé. */
     @PostMapping("/exercice/suite")
-    public String continuer(@RequestParam("etape") int etapeDemandee, HttpSession session) {
+    public String continuer(@RequestParam("etape") int etapeDemandee,
+                            @RequestParam(name = "seance", required = false) String idSeance, HttpSession session) {
         Seance seance = seanceCourante(session);
+        if (!correspondALaPage(seance, idSeance)) {
+            return CARTE;
+        }
         seance.passer(seance.getProgramme().borner(etapeDemandee));
         return seance.isToutFait() ? terminerSeance(session) : CARTE + "?avance";
     }
@@ -281,10 +292,14 @@ public class EnfantController {
     public ReponseLecture analyserAudio(
             @RequestParam("audio") MultipartFile audio,
             @RequestParam(name = "etape", defaultValue = "1") int etapeDemandee,
+            @RequestParam(name = "seance", required = false) String idSeance,
             @RequestParam(name = "video", required = false) MultipartFile video,
             HttpSession session) {
 
         Seance seance = seanceCourante(session);
+        if (!correspondALaPage(seance, idSeance)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La séance a changé");
+        }
         int etape = seance.getProgramme().borner(etapeDemandee);
         List<Mot> mots = seance.getProgramme().exercice(etape);
         Patient joueur = joueur(session);
@@ -332,6 +347,10 @@ public class EnfantController {
         return new ReponseLecture(resultat, seance.etoiles(etape), seance.getTotalEtoiles());
     }
 
+    private static boolean correspondALaPage(Seance seance, String idSeance) {
+        return !seance.isTerminee() && (idSeance == null || seance.getId().equals(idSeance));
+    }
+
     /** Médiane des volumes retenus pendant la visite, null au début (app.py, niveau_habituel). */
     @SuppressWarnings("unchecked")
     private static Double niveauHabituel(HttpSession session) {
@@ -361,7 +380,7 @@ public class EnfantController {
 
     /** Nutq Plus, d'après la fiche actuelle : le parent a pu changer de formule pendant que l'enfant jouait. */
     private boolean plus(Patient joueur) {
-        return patients.parIdentifiant(joueur.identifiant()).map(Patient::isSuivi).orElse(joueur.isSuivi());
+        return patients.parIdentifiant(joueur.identifiant()).map(Patient::isSuivi).orElse(false);
     }
 
     private Recompense recompenser(Seance seance, String patientId) {
@@ -377,20 +396,38 @@ public class EnfantController {
     /** Séance de la langue active. Tant qu'elle n'est pas commencée, elle suit les mots choisis par l'orthophoniste. */
     private Seance seanceCourante(HttpSession session) {
         String langue = session.getAttribute(cle(session, LANGUE)) instanceof String l ? l : "fr";
+        Seance seance = (Seance) session.getAttribute(cle(session, SEANCE + langue));
+        if (seance != null && (seance.isCommencee() || seance.isTerminee())) {
+            return seance;
+        }
         String patientId = joueur(session).id();
         Programme programme = programmes.programme(patientId, langue);
-        // Mots choisis par l'orthophoniste : la syllabe difficile avant chaque mot (le jeu le fait déjà)
+        // Une prescription peut inclure une syllabe préparatoire pour un mot choisi.
         Parcours p = parcours.getIfAvailable();
         Decoupage d = decoupage.getIfAvailable();
         if (p != null && d != null && !p.suit(patientId, langue)) {
             programme = d.pourLEnfant(programme);
         }
-        Seance seance = (Seance) session.getAttribute(cle(session, SEANCE + langue));
-        if (seance == null || (!seance.isCommencee() && !seance.getProgramme().equals(programme))) {
-            seance = new Seance(programme);
+        if (seance == null || !seance.getProgramme().equals(programme)) {
+            seance = ouvrir(programme);
             session.setAttribute(cle(session, SEANCE + langue), seance);
         }
         return seance;
+    }
+
+    private static Seance ouvrir(Programme programme) {
+        if (programme.total() == 0) {
+            throw new ParcoursIndisponible();
+        }
+        return new Seance(programme);
+    }
+
+    private static class ParcoursIndisponible extends RuntimeException { }
+
+    @ExceptionHandler(ParcoursIndisponible.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public String parcoursIndisponible() {
+        return "enfant/parcours-indisponible";
     }
 
     /** « les mots » quand le parent a demandé un seul type d'exercices, sinon null. */
@@ -408,6 +445,6 @@ public class EnfantController {
 
     /** Deux enfants peuvent jouer à tour de rôle sur le même appareil sans mélanger leurs séances. */
     private static String cle(HttpSession session, String nom) {
-        return joueur(session).id() + "-" + nom;
+        return AccesEspaces.cleDuJeu(joueur(session), nom);
     }
 }

@@ -11,7 +11,7 @@ orthophoniste. Il garde toutes les données et appelle le moteur IA Python (`../
 | Nutq Plus (payante) | En plus : le détail de chaque faute (mot en couleurs, conseil, « Entendu »), la vidéo YouTube de correction, la vidéo de la bouche (accord écrit du parent) et un orthophoniste choisi parmi ceux qui correspondent aux critères du parent, qui suit l'enfant et fait le bilan. |
 
 C'est le serveur qui décide de la formule, jamais la page : en formule gratuite, la page ne reçoit pas le détail.
-Le prix affiché se règle dans `application.properties` (`nutq.formule.prix`). Aucun paiement réel n'est branché.
+Nutq Plus est une formule payante. Son tarif sera fixé après étude du marché. En attendant, la démonstration permet d'activer le suivi et de choisir un orthophoniste ou de saisir un code du cabinet. L’historique des paiements commence lorsqu’un montant est défini et qu’un paiement simulé est confirmé.
 
 ## Lancer le site
 
@@ -20,16 +20,19 @@ Le prix affiché se règle dans `application.properties` (`nutq.formule.prix`). 
    Le site s'ouvre sur http://localhost:8080.
 3. Vérifier : http://localhost:8080/etat-moteur doit dire `"disponible":true`.
 
-Sans moteur, le site marche quand même (mots de démonstration, et l'enfant est prévenu que l'écoute ne marche
-pas). La configuration « Lancer Nutq (démonstration, sans moteur IA) » invente l'analyse de la voix.
+Si le moteur s’arrête, les exercices déjà chargés ou prescrits restent consultables. La carte invite l’enfant
+à réessayer si son parcours est indisponible. La configuration « Lancer Nutq (démonstration, sans moteur IA) »
+utilise les exercices et résultats simulés.
 
 - **Données** : base H2 dans `data/nutq-base.mv.db` (jamais sur GitHub). Comptes, enfants, séances, étoiles,
   niveaux, accords vidéo, avis et profils y restent après un redémarrage. Supprimer ce fichier repart de zéro.
-- **Comptes de démonstration** : `parent` / `exemple-parent`, `orthophoniste` / `exemple-orthophoniste`
-  (`src/main/resources/application.properties`) ; enfants `youssef-2741`, `lina-5308`, `adam-9162`, `nour-6475`.
-- **Nouveau compte** : un e-mail ou un téléphone, puis un code à 6 chiffres. Sans envoi d'e-mail configuré, le code
-  s'affiche sur la page (`nutq.verification.demo=true`). Envoi réel : voir `docs/BACKEND.md`, partie « Comptes ».
-- **Tests** : `mvn test` (49 tests).
+- Les configurations F5 activent les comptes de démonstration sur la boucle locale. Les identifiants adultes sont
+  `parent` / `exemple-parent` et `orthophoniste` / `exemple-orthophoniste`. Chaque adulte associe son application d’authentification lors de la première connexion et conserve les codes de secours. Les parents retrouvent les identifiants de jeu sur la fiche de leurs enfants.
+- À l’inscription, le parent ou l’orthophoniste choisit un mot de passe de 15 à 128 caractères et confirme son contact. L’affichage du code de contact nécessite le mode de démonstration local. Pour activer la réception réelle, renseigner les identifiants SMTP pour l’e-mail et les accès Infobip ou Brevo pour le SMS. [Configurer les deux canaux](docs/BACKEND.md#comptes--base-de-données-et-vérification-de-le-mail-ou-du-téléphone).
+- Le moteur charge ses clés depuis l’environnement ou `backend/.env`. Le lanceur local crée ce fichier privé au premier démarrage. Le site charge la même clé serveur depuis ce fichier lorsque son répertoire de travail est `frontend`.
+- Sur un hébergement public, servir le site en HTTPS, activer les cookies sécurisés (`server.servlet.session.cookie.secure=true`), garder l’API sur le réseau privé et désactiver les options de démonstration. La double authentification est active par défaut. Conserver la clé maître MFA avec les sauvegardes protégées ou fournir `NUTQ_MFA_CLE` (32 octets aléatoires encodés en Base64) depuis le gestionnaire de secrets du déploiement.
+- Les limites de tentatives du mot de passe et du code enfant s’appliquent par instance du site. Pour plusieurs instances, utiliser une limitation partagée. Les blocages du second facteur sont enregistrés en base.
+- Tests du site : `mvn test`. Le CSS Tailwind est servi depuis le site. Pour le régénérer après un changement de classes, exécuter depuis `frontend` la commande `npx tailwindcss@3.4.17 -c tailwind.config.cjs -o src/main/resources/static/css/tailwind.css --minify`.
 
 Ce qui se passe entre le site et le moteur : `docs/BACKEND.md` et `../backend/API.md`.
 
@@ -59,7 +62,8 @@ Ce qui se passe entre le site et le moteur : `docs/BACKEND.md` et `../backend/AP
 | `parents/inscription.html` | Inscription, étape 1 : l'enfant | `/parents/inscription` |
 | `parents/formule.html` | Inscription, étape 2 : Nutq gratuit ou Nutq Plus | `/parents/inscription/formule` |
 | `parents/choix.html` | Nutq Plus : classement, avis et choix de l'orthophoniste | `/parents/inscription/orthophoniste`, `/parents/enfants/{id}/orthophoniste` |
-| `parents/code.html` | Rejoindre un enfant avec le code de l'orthophoniste | `/parents/code` |
+| `parents/code.html`, `parents/invitation-plus.html` | Vérifier le code du cabinet et confirmer Nutq Plus auprès de l'orthophoniste affiché | `/parents/code`, `/parents/code/confirmer` |
+| `orthophoniste/paiements.html` | Historique des paiements simulés et gains de l'orthophoniste connecté (85 % avec code du cabinet, 60 % pour un choix sur Nutq) | `/orthophoniste/paiements` |
 | `parents/orthophonistes.html` | Orthophonistes classés selon leurs avis | `/parents/orthophonistes` |
 | `parents/avis.html` | Avis sur un orthophoniste, donner le sien | `/parents/orthophonistes/{id}` |
 | `orthophoniste/patients.html` | Liste des patients | `/orthophoniste` |

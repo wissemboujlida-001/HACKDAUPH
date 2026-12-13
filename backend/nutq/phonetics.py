@@ -53,6 +53,10 @@ def normaliser(symbole: str, langue: str) -> str:
     s = "".join(c for c in s if c not in _A_RETIRER)
     if not s:
         return ""
+    # Le modèle multilingue encode parfois une voyelle avec un ton (u5, i2).
+    # Le ton ne distingue pas les voyelles de l'arabe. Garder les diphtongues entières.
+    if langue == "ar" and len(s) == 2 and s[1] in "12345" and _EQUIV_COMMUNES.get(s[0], s[0]) in VOYELLES:
+        s = s[0]
     s = _EQUIV_COMMUNES.get(s, s)
     table = _EQUIV_FR if langue == "fr" else _EQUIV_AR
     s = table.get(s, s)

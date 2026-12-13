@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Exercices indisponibles')}"></head>
+<body class="min-h-screen flex flex-col text-slate-800">
+    <header th:replace="~{fragments/layout :: entete(~{}, 'accueil')}"></header>
+    <main class="flex-1 max-w-xl mx-auto p-6">
+        <h1 class="text-2xl font-bold">Les exercices sont indisponibles</h1>
+        <p class="my-4">Le moteur Nutq n’a pas pu charger ton parcours. Tu peux réessayer dans quelques instants.</p>
+        <a th:href="@{/enfant}" class="btn">Réessayer</a>
+    </main>
+</body>
+</html>
