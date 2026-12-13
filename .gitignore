@@ -34,3 +34,6 @@ build/
 
 # Réglages locaux d'un PC (port, moteur, mot de passe SMTP) : jamais sur GitHub
 /config/
+
+# Aperçu statique généré pour GitHub Pages (frontend/scripts/pages_statiques.py)
+_site/
