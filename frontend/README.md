@@ -8,7 +8,7 @@ orthophoniste. Il garde toutes les données et appelle le moteur IA Python (`../
 | Formule | Contenu |
 |---|---|
 | Nutq (gratuite) | Exercices par niveaux (syllabes, mots, phrases) et voix modèle. Après chaque lecture : chaque mot **juste ou faux**, l'enfant réessaie. Le parent choisit le son. |
-| Nutq Plus (payante) | En plus : le détail de chaque faute (mot en couleurs, conseil, « Entendu »), la vidéo YouTube de correction, la vidéo de la bouche (accord écrit du parent) et un orthophoniste choisi dans un classement expliqué, qui suit l'enfant et fait le bilan. |
+| Nutq Plus (payante) | En plus : le détail de chaque faute (mot en couleurs, conseil, « Entendu »), la vidéo YouTube de correction, la vidéo de la bouche (accord écrit du parent) et un orthophoniste choisi parmi ceux qui correspondent aux critères du parent, qui suit l'enfant et fait le bilan. |
 
 C'est le serveur qui décide de la formule, jamais la page : en formule gratuite, la page ne reçoit pas le détail.
 Le prix affiché se règle dans `application.properties` (`nutq.formule.prix`). Aucun paiement réel n'est branché.
@@ -46,7 +46,7 @@ Ce qui se passe entre le site et le moteur : `docs/BACKEND.md` et `../backend/AP
 | `fragments/profil.html` | Expérience, spécialités et diplôme d'un orthophoniste | choix, avis, profil |
 | `fragments/formules.html` | Contenu et prix des deux formules | accueil, inscription |
 | `fragments/avis.html` | Étoiles, répartition des notes, un avis | pages des avis |
-| `fragments/recommandation.html` | Un orthophoniste dans le classement, avec « Pourquoi cette place » | choix de l'orthophoniste |
+| `fragments/recommandation.html` | Un orthophoniste dans le classement, avec ses points clés | choix de l'orthophoniste |
 | `fragments/statistiques.html` | Statistiques des fautes et vidéos de la bouche | fiche et bilan d'un patient |
 | `compte/connexion.html` | Connexion des adultes | `/connexion` |
 | `compte/creation.html` | Création d'un compte parent ou orthophoniste | `/inscription`, `/inscription?espace=orthophoniste` |

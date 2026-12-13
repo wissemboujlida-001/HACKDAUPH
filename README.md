@@ -15,7 +15,7 @@ L'**orthophoniste reste dans la boucle** : il suit les progrès et les fautes, r
 | Le détail : mot en couleurs lettre par lettre, chaque faute expliquée, un conseil, « Entendu : /…/ » | — | ✅ |
 | Vidéo YouTube choisie pour corriger **cette** faute | — | ✅ |
 | Vidéo de la **seule zone de la bouche** pendant la lecture (accord écrit du parent) | — | ✅ |
-| Un orthophoniste, choisi dans un classement expliqué : avis des parents, spécialité, langue, ville, diplôme vérifié | — | ✅ |
+| Un orthophoniste, choisi parmi ceux qui correspondent aux critères du parent (langue, difficulté, gouvernorat), classés selon les avis et le diplôme vérifié | — | ✅ |
 | Pour l'orthophoniste : statistiques des fautes par lettre et par mot, vidéos, bilan imprimable, exercices à choisir | — | ✅ |
 
 **Aller droit à la difficulté.** Chaque mot de plusieurs syllabes est précédé de la syllabe qui contient le son

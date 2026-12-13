@@ -18,8 +18,11 @@
             <form th:action="@{/orthophoniste/profil}" method="post" class="bloc champs">
                 <div class="duo">
                     <div>
-                        <label for="ville" class="nom">Ville du cabinet</label>
-                        <input id="ville" name="ville" th:value="${param.ville ?: p?.ville}" required maxlength="60" dir="auto" class="champ">
+                        <label for="ville" class="nom">Gouvernorat du cabinet</label>
+                        <select id="ville" name="ville" required class="champ" th:with="actuel=${param.ville != null ? param.ville[0] : p?.ville}">
+                            <option value="">Choisissez</option>
+                            <option th:each="g : ${gouvernorats}" th:value="${g}" th:text="${g}" th:selected="${g == actuel}">Tunis</option>
+                        </select>
                     </div>
                     <div>
                         <label for="debut" class="nom">Année de vos débuts</label>

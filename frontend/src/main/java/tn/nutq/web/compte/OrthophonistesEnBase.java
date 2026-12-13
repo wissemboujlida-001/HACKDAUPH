@@ -29,6 +29,9 @@ public class OrthophonistesEnBase {
     /** Sépare les spécialités et les langues : elles viennent de listes fixes, sans ce signe. */
     private static final String SEPARATEUR = "|";
 
+    /** Nom de la spécialité « Problèmes de lecture » dans les fiches déjà enregistrées. */
+    private static final String ANCIEN_NOM_LECTURE = "Dyslexie et lecture";
+
     private final JdbcClient base;
 
     public OrthophonistesEnBase(JdbcClient base) {
@@ -95,7 +98,8 @@ public class OrthophonistesEnBase {
 
     private static Fiche lire(ResultSet r, int ligne) throws SQLException {
         ProfilOrthophoniste profil = new ProfilOrthophoniste(r.getString("ville"), r.getInt("debut"), r.getString("diplome"),
-            liste(r.getString("specialites")), liste(r.getString("langues")), r.getString("presentation"));
+            liste(r.getString("specialites")).stream().map(s -> s.equals(ANCIEN_NOM_LECTURE) ? "Problèmes de lecture" : s).toList(),
+            liste(r.getString("langues")), r.getString("presentation"));
         return new Fiche(new Orthophoniste(r.getString("id"), r.getString("nom"), profil, r.getBoolean("verifie")),
             r.getString("compte"));
     }

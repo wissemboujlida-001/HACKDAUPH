@@ -20,7 +20,7 @@ public final class LecteurProfil {
         if (debut > annee || debut < annee - EXPERIENCE_MAX) {
             throw new IllegalArgumentException("Vérifiez l'année de vos débuts.");
         }
-        return new ProfilOrthophoniste(texte(ville, 60, "la ville"), debut, texte(diplome, 120, "le diplôme"),
+        return new ProfilOrthophoniste(choix(List.of(ville), ProfilOrthophoniste.GOUVERNORATS, "un gouvernorat").get(0), debut, texte(diplome, 120, "le diplôme"),
             choix(specialites, ProfilOrthophoniste.SPECIALITES, "une spécialité"),
             choix(langues, ProfilOrthophoniste.LANGUES, "une langue"),
             texte(presentation, 600, "la présentation"));

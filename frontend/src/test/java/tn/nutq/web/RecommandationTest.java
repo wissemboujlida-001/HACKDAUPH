@@ -61,22 +61,24 @@ class RecommandationTest {
         Reputation tunis = reputation(orthophoniste("a", "Tunis", List.of("Articulation"), List.of("Arabe"), true), 5, 5, 4, 4, 5);
         Reputation anglais = reputation(orthophoniste("b", "Sfax", List.of("Articulation"), List.of("Anglais"), true), 5, 5, 5, 5, 5, 5, 5);
         Reputation nouveau = reputation(orthophoniste("c", " tunis ", List.of("Articulation", "Bégaiement"), List.of("Arabe", "Français"), false));
-        Criteres criteres = Criteres.lire("arabe", "Tunis", "Articulation", List.of("Sfax", "Tunis"));
+        Criteres criteres = Criteres.lire("arabe", List.of("Tunis"), "Articulation");
 
         List<Recommandation> classement = Recommandation.classer(List.of(anglais, nouveau, tunis), criteres);
-        assertEquals(List.of("a", "c", "b"), classement.stream().map(r -> r.reputation().orthophoniste().id()).toList());
-        assertEquals(92, classement.get(0).score());
-        assertEquals(75, classement.get(1).score());
+        // « b » a les meilleurs avis, mais ne parle pas la langue de l'enfant : il n'est pas montré
+        assertEquals(List.of("a", "c"), ids(classement));
+        assertEquals(84, classement.get(0).score());
+        assertEquals(50, classement.get(1).score());
 
-        // Les meilleurs avis ne suffisent pas s'il ne parle pas la langue de l'enfant
-        Recommandation b = classement.get(2);
-        assertFalse(b.parleLaLangue());
-        assertEquals(new Recommandation.Raison(Sens.CONTRE, "Ne parle pas arabe"), b.raisons().get(0));
+        // Il faut correspondre à tous les critères ; un seul des gouvernorats choisis suffit
+        List<Reputation> tous = List.of(anglais, nouveau, tunis);
+        assertEquals(List.of("c"), ids(Recommandation.classer(tous, Criteres.lire("Arabe", List.of(), "Bégaiement"))));
+        assertEquals(List.of(), ids(Recommandation.classer(tous, Criteres.lire("Arabe", List.of("Sfax"), "Articulation"))));
+        assertEquals(List.of("a", "c"), ids(Recommandation.classer(tous, Criteres.lire("Arabe", List.of("Sfax", "Tunis"), "Articulation"))));
 
         // Chaque place s'explique, avec ou sans avis
         List<String> raisons = classement.get(1).raisons().stream().map(Recommandation.Raison::texte).toList();
-        assertEquals(List.of("Parle arabe", "Spécialité : articulation", "Nouveau : pas encore d'avis de parents",
-            "Cabinet à tunis", "Diplôme pas encore vérifié"), raisons);
+        assertEquals(List.of("Parle arabe", "Spécialité : articulation", "Cabinet à tunis",
+            "Nouveau : pas encore d'avis de parents", "Diplôme pas encore vérifié"), raisons);
         assertTrue(classement.get(0).raisons().contains(new Recommandation.Raison(Sens.POUR, "Noté 4,6/5 par 5 parents")));
     }
 
@@ -85,25 +87,21 @@ class RecommandationTest {
         Reputation unSeulAvis = reputation(orthophoniste("un", "Tunis", List.of("Autisme"), List.of("Arabe"), true), 5);
         Reputation nouveau = reputation(orthophoniste("nouveau", "Tunis", List.of("Autisme"), List.of("Arabe"), true));
         Reputation malNote = reputation(orthophoniste("mal", "Tunis", List.of("Autisme"), List.of("Arabe"), true), 2, 2, 2);
-        Criteres aucun = Criteres.lire(null, null, null, List.of());
+        assertEquals("", Criteres.lire("Anglais", List.of(), "Autisme").langue()); // pas proposé aux parents
+        Criteres aucun = Criteres.lire(null, null, null);
 
         List<Recommandation> classement = Recommandation.classer(List.of(malNote, nouveau, unSeulAvis), aucun);
         assertEquals(List.of("un", "nouveau", "mal"), classement.stream().map(r -> r.reputation().orthophoniste().id()).toList());
         assertEquals(List.of(78, 70, 55), classement.stream().map(Recommandation::score).toList());
-        assertEquals(List.of("Avis des parents", "Diplôme vérifié"),
-            Recommandation.bareme(aucun).stream().map(Recommandation.Critere::nom).toList());
     }
 
     @Test
     void seulesLesValeursProposeesSontGardees() {
-        assertEquals(new Criteres("", "", ""), Criteres.lire("klingon", "Paris", "<b>Magie</b>", List.of("Tunis")));
-        assertEquals(new Criteres("Français", "Gabès", "Bégaiement"),
-            Criteres.lire(" francais ", "GABES", "begaiement", List.of("Gabès", "Tunis")));
-        assertEquals(List.of("Gabès", "Sfax", "Tunis"), Recommandation.villes(List.of(
-            orthophoniste("1", "Tunis", List.of("Autisme"), List.of("Arabe"), true),
-            orthophoniste("2", "Sfax", List.of("Autisme"), List.of("Arabe"), true),
-            orthophoniste("3", "tunis", List.of("Autisme"), List.of("Arabe"), true),
-            orthophoniste("4", "Gabès", List.of("Autisme"), List.of("Arabe"), true))));
+        assertEquals(new Criteres("", List.of(), ""), Criteres.lire("klingon", List.of("Paris", ""), "<b>Magie</b>"));
+        assertEquals(new Criteres("Français", List.of("Gabès", "Le Kef"), "Bégaiement"),
+            Criteres.lire(" francais ", List.of("le kef", "GABES"), "begaiement"));
+        assertEquals(List.of("Gabès"), Recommandation.sansCabinet(List.of("Gabès", "Tunis"), List.of(
+            orthophoniste("1", " tunis ", List.of("Autisme"), List.of("Arabe"), true))));
     }
 
     // ---------- Dans le site ----------
@@ -138,32 +136,43 @@ class RecommandationTest {
         String adresse = "/parents/inscription/orthophoniste";
 
         String page = page(get(adresse).session(parent));
-        assertEquals(List.of("Dr. Amel Ben Ali", "Dr. Sonia Mejri", "Dr. Hatem Jlassi", "Dr. Ines Gharbi", "Dr. Karim Trabelsi"), noms(page));
+        assertEquals(List.of("Dr. Amel Ben Ali", "Dr. Sonia Mejri", "Dr. Hatem Jlassi"), noms(page)); // Karim : pas cette spécialité. Ines : pas le français
         assertTrue(page.contains("Le plus recommandé"));
+        assertFalse(page.contains("/100") || page.contains("classement est calculé")); // le calcul reste interne
         assertTrue(page.contains("value=\"Articulation\" selected"), page);
         assertTrue(page.contains("Nouveau : pas encore d&#39;avis de parents"));
+
+        // 3. Seulement les choix de Nutq
+        assertTrue(page.contains("value=\"Français\" selected"));
+        for (String retire : List.of("Peu importe", "value=\"Anglais\"", "value=\"Surdité\"", "value=\"Autisme\"")) {
+            assertFalse(page.contains(retire), retire);
+        }
+        for (String propose : List.of("Arabe", "Retard de langage", "Bilinguisme", "Bégaiement", "Problèmes de lecture")) {
+            assertTrue(page.contains("value=\"" + propose + "\""), propose);
+        }
+        // Les 24 gouvernorats, avec plusieurs choix possibles
+        assertEquals(24, page.split("type=\"checkbox\" name=\"ville\"", -1).length - 1);
+
+        // 4. Bégaiement en arabe : Karim et Ines. Avec Nabeul : Ines seule. Une ville inventée est ignorée.
+        page = page(get(adresse).param("besoin", "Bégaiement").param("langue", "Arabe").session(parent));
+        assertEquals(List.of("Dr. Karim Trabelsi", "Dr. Ines Gharbi"), noms(page));
         assertTrue(page.contains("Diplôme pas encore vérifié"));
-
-        // 3. Zoé parle anglais : ceux qui ne le parlent pas passent à part, à la fin
-        page = page(get(adresse).param("langue", "Anglais").param("besoin", "Articulation").param("ville", "").session(parent));
-        assertEquals(List.of("Dr. Sonia Mejri", "Dr. Ines Gharbi", "Dr. Amel Ben Ali", "Dr. Hatem Jlassi", "Dr. Karim Trabelsi"), noms(page));
-        int aPart = page.indexOf("Ne parlent pas anglais");
-        assertTrue(page.indexOf("Dr. Ines Gharbi") < aPart && aPart < page.indexOf("Dr. Amel Ben Ali"));
-        assertTrue(page.contains("Ne parle pas anglais"));
-
-        // 4. Bégaiement, cabinet à Nabeul, et une ville inventée est ignorée
-        page = page(get(adresse).param("besoin", "Bégaiement").param("langue", "").param("ville", "Nabeul").session(parent));
-        assertEquals("Dr. Karim Trabelsi", noms(page).get(0)); // même score qu'Ines, mais des avis
-        assertEquals("Dr. Ines Gharbi", noms(page).get(1));
+        page = page(get(adresse).param("besoin", "Bégaiement").param("langue", "Arabe").param("ville", "Nabeul").session(parent));
+        assertEquals(List.of("Dr. Ines Gharbi"), noms(page));
         assertTrue(page.contains("Cabinet à Nabeul</span>"));
-        assertTrue(page.contains("Cabinet à Tunis, pas à Nabeul"));
-        assertTrue(page(get(adresse).param("ville", "Paris").session(parent)).contains("value=\"\" selected=\"selected\">Toutes les villes"));
+        assertTrue(page(get(adresse).param("ville", "Paris").session(parent)).contains("Toute la Tunisie</span>"));
+        page = page(get(adresse).param("langue", "Arabe").param("ville", "Nabeul", "Le Kef").session(parent));
+        assertTrue(page.contains(">Le Kef, Nabeul</span>"));
+        assertTrue(page.contains("Pas encore d&#39;orthophoniste ici : Le Kef."));
+        page = page(get(adresse).param("ville", "Le Kef").session(parent));
+        assertEquals(List.of(), noms(page));
+        assertTrue(page.contains("Aucun orthophoniste ne correspond à tous ces critères"));
 
         // 5. Une erreur (pas d'accord) garde les critères ; puis Zoé est inscrite chez Ines
-        page = page(post(adresse).param("orthophoniste", "o5").param("langue", "Anglais").param("besoin", "").param("ville", "")
+        page = page(post(adresse).param("orthophoniste", "o5").param("langue", "Arabe").param("besoin", "Bégaiement").param("ville", "Nabeul")
             .session(parent));
         assertTrue(page.contains("Votre accord"));
-        assertEquals("Dr. Sonia Mejri", noms(page).get(0));
+        assertEquals(List.of("Dr. Ines Gharbi"), noms(page));
         mvc.perform(post(adresse).param("orthophoniste", "o5").param("accord", "true").session(parent))
             .andExpect(redirectedUrl("/parents?enfant=p5"));
     }
@@ -194,6 +203,10 @@ class RecommandationTest {
             noms.add(m.group(1));
         }
         return noms;
+    }
+
+    private static List<String> ids(List<Recommandation> classement) {
+        return classement.stream().map(r -> r.reputation().orthophoniste().id()).toList();
     }
 
     private static Orthophoniste orthophoniste(String id, String ville, List<String> specialites, List<String> langues, boolean verifie) {
