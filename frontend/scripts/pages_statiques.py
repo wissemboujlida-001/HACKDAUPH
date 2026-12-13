@@ -91,6 +91,14 @@ def ajouter_bandeau(page: str) -> str:
     return page[:m.end()] + bandeau + page[m.end():] if m else bandeau + page
 
 
+def preparer_apercu(page: str) -> str:
+    """Les formulaires et l’enregistreur appartiennent au serveur, même si JavaScript est désactivé."""
+    page = re.sub(r'(<head\b[^>]*>)', r'''\1<meta http-equiv="Content-Security-Policy" content="form-action 'none'">''', page, count=1)
+    page = re.sub(r'<script\b[^>]*\bsrc="/(?:js/exercice|nutq/enregistreur/nutq-enregistreur)\.js"[^>]*></script>', '', page)
+    page = re.sub(r'\s(?:nonce|data-seance)="[^"]*"', '', page)
+    return re.sub(r'<input\b[^>]*\bname="seance"[^>]*>', '', page)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--serveur", default="http://localhost:8080")
@@ -110,7 +118,8 @@ def main() -> int:
         if qui:
             nom, adresse, champs = qui
             corps = urllib.parse.urlencode(champs).encode()
-            navigateur.open(a.serveur + adresse, data=corps, timeout=30).read()
+            requete = urllib.request.Request(a.serveur + adresse, data=corps, headers={"Origin": a.serveur})
+            navigateur.open(requete, timeout=30).read()
         for chemin in chemins:
             reponse = navigateur.open(a.serveur + chemin, timeout=30)
             arrivee = urllib.parse.urlparse(reponse.geturl()).path or "/"
@@ -122,7 +131,7 @@ def main() -> int:
     for chemin, page in pages.items():
         cible = sortie / fichier_de(chemin)
         cible.parent.mkdir(parents=True, exist_ok=True)
-        cible.write_text(ajouter_bandeau(corriger_liens(page, base, enregistrees)), encoding="utf-8")
+        cible.write_text(ajouter_bandeau(corriger_liens(preparer_apercu(page), base, enregistrees)), encoding="utf-8")
     (sortie / "404.html").write_text(PAGE_ABSENTE.format(base=base, depot=DEPOT), encoding="utf-8")
     (sortie / ".nojekyll").write_text("", encoding="utf-8")
     print(f"{len(pages)} pages enregistrées dans {sortie} (adresse de base : {base})")

@@ -43,10 +43,11 @@ jobs:
         working-directory: frontend
         run: |
           JAR=$(ls target/*.jar | grep -v '\.original$' | head -1)
-          java -jar "$JAR" --server.port=8080 --nutq.moteur.actif=false \
-            --spring.datasource.url=jdbc:h2:mem:apercu --nutq.verification.active=false > ../serveur.log 2>&1 &
+          java -jar "$JAR" --server.address=127.0.0.1 --server.port=8080 --nutq.moteur.actif=false \
+            --spring.datasource.url=jdbc:h2:mem:apercu --nutq.demo.comptes-actifs=true \
+            --nutq.verification.active=false --nutq.mfa.active=false > ../serveur.log 2>&1 &
           for i in $(seq 1 60); do
-            curl -sf http://localhost:8080/ > /dev/null && exit 0
+            curl -sf http://127.0.0.1:8080/ > /dev/null && exit 0
             sleep 2
           done
           cat ../serveur.log
@@ -54,7 +55,7 @@ jobs:
 
       - name: Enregistrer les pages
         run: >
-          python3 frontend/scripts/pages_statiques.py --serveur http://localhost:8080
+          python3 frontend/scripts/pages_statiques.py --serveur http://127.0.0.1:8080
           --base "/${{ github.event.repository.name }}/" --sortie _site
 
       - uses: actions/configure-pages@v5
