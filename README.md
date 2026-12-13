@@ -67,8 +67,24 @@ configuré, le code s'affiche sur la page (démonstration).
 
 **Repartir de zéro** : arrêter le site et supprimer `frontend/data/nutq-base.mv.db`.
 
-Ce site GitHub Pages présente le projet ; l'application elle-même tourne sur un serveur (ici, le PC de
-l'équipe), car elle a besoin de Java, de Python et des modèles de reconnaissance.
+## Aperçu en ligne (GitHub Pages)
+
+https://wissemboujlida-001.github.io/HACKDAUPH/ montre quelques pages de Nutq **telles que le serveur les rend**,
+avec des données inventées : accueil, connexion, espace parents, espace orthophoniste (fiche et bilan d'un
+patient), carte et exercice de l'enfant. C'est un aperçu : les formulaires, le micro et l'analyse de la voix ont
+besoin de l'application complète (Spring Boot et moteur IA Python), et un bandeau le dit sur chaque page.
+
+Le workflow `.github/workflows/pages.yml` le refait à chaque changement de `frontend/` sur `main` : il construit le
+site, le lance en démonstration (sans moteur IA, base en mémoire) et enregistre les pages avec
+`frontend/scripts/pages_statiques.py`. Réglage à faire une seule fois : *Settings → Pages → Build and deployment →
+Source : GitHub Actions*.
+
+Pour voir l'aperçu sur son PC avant de pousser (après avoir lancé le site en démonstration sur le port 8080) :
+
+```powershell
+python frontend\scripts\pages_statiques.py --serveur http://localhost:8080 --base / --sortie _site
+python -m http.server 8000 --directory _site      # puis ouvrir http://localhost:8000
+```
 
 ## Organisation du dépôt
 

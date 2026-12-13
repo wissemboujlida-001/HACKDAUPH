@@ -1,0 +1,74 @@
+# Site GitHub Pages : un aperçu de Nutq tel que le serveur Spring Boot le rend (pas le README).
+#
+# Les pages sont des modèles Thymeleaf : seul le serveur produit le vrai HTML. Ce workflow construit le site,
+# le lance en démonstration (sans moteur IA, base en mémoire, données inventées), enregistre les pages avec
+# frontend/scripts/pages_statiques.py, puis les publie. Les formulaires, le micro et l'analyse de la voix ont
+# besoin de l'application complète : un bandeau le dit sur chaque page.
+#
+# Une seule fois : Settings → Pages → Build and deployment → Source : « GitHub Actions ».
+name: Aperçu du site sur GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Construire le site Spring Boot
+        working-directory: frontend
+        run: mvn -B -q -DskipTests package
+
+      - name: Lancer le site en démonstration
+        working-directory: frontend
+        run: |
+          JAR=$(ls target/*.jar | grep -v '\.original$' | head -1)
+          java -jar "$JAR" --server.port=8080 --nutq.moteur.actif=false \
+            --spring.datasource.url=jdbc:h2:mem:apercu --nutq.verification.active=false > ../serveur.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/ > /dev/null && exit 0
+            sleep 2
+          done
+          cat ../serveur.log
+          exit 1
+
+      - name: Enregistrer les pages
+        run: >
+          python3 frontend/scripts/pages_statiques.py --serveur http://localhost:8080
+          --base "/${{ github.event.repository.name }}/" --sortie _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - id: publication
+        uses: actions/deploy-pages@v4
