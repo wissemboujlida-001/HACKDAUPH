@@ -1,7 +1,9 @@
 # Backend Nutq (Python)
 
-Le moteur d'analyse de la prononciation et l'**API REST** qu'appelle le serveur Spring Boot du frontend
-(il garde les comptes et les séances ; le moteur Python analyse et oublie).
+Le moteur d'analyse de la prononciation et l'**API REST** qu'appelle le site Spring Boot (`../frontend`).
+Le site garde toutes les données ; le moteur Python analyse et oublie.
+Il juge exactement comme la première version de Nutq (`app.py`, Streamlit) : un mot ou une syllabe comme l'onglet
+« Mot », une phrase comme l'onglet « Phrase », toujours par rapport au son travaillé.
 Contrat complet des routes : **[API.md](API.md)** · documentation interactive : `http://localhost:8000/docs`.
 
 ## Organisation
@@ -14,15 +16,18 @@ backend/
 │   ├── securite.py         clé de l'orthophoniste, pseudonymes et noms de fichiers sûrs
 │   ├── modeles.py          schémas JSON échangés avec le frontend
 │   ├── moteur.py           audio + mots attendus -> résultat détaillé (utilisé par les routes)
+│   ├── retour.py           ce que voit l'enfant, comme app.py : message, mot en couleurs, fautes, conseil, vidéo
+│   ├── parcours.py         niveaux 1 syllabes, 2 mots, 3 phrases ; la syllabe difficile avant chaque mot
 │   └── routes/
 │       ├── analyse.py      /sante, /analyser
-│       ├── exercices.py    /lexique, /voix, /videos-youtube/suggestion
-│       ├── orthophonie.py  /propositions, /bilan : sans mémoire, pour le Spring Boot du frontend
-│       └── suivi.py        /patients/... : mode autonome (séances, essais, accord vidéo, vidéos)
+│       ├── exercices.py    /parcours, /parcours/sons, /syllabes, /lexique, /voix, /videos-youtube/suggestion
+│       ├── orthophonie.py  /propositions, /bilan : sans mémoire, pour le site
+│       └── suivi.py        /patients/... : mode autonome, NON utilisé par le site (essayer le moteur seul)
 ├── nutq/                   le moteur (indépendant du web)
 │   ├── recognizer.py       sons reconnus par wav2vec2 (français / arabe)
 │   ├── align.py, analyse.py   comparaison aux sons attendus, classement des fautes
 │   ├── preuve.py           réécoute de l'enregistrement pour confirmer une faute
+│   ├── syllabes.py         mots coupés en syllabes écrites (cha|peau, فَ|رَا|شَة) à partir de leur prononciation
 │   ├── phonetics.py, lettres.py, lexique.py, bkt.py, crosscheck.py, bruit.py, audio_io.py
 │   ├── suivi.py            séances, essais, bilan des lettres
 │   ├── camera.py           accord du parent et vidéos de la bouche
@@ -39,7 +44,8 @@ backend/
 ## Installer et lancer (Windows)
 
 1. `installer.bat` : crée `.venv` (Python 3.12) et installe les bibliothèques (torch : quelques minutes).
-2. `lancer_api.bat` : l'API sur `http://localhost:8000` (le frontend l'appelle).
+2. `lancer_api.bat` : l'API sur `http://localhost:8000` (le site l'appelle ; adresse réglable côté site avec
+   `nutq.ai.engine.url`).
 3. Facultatif : `lancer.bat` : l'interface Streamlit de démonstration sur `http://localhost:8501`.
 
 Les modèles de reconnaissance (≈ 1 Go chacun) se téléchargent au premier essai. La voix modèle a besoin
@@ -55,9 +61,10 @@ cd backend
 .venv\Scripts\python.exe -m pytest tests -q
 ```
 
-Les tests de l'API remplacent le modèle de reconnaissance par un faux : ils ne téléchargent rien.
+51 tests. Ceux de l'API remplacent le modèle de reconnaissance par un faux : ils ne téléchargent rien.
 
 ## Données des enfants
 
-Tout ce qui concerne un enfant (séances, accord du parent, vidéos de la bouche) est dans
-`data/enfants/<pseudonyme>_suivi/`, sur ce serveur uniquement, et exclu de GitHub par `.gitignore`.
+Avec le site, le moteur ne garde rien : la voix est analysée en mémoire, puis oubliée. Le site garde les
+données dans sa propre base. Le mode autonome (`/patients/...`, `app.py`) écrit dans `data/enfants/`, sur ce
+serveur uniquement, exclu de GitHub par `.gitignore`.
