@@ -43,6 +43,17 @@
                 <span class="font-bold text-slate-800" th:text="|${recompense.etoiles} étoiles sur ${recompense.maximum}|">9 étoiles sur 9</span></p>
             <p class="text-sm text-slate-600 mt-1" th:unless="${recompense.coffre.name() == 'OR'}">La prochaine fois, avec 3 étoiles partout, c'est le coffre en or !</p>
 
+            <!-- Parcours du moteur IA : niveau suivant si la séance est réussie -->
+            <div th:if="${passage != null}" class="mt-4 rounded-2xl p-4 font-bold"
+                 th:classappend="${passage.reussi} ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-900 border border-amber-200'">
+                <p th:if="${passage.reussi and passage.sonSuivant}" class="text-lg">
+                    🎉 Tu as fini le son <bdi th:text="${passage.avant.son}">ch</bdi> ! Prochain son : <bdi th:text="${passage.apres.son}">s</bdi>.</p>
+                <p th:if="${passage.reussi and !passage.sonSuivant}" class="text-lg"
+                   th:text="|🎉 Niveau réussi ! La prochaine fois : niveau ${passage.apres.niveau} sur 3, ${passage.apres.nomNiveau}.|">🎉 Niveau réussi !</p>
+                <p th:unless="${passage.reussi}"
+                   th:text="|Tu as réussi ${passage.pourcentage} % des mots. Encore une séance à ce niveau (${passage.avant.nomNiveau}) : il en faut 80 % pour passer au suivant.|">Encore une séance à ce niveau.</p>
+            </div>
+
             <!-- Actions : visibles sans faire défiler -->
             <div class="flex flex-col sm:flex-row justify-center items-center gap-4 my-6">
                 <a th:href="@{/enfant}" class="btn-jeu">Retour à ma carte</a>

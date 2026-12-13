@@ -7,8 +7,10 @@
  *     maxSecondes: 8,            // arrêt automatique (8 s pour un mot, 20 s pour une phrase)
  *     filmer: true,              // false = micro seul (pas d'accord du parent)
  *     onEnregistrement: ({ audio, video, secondes }) => { ... },  // audio : Blob WAV ; video : Blob webm ou null
- *     api: "http://localhost:8000/" // seulement si ce fichier est copié dans le frontend au lieu d'être chargé depuis l'API
+ *     modele: "/nutq/face_mesh/",  // facultatif : où sont les fichiers face_mesh (par défaut ../face_mesh/)
+ *     boutonInterne: true          // false : la page garde son propre bouton et appelle rec.demarrer() / rec.arreter()
  *   });
+ *   rec.pret.then(ok => ...);    // true quand la caméra et le micro sont ouverts, false s'ils sont refusés
  *   rec.fermer();                // libère la caméra et le micro
  *
  * Ce qu'il fait (tout dans le navigateur, rien n'est envoyé ailleurs) :
@@ -20,8 +22,10 @@
 (function () {
   "use strict";
   const SCRIPT = document.currentScript;
-  const BASE_API = SCRIPT ? new URL("../../", SCRIPT.src).href : "/";            // http://hote:8000/
-  let baseModele = BASE_API + "static/face_mesh/";                                // option « api » pour changer
+  // Les fichiers du modèle de visage sont dans le dossier « face_mesh » voisin de celui de ce script :
+  //   API Python : /static/enregistreur/nutq-enregistreur.js -> /static/face_mesh/
+  //   Spring Boot : /nutq/enregistreur/nutq-enregistreur.js  -> /nutq/face_mesh/
+  let baseModele = SCRIPT ? new URL("../face_mesh/", SCRIPT.src).href : "/static/face_mesh/";
 
   const TEXTES = {
     fr: { pret: "🎥 Appuie et parle", micro: "🎙️ Appuie et parle", stop: "⏹️ J'ai fini",
@@ -131,8 +135,8 @@
 
   // ---- Un enregistreur dans un élément de la page -------------------------------------------------------------
   function creer(conteneur, options) {
-    const o = Object.assign({ langue: "fr", maxSecondes: 8, filmer: true, onEnregistrement: () => {} }, options || {});
-    if (o.api && !detecteurPromesse) baseModele = o.api.replace(/\/?$/, "/") + "static/face_mesh/";   // fichier copié dans le frontend
+    const o = Object.assign({ langue: "fr", maxSecondes: 8, filmer: true, boutonInterne: true, onEnregistrement: () => {} }, options || {});
+    if (o.modele && !detecteurPromesse) baseModele = o.modele.replace(/\/?$/, "/");   // autre emplacement du modèle
     const T = TEXTES[o.langue] || TEXTES.fr;
     conteneur.innerHTML = `
       <div class="nutq-rec" dir="${o.langue === "ar" ? "rtl" : "ltr"}" style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;font-family:system-ui,sans-serif">
@@ -146,7 +150,7 @@
           </div>
           <div class="etat" style="font-size:14px;margin-top:6px"></div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;min-width:200px">
+        <div style="display:${o.boutonInterne ? "flex" : "none"};flex-direction:column;gap:8px;min-width:200px">
           <button class="bouton" disabled style="font-size:17px;padding:10px 16px;border-radius:10px;border:0;cursor:pointer;color:#fff;background:#ff4b4b">…</button>
           <div class="aide" style="font-size:14px;opacity:.85"></div>
           <video class="apercu" controls playsinline style="width:200px;border-radius:8px;display:none"></video>
@@ -199,6 +203,9 @@
       }
     }
 
+    let signalerPret;
+    const pret = new Promise((ok) => { signalerPret = ok; });
+
     async function ouvrir() {
       aide.textContent = T.attente;
       const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
@@ -207,15 +214,16 @@
           ? { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" }, audio } : { audio });
       } catch (e) {
         try { flux = await navigator.mediaDevices.getUserMedia({ video: o.filmer, audio: true }); }
-        catch (e2) { aide.textContent = T.refus; return; }
+        catch (e2) { aide.textContent = T.refus; etat.textContent = T.refus; signalerPret(false); return; }
       }
-      if (ferme) { flux.getTracks().forEach((p) => p.stop()); return; }
+      if (ferme) { flux.getTracks().forEach((p) => p.stop()); signalerPret(false); return; }
       if (o.filmer) {
         camera.srcObject = flux;
         camera.addEventListener("loadedmetadata", () => { ecran.style.height = Math.round(360 * H() / W()) + "px"; placerCadre(); });
         suivreBouche();
       }
       bouton.disabled = false; bouton.textContent = o.filmer ? T.pret : T.micro; aide.textContent = o.filmer ? T.aide : T.aideMicro;
+      signalerPret(true);
     }
 
     function dessinerBouche() {
@@ -229,6 +237,7 @@
     }
 
     async function demarrer() {
+      if (enCours || !flux) return;
       enCours = true; morceaux = []; videoMorceaux = []; images = []; debutAudio = null; derniereImage = 0;
       contexte = contexte || new AudioContext();
       await contexte.resume();
@@ -305,7 +314,7 @@
           }
         } catch (e) { console.error("Nutq : découpage de la vidéo", e); }
         etat.textContent = boite ? T.trouvee : "";
-        apercu.src = URL.createObjectURL(video); apercu.style.display = "block";
+        if (o.boutonInterne) { apercu.src = URL.createObjectURL(video); apercu.style.display = "block"; }
         enregistreur = null;
       }
       bouton.disabled = false; bouton.textContent = o.filmer ? T.pret : T.micro;
@@ -315,16 +324,19 @@
     bouton.addEventListener("click", () => (enCours ? arreter() : demarrer()));
     ouvrir();
     return {
+      demarrer,
       arreter,
+      pret,
       fermer() {
         ferme = true; clearTimeout(minuteur); cancelAnimationFrame(dessin);
         if (instanceActive === instance) instanceActive = null;
         if (flux) flux.getTracks().forEach((p) => p.stop());
         if (contexte) contexte.close();
+        signalerPret(false);
         conteneur.innerHTML = "";
       },
     };
   }
 
-  window.NutqEnregistreur = { creer, version: "1.0" };
+  window.NutqEnregistreur = { creer, version: "1.1" };
 })();

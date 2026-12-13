@@ -42,7 +42,7 @@ Le détail de chaque méthode est en commentaire dans les interfaces.
 
 `CompteService.verifier(identifiant, motDePasse)` renvoie le compte et son rôle (`PARENT` ou `ORTHOPHONISTE`), ou rien si la connexion est refusée. Le rôle détermine l'espace ouvert, et `AccesEspaces` bloque l'autre. L'espace enfant s'ouvre avec l'identifiant de l'enfant, ou depuis l'espace parents.
 
-Les comptes de démonstration sont dans `application.properties`, en clair. Le back-end doit stocker des mots de passe hachés et limiter les essais répétés.
+Les comptes de démonstration sont dans `application.properties`, en clair ; au démarrage, ils sont ajoutés à la base avec un mot de passe haché (voir « Comptes » plus haut). Il reste à limiter les essais de connexion répétés.
 
 ### Qui ouvre le site
 
@@ -57,7 +57,7 @@ Depuis la fiche d'un patient, l'orthophoniste ouvre une séance et confirme ou c
 
 - `avisIa` garde l'avis de l'IA, `motsARevoir` contient la décision finale. Conserver les deux permet de mesurer les erreurs de l'IA.
 - Le bilan, les mots à revoir et l'espace parents utilisent toujours `motsARevoir`. Les étoiles de l'enfant ne changent pas.
-- Le bouton « Écouter » est désactivé. Pour l'activer, le back-end doit conserver l'enregistrement du dernier essai analysé de chaque exercice, avec l'accord du parent et une durée limitée.
+- Avec Nutq Plus et l'accord du parent, chaque exercice montre la vidéo de la bouche du dernier essai analysé (voir « Vidéo de la bouche » plus haut). Le back-end devra en limiter la durée de conservation.
 
 ### Avis sur les orthophonistes
 
@@ -66,7 +66,32 @@ Un parent compare les orthophonistes et donne une note de 1 à 5, avec un commen
 - Seul un parent dont l'enfant est suivi peut noter. La page le vérifie avec `PatientService.orthophonistesDe(compte)`, qui renvoie aussi à un orthophoniste sa propre fiche.
 - Un seul avis par parent et par orthophoniste. Le modifier efface la réponse, car elle concernait l'ancien texte.
 - Le nom du parent n'est jamais affiché, car il révélerait que son enfant est suivi. Le back-end garde le lien entre l'avis et le compte sans le transmettre aux pages.
-- `Reputation` calcule la moyenne et le classement. Pour le classement, chaque orthophoniste reçoit 3 avis fictifs à 3,5 : un seul avis à 5 étoiles ne suffit pas pour être premier. La moyenne affichée reste la vraie. Ceux qui n'ont pas encore d'avis sont à la fin, sans rang.
+- `Reputation` calcule la moyenne et le classement. Pour le classement, chaque orthophoniste reçoit 3 avis fictifs à 3,5 : un seul avis à 5 étoiles ne suffit pas pour être premier. La moyenne affichée reste la vraie. Sur la page « Avis », ceux qui n'ont pas encore d'avis sont à la fin, sans rang.
+
+### Choix de l'orthophoniste dans Nutq Plus : classement par recommandation
+
+Après avoir créé son compte, un orthophoniste remplit son profil (ville, débuts, diplôme, spécialités, langues).
+Dès qu'il est enregistré, les parents qui choisissent Nutq Plus le trouvent dans la liste (`parents/choix`),
+classée par `Recommandation` :
+
+| Critère | Points | Quand il compte |
+|---|---|---|
+| Avis des parents (moyenne prudente de `Reputation`, 3,5 sans avis) | 40 | toujours |
+| Spécialité demandée (« Articulation » par défaut, c'est le travail de Nutq) | 20 | si le parent en choisit une |
+| Parle la langue de l'enfant (langue des dernières séances pour un enfant déjà inscrit) | 20 | si le parent en choisit une |
+| Cabinet dans la ville choisie | 10 | si le parent en choisit une |
+| Diplôme vérifié | 10 | toujours |
+
+- Le score est ramené sur 100. Ceux qui ne parlent pas la langue choisie sont montrés à part, à la fin.
+  À score égal : le plus d'avis, puis l'ordre alphabétique.
+- Chaque orthophoniste a sa liste « Pourquoi cette place » (✓ pour, ✗ contre, • neutre, toujours avec un texte),
+  et la page explique le barème. Aucun orthophoniste ne paie pour monter. Un nouveau sans avis a sa chance.
+- Les critères viennent de la page (`langue`, `besoin`, `ville`) et ne sont pas enregistrés. Seules les valeurs
+  proposées par la page sont gardées.
+- Un profil pas encore vérifié est proposé, avec « Diplôme pas encore vérifié » et 10 points de moins.
+  Avec de vraies familles, ne proposer que les diplômes vérifiés (voir `PatientService.orthophonistes()`).
+- **Tests :** `RecommandationTest`.
+
 
 ### Création d'un compte parent
 
@@ -167,13 +192,131 @@ La page reçoit ce JSON (classe `ResultatAnalyse`) :
 - L'audio arrive en webm, mp4 ou ogg selon le navigateur. Il faut le convertir si le moteur attend du wav.
 - L'adresse prévue pour le moteur Python est dans `application.properties` (`nutq.ai.engine.url`). Elle n'est pas encore utilisée.
 
+## Comptes : base de données et vérification de l'e-mail ou du téléphone
+
+Les comptes des parents et des orthophonistes, les profils des orthophonistes et les avis des parents sont dans une base de données H2 (fichier `data/nutq-base.mv.db`,
+ignoré par Git), avec Spring JDBC. Classes du dossier `compte` :
+
+| Classe | Rôle |
+|---|---|
+| `ComptesEnBase` | La table `compte` (créée au démarrage si elle n'existe pas) |
+| `CompteBase` | Le `CompteService` utilisé par le site : connexion, création, comptes de démonstration ajoutés à la base |
+| `MotsDePasse` | Mots de passe hachés (PBKDF2-HMAC-SHA256, sel aléatoire) ; empreinte des codes |
+| `VerificationContact` | Code à 6 chiffres : valable 15 minutes, 5 essais, nouveau code après 30 secondes |
+| `EnvoiCode` | Envoi par e-mail (SMTP de `spring.mail.*`) ; sans envoi possible et en démonstration, le code s'affiche |
+| `OrthophonistesEnBase` | La table `fiche_orthophoniste` : les profils publics, gardés par `PatientDemo` |
+| `AvisEnBase` | La table `avis` : l'`AvisService` utilisé par le site (avis de démonstration ajoutés au premier démarrage) |
+
+- **Parcours :** création du compte → page « Vérifiez votre compte » → bon code → le compte s'ouvre.
+  Un compte non vérifié ne peut pas se connecter : la connexion renvoie vers la page du code et en envoie un nouveau.
+- **Identifiant :** une adresse e-mail ou un numéro de téléphone (`+21622123456`), avec `nutq.verification.active=true`.
+- **E-mail réel :** décommenter `spring.mail.*` dans `application.properties` (Gmail : un « mot de passe d'application »),
+  et donner l'identifiant et le mot de passe au lancement (`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`), jamais dans Git.
+- **SMS :** il faut un service payant (Twilio ou autre) : à brancher dans `EnvoiCode`. En attendant, le téléphone ne marche
+  qu'en démonstration.
+- **Démonstration :** `nutq.verification.demo=true` affiche le code sur la page quand rien ne peut l'envoyer. À mettre à
+  `false` avec de vraies familles.
+- **Autre base :** changer `spring.datasource.url` (MySQL, PostgreSQL) et ajouter son pilote dans `pom.xml`.
+  `nutq.comptes.base=false` rend la main au `CompteService` du back-end.
+- **Tests :** `CompteTest` (vérification, essais, expiration, mots de passe hachés) et `CourrielTest` (envoi par e-mail).
+  Les tests utilisent une base en mémoire (`src/test/resources/config/application.properties`).
+
+## Moteur IA Python branché (`nutq.moteur.actif=true`, la valeur par défaut)
+
+Le dossier `backend` du dépôt contient le moteur IA (FastAPI). Avec `nutq.moteur.actif=true` (valeur par défaut
+depuis la mise en commun ; `false` pour une démonstration sans moteur, avec une analyse inventée), les classes du
+dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux autres services :
+
+| Classe | Route du moteur | Rôle |
+|---|---|---|
+| `AnalyseVocaleMoteur` | `POST /analyser` | vraie analyse de la voix ; fautes dites à l'enfant (`messagesFautes`) ; vidéo YouTube (`videoConseil`) pour Nutq Plus seulement |
+| `PropositionMoteur` | `GET /propositions` | mots, syllabes et phrases du lexique vérifié à la main |
+| `ProgrammeMoteur` + `Parcours` | `GET /parcours`, `GET /parcours/sons` | séances par niveaux : 1 syllabes, 2 mots, 3 phrases ; 80 % de mots réussis ouvre le niveau suivant, puis le son suivant |
+| `VoixModele` | `GET /voix` | bouton « Écouter » : MP3 de la voix modèle (tunisienne en arabe, voix d'enfant en français), relayé par `GET /exercice/voix?texte=…` ; seulement les mots et exercices de la séance en cours ; 300 MP3 gardés en mémoire |
+| `EtatMoteur` | `GET /sante` | le moteur répond-il ? Vérifié au démarrage (message dans le journal), puis au plus toutes les 15 s, et après chaque appel raté |
+| `MoteurClient` | — | les appels HTTP, avec l'en-tête `X-Cle-Serveur` si `nutq.moteur.cle` est défini |
+
+Le moteur ne garde rien pour le site : toutes les données sont dans la base de Spring Boot (partie suivante).
+Les routes `/patients/...` du moteur (mode autonome) ne sont pas utilisées par le site.
+
+- **Lancer :** `backend\lancer_api.bat` (port 8000), puis dans VS Code « Lancer Nutq avec le moteur IA ».
+- **Niveaux :** le parent choisit le son (formule gratuite) et l'enfant repart du niveau 1. Les mots choisis par
+  l'orthophoniste passent toujours avant le parcours. La carte et le bilan de l'enfant affichent le niveau.
+- **Avant une démonstration :** `GET /etat-moteur` doit répondre `{"actif":true,"disponible":true}`.
+- **Moteur arrêté :** la page d'exercice prévient l'enfant (« Nutq ne peut pas écouter ta voix en ce moment ») ;
+  l'analyse répond 503 (la page propose de réessayer, jamais un faux résultat) ; les séances prennent les mots de
+  démonstration ; l'orthophoniste n'a pas de propositions ni de statistiques ; « Écouter » prend la voix de l'appareil.
+  Les pages n'attendent pas un moteur connu comme arrêté.
+- **Voix modèle :** exercice.js demande d'abord le MP3 ; s'il ne joue pas en 6 secondes (moteur arrêté, pas
+  d'internet à la première lecture d'un texte), la voix de l'appareil lit à la place. Le mot lu s'allume au fil du MP3.
+- **Tests :** `MoteurTest` lance un faux moteur sur un port libre et vérifie tout le parcours, la voix modèle et
+  `/etat-moteur` ; `MoteurEnPanneTest` vérifie le site avec un moteur arrêté.
+
+### Données gardées par le site (base H2)
+
+Spring Boot est le seul à garder les données. En plus des tables `compte`, `fiche_orthophoniste` et `avis`,
+la table `sauvegarde` garde l'état de chaque service après chaque changement, relu au démarrage
+(`sauvegarde/Sauvegardes`) :
+
+| Clé | Service | Contenu |
+|---|---|---|
+| `patients` | `PatientDemo` | enfants, leur parent, leur orthophoniste, codes en attente, dernier numéro donné |
+| `suivi` | `SuiviDemo` | séances envoyées, vérifications, messages et observations pour les parents |
+| `progressions` | `ProgressionDemo` | étoiles, coupes et badges |
+| `programmes` | `ProgrammeDemo` | mots choisis par l'orthophoniste |
+| `parcours` | `Parcours` | niveau de chaque enfant, son par son |
+| `accords-video` | `AccordsVideo` | date de l'accord écrit du parent (le texte accepté est `AccordsVideo.TEXTE`) |
+| `essais/{patient}` | `EssaisAnalyses` | détail lettre par lettre des essais analysés (statistiques de l'orthophoniste) |
+
+- Les données de démonstration ne sont créées qu'au tout premier démarrage (base vide).
+- Les vidéos de la bouche restent des fichiers (`nutq.videos.dossier`). Une séance pas encore terminée reste
+  dans la session du navigateur.
+- Format : objets Java sérialisés, relus avec un filtre (seulement les classes du site, `java.util`, `java.time`).
+  Un état qui ne peut plus être relu (classe changée) est ignoré : le service repart de la démonstration.
+  Pour repartir de zéro : arrêter le site et supprimer `data/nutq-base.mv.db`.
+- Un vrai back-end (`@Profile("backend")`) remplacera ces services par des tables à lui.
+- **Tests :** `SauvegardeTest` crée de nouveaux services qui ne lisent que la base, comme après un redémarrage.
+
+### Vidéo de la bouche (Nutq Plus, avec l'accord écrit du parent)
+
+- Le parent donne ou retire son accord sur sa page (`POST /parents/enfants/{id}/video-bouche`, `AccordsVideo`).
+  Retirer l'accord supprime toutes les vidéos de l'enfant.
+- Avec l'accord, la page d'exercice ouvre la caméra (`static/nutq/enregistreur`, MediaPipe dans `static/nutq/face_mesh`) :
+  seule la bouche est filmée, pendant que l'enfant parle. La vidéo part avec l'audio vers `POST /api/analyser-audio`
+  (champ `video`) ; seul l'audio va au moteur.
+- `VideosBouche` garde la vidéo du dernier essai analysé de chaque exercice dans `nutq.videos.dossier`
+  (`data/videos-bouche`, ignoré par Git), rangée par patient et par séance (l'id de `Seance` devient celui du feedback).
+- L'orthophoniste la regarde sur « Vérifier la séance » (`GET /orthophoniste/patients/{id}/seances/{seance}/videos/{n}`).
+- La date de l'accord est gardée dans la base. À faire : limiter la durée de conservation des vidéos.
+
+### Suivi par l'orthophoniste : fautes, vidéos et bilan
+
+- **Statistiques des fautes** (fiche du patient et page Bilan) : chaque essai analysé par le moteur garde son détail
+  lettre par lettre (`EssaisAnalyses`, jamais envoyé au navigateur de l'enfant). La page demande au moteur
+  `POST /bilan`, qui calcule les lettres difficiles, les mots difficiles et les fautes fréquentes sans rien garder.
+- **Vidéos de prononciation** : les dernières sur la fiche, toutes dans le bilan, chacune reliée à « Vérifier la séance ».
+- **Bilan** (`/orthophoniste/patients/{id}/bilan`) : progrès, statistiques, séances, vidéos, et observations pour les
+  parents. L'orthophoniste écrit une observation (son ou thème, statut, texte, conseil pour la maison) : elle apparaît
+  aussitôt dans « Observations et conseils » de l'espace parents. Le bilan s'imprime ou s'enregistre en PDF.
+- **Contrat :** `SuiviService` a deux méthodes de plus, `ajouterBilanParent` et `retirerBilanParent`
+  (méthodes par défaut : un back-end qui ne les fournit pas compile toujours, mais refuse l'ajout).
+  `EssaisAnalyses` est gardé dans la base (voir « Données gardées par le site »).
+
 ## Appels faits par les pages
 
 | Adresse | Paramètres | Réponse |
 |---|---|---|
-| `POST /api/analyser-audio` | `audio` (fichier), `etape` | JSON ci-dessus |
+| `POST /api/analyser-audio` | `audio` (fichier), `etape`, `video` (facultatif : la bouche, Nutq Plus avec accord) | JSON ci-dessus, plus `messagesFautes` et `videoConseil` |
+| `GET /exercice/voix` | `texte` : un mot ou un exercice de la séance en cours | MP3 de la voix modèle ; 404 (texte hors séance) ou 503 (moteur) : voix de l'appareil |
+| `GET /etat-moteur` | aucun | `{"actif": true, "disponible": true}` |
+| `POST /parents/enfants/{id}/video-bouche` | `accord` (`true` ou `false`) | Retour à la page (Nutq Plus) |
+| `POST /orthophoniste/patients/{id}/bilan/observations` | `son`, `statut` (`a-travailler`, `en-progres`, `acquis`), `explication`, `conseil` | Retour au bilan |
+| `POST /orthophoniste/patients/{id}/bilan/observations/{n}/retrait` | aucun | Retour au bilan |
 | `POST /orthophoniste/propositions` | `langue`, `son`, `type` (`mots` ou `phrases`) | Liste JSON de lignes |
 | `POST /connexion` | `identifiant`, `motDePasse`, `espace` | Ouvre l'espace du compte, ou retour avec une erreur |
+| `GET /inscription/verification` | aucun | Saisie du code (compte créé, pas encore vérifié) |
+| `POST /inscription/verification` | `code` | Ouvre le compte, ou retour avec une erreur |
+| `POST /inscription/verification/renvoi` | aucun | Envoie un nouveau code (30 secondes entre deux) |
 | `POST /inscription` | `nom`, `identifiant`, `motDePasse`, `espace` (`parent` ou `orthophoniste`) | Inscription de l'enfant ou profil, ou retour avec une erreur |
 | `POST /orthophoniste/profil` | `ville`, `debut`, `diplome`, `specialites`, `langues`, `presentation` | Retour à la page |
 | `POST /deconnexion` | aucun | Retour à l'accueil |

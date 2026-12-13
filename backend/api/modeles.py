@@ -16,15 +16,44 @@ class FauteDetail(BaseModel):
     operation: Literal["substitution", "oubli", "ajout"]
     typeErreur: str = Field(description="ex. « ch → s (langue trop en avant) »")
     position: int = Field(description="place du son dans sonsAttendus, -1 = avant le mot")
+    message: str = Field(description="la faute dite à l'enfant, dans sa langue : « Dans « chat », tu as dit « s » au lieu de « ch ». »")
 
 
 class MotDetail(BaseModel):
     mot: str
-    statut: Literal["ok", "erreur"]
+    statut: Literal["ok", "erreur", "doute"] = Field(description="doute : pas sûr d'avoir bien entendu, on fait répéter")
     motSaute: bool = Field(description="mot non lu : ses lettres ne comptent pas comme fautes de prononciation")
     sonsAttendus: list[str]
     entendu: list[str]
     fautes: list[FauteDetail]
+
+
+class SonDuParcours(BaseModel):
+    langue: Literal["fr", "ar"]
+    son: str = Field(description="nom simple du son : « ch », « ش »")
+
+
+class ProgrammeNiveau(BaseModel):
+    """Une séance du parcours : un exercice par ligne, au format du frontend (LecteurProgramme)."""
+    langue: Literal["fr", "ar"]
+    son: str = Field(description="nom simple du son : « ch », « ش »")
+    cle: str = Field(description="le son en API, clé du lexique : « ʃ »")
+    niveau: int = Field(description="1 syllabes, 2 mots, 3 phrases")
+    niveaux: int
+    lignes: list[str]
+
+
+class DemandeSyllabes(BaseModel):
+    langue: Literal["fr", "ar"]
+    son: str = Field(max_length=20, description="son travaillé : « ch », « ʃ », « ش »")
+    mots: list[str] = Field(max_length=50)
+
+
+class SyllabesDuMot(BaseModel):
+    mot: str
+    syllabes: list[str] = Field(description="toutes les syllabes écrites : « cha », « peau »")
+    aTravailler: list[str] = Field(description="celles qui contiennent le son travaillé ; vide pour un mot "
+                                               "d'une syllabe ou sans ce son")
 
 
 class VideoConseil(BaseModel):
@@ -39,14 +68,46 @@ class VideoConseil(BaseModel):
     choisieParOrthophoniste: bool
 
 
+class Morceau(BaseModel):
+    """Un morceau du mot affiché : juste | remplace | oublie | ajoute | incertain | neutre (sans couleur)."""
+    etat: Literal["juste", "remplace", "oublie", "ajoute", "incertain", "neutre"]
+    texte: str
+
+
+class MotAffiche(BaseModel):
+    mot: str
+    morceaux: list[Morceau] = []
+    explication: str = Field(default="", description="phrase seulement : « mot sauté », les fautes du mot...")
+
+
+class Retour(BaseModel):
+    """Ce que l'enfant voit après un essai, exactement comme la première version (app.py)."""
+    genre: Literal["bravo", "presque", "autre_mot", "doute", "rien", "phrase"] = Field(
+        description="bravo / presque / autre_mot / doute / rien (mot seul) ; phrase")
+    titre: str = Field(description="le message principal")
+    mots: list[MotAffiche] = []
+    messages: list[str] = Field(default=[], description="une phrase par faute")
+    conseil: str = Field(default="", description="💡 un seul conseil, le son travaillé d'abord")
+    pourOrthophoniste: str = ""
+    introVideo: str = Field(default="", description="la phrase qui présente la vidéo YouTube (offre payante)")
+    noteGris: str = Field(default="", description="phrase : « En gris : pas sûr d'avoir bien entendu. »")
+    entendu: str = Field(default="", description="« Entendu : /…/ — attendu : /…/ »")
+
+
 class ReponseAnalyse(BaseModel):
+    offre: Literal["gratuite", "payante"] = Field(description="offre appliquée à cette réponse")
     confiance: float = Field(description="confiance moyenne du modèle dans ce qu'il a entendu (0 à 1)")
-    motsStatuts: list[Literal["ok", "erreur"]]
+    motsStatuts: list[Literal["ok", "erreur", "doute"]] = Field(
+        description="doute : rien n'est compté, l'enfant redit le mot (comme la première version)")
     feedbackMessage: str
     astuceTactile: str
     erreurDetectee: bool
     details: list[MotDetail] = []
-    videoConseil: VideoConseil | None = None
+    messagesFautes: list[str] = Field(default=[], description="les fautes à afficher à l'enfant (toutes offres)")
+    videoConseil: VideoConseil | None = Field(default=None, description="offre payante seulement")
+    retour: Retour | None = Field(default=None, description="le retour à afficher, comme la première version")
+    niveauVoix: float | None = Field(default=None, description="volume de la voix (dB) : le site garde celui des "
+                                     "mots réussis et le renvoie en niveauHabituel")
 
 
 class ReponseEssai(ReponseAnalyse):
@@ -127,6 +188,20 @@ class FauteFrequente(BaseModel):
     mots: list[str]
 
 
+class MotBilan(BaseModel):
+    """Statistiques d'un mot pour l'orthophoniste : combien de fois dit, raté, et quelles fautes."""
+    langue: str
+    mot: str
+    dit: int
+    rate: int
+    saute: int = Field(description="fois où le mot a été sauté en lisant une phrase")
+    reussite: int = Field(description="pourcentage")
+    fautes: list[dict] = Field(description="[{lettre, lettreDite, operation, fois}] : les fautes faites dans ce mot")
+    debut: int
+    fin: int
+    nbSeances: int
+
+
 class PointProgression(BaseModel):
     seance: str
     son: str
@@ -140,6 +215,7 @@ class Bilan(BaseModel):
     nbEssais: int
     tauxGlobal: float
     lettresDifficiles: list[LettreBilan]
+    motsDifficiles: list[MotBilan]
     fautesFrequentes: list[FauteFrequente]
     progression: list[PointProgression]
 
@@ -190,4 +266,5 @@ class BilanLettres(BaseModel):
     nbSeances: int
     nbEssais: int
     lettresDifficiles: list[LettreBilan]
+    motsDifficiles: list[MotBilan]
     fautesFrequentes: list[FauteFrequente]

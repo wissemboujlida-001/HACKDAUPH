@@ -8,43 +8,75 @@
         <ol th:unless="${dejaInscrit}" th:replace="~{fragments/adulte :: etapes(3)}"></ol>
         <div>
             <h1>Choisir l'orthophoniste de <bdi th:text="${prenom}">Lina</bdi></h1>
-            <p class="mt-1">Comparez leur expérience, leurs spécialités et les avis des parents. Classement selon la note et le nombre d'avis.</p>
+            <p class="mt-1">Les orthophonistes sont classés selon ce qui compte pour <bdi th:text="${prenom}">Lina</bdi> et selon les avis des parents. Aucun orthophoniste ne paie pour être mieux placé.</p>
         </div>
+
+        <!-- Les critères ne sont pas enregistrés : ils servent seulement à classer la liste -->
+        <form id="criteres" th:action="@{${adresse}}" method="get" class="bloc space-y-4">
+            <h2>Ce qui compte pour <bdi th:text="${prenom}">Lina</bdi></h2>
+            <div class="criteres-champs">
+                <div>
+                    <label for="langue" class="nom-champ">Langue de l'enfant</label>
+                    <select id="langue" name="langue" class="champ">
+                        <option value="" th:selected="${criteres.langue == ''}">Peu importe</option>
+                        <option th:each="l : ${langues}" th:value="${l}" th:text="${l}" th:selected="${l == criteres.langue}">Arabe</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="besoin" class="nom-champ">Difficulté à travailler</label>
+                    <select id="besoin" name="besoin" class="champ">
+                        <option value="" th:selected="${criteres.besoin == ''}">Peu importe</option>
+                        <option th:each="b : ${besoins}" th:value="${b}" th:text="${b == 'Articulation'} ? 'Articulation (prononciation)' : ${b}" th:selected="${b == criteres.besoin}">Articulation</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="ville" class="nom-champ">Ville du cabinet</label>
+                    <select id="ville" name="ville" class="champ" aria-describedby="aide-ville">
+                        <option value="" th:selected="${criteres.ville == ''}">Toutes les villes</option>
+                        <option th:each="v : ${villes}" th:value="${v}" th:text="${v}" th:selected="${v == criteres.ville}">Tunis</option>
+                    </select>
+                    <p id="aide-ville" class="discret mt-1">Le suivi se fait dans Nutq. La ville compte si vous voulez aussi des rendez-vous au cabinet.</p>
+                </div>
+            </div>
+            <!-- Garde l'orthophoniste déjà coché quand le classement change (rempli par le script) -->
+            <input type="hidden" name="orthophoniste" id="garder-choix" disabled>
+            <div class="actions">
+                <button type="submit" class="btn second">Mettre à jour le classement</button>
+                <details class="plus-info">
+                    <summary>Comment ce classement est calculé</summary>
+                    <div class="mt-2 space-y-2 max-w-prose">
+                        <ul class="list-disc pl-5">
+                            <li th:each="c : ${bareme}"><span th:text="${c.nom}">Avis des parents</span> : <span th:text="|${c.points} points|">40 points</span></li>
+                        </ul>
+                        <p>Le score est ramené sur 100. Pour les avis, nous prenons une moyenne prudente : un orthophoniste qui vient d'arriver compte comme s'il avait déjà quelques avis moyens, il a donc sa chance, et un seul avis à 5 étoiles ne suffit pas pour passer premier.</p>
+                        <p th:if="${criteres.langue != ''}">Les orthophonistes qui ne parlent pas la langue choisie sont montrés à part, à la fin.</p>
+                    </div>
+                </details>
+            </div>
+        </form>
 
         <form th:action="@{${adresse}}" method="post" class="colonnes"
               th:with="choisi=${param.orthophoniste != null ? param.orthophoniste[0] : choisi}">
+            <input type="hidden" name="langue" th:value="${criteres.langue}">
+            <input type="hidden" name="ville" th:value="${criteres.ville}">
+            <input type="hidden" name="besoin" th:value="${criteres.besoin}">
             <fieldset>
-                <legend class="sr-only">Orthophonistes</legend>
+                <legend class="sr-only">Orthophonistes, du plus recommandé au moins recommandé</legend>
                 <div class="space-y-4">
-                    <div th:each="r, st : ${reputations}" class="candidat">
-                        <label class="candidat-tete">
-                            <span th:replace="~{fragments/avis :: rang(${r}, ${st.count})}"></span>
-                            <span class="flex-1 min-w-0 space-y-1">
-                                <strong class="block text-lg" data-nom th:text="${r.orthophoniste.nom}">Dr.</strong>
-                                <span class="block"><span th:replace="~{fragments/avis :: moyenne(${r})}"></span></span>
-                                <span th:replace="~{fragments/profil :: essentiel(${r.orthophoniste})}"></span>
-                            </span>
-                            <input type="radio" name="orthophoniste" required th:value="${r.orthophoniste.id}" th:checked="${r.orthophoniste.id == choisi}">
-                        </label>
-                        <div class="candidat-corps">
-                            <div th:replace="~{fragments/profil :: details(${r.orthophoniste})}"></div>
-                            <div th:if="${r.dernierCommentaire != null}">
-                                <p class="discret mb-1">Dernier avis d'un parent</p>
-                                <blockquote dir="auto" class="citation" th:text="|« ${r.dernierCommentaire.commentaire} »|">Avis</blockquote>
-                            </div>
-                            <details th:if="${r.nombre > 0}" class="plus-info">
-                                <summary th:text="${r.nombre == 1} ? 'Voir son avis' : |Voir les ${r.nombre} avis|">Voir les avis</summary>
-                                <div class="mt-3 space-y-5">
-                                    <section th:replace="~{fragments/avis :: resume(${r})}"></section>
-                                    <div th:each="a : ${r.avis}">
-                                        <div th:replace="~{fragments/avis :: avis(${a})}"></div>
-                                        <p th:unless="${#strings.isEmpty(a.reponse)}" dir="auto" class="mt-2 citation whitespace-pre-line"><strong>Réponse de l'orthophoniste :</strong> <span th:text="${a.reponse}">Réponse</span></p>
-                                    </div>
-                                </div>
-                            </details>
-                        </div>
-                    </div>
+                    <th:block th:each="rec, st : ${recommandes}">
+                        <div th:replace="~{fragments/recommandation :: candidat(${rec}, ${st.count}, ${choisi})}"></div>
+                    </th:block>
+                    <p th:if="${recommandes.isEmpty()}" class="bloc" th:text="|Aucun orthophoniste ne parle encore ${#strings.toLowerCase(criteres.langue)} sur Nutq. Voici les autres.|">Aucun orthophoniste.</p>
                 </div>
+                <th:block th:unless="${autresLangues.isEmpty()}">
+                    <h2 class="mt-8" th:text="|Ne parlent pas ${#strings.toLowerCase(criteres.langue)}|">Ne parlent pas anglais</h2>
+                    <p class="discret mt-1 mb-4">Montrés à part : ils ne pourront pas travailler avec <bdi th:text="${prenom}">Lina</bdi> dans sa langue.</p>
+                    <div class="space-y-4">
+                        <th:block th:each="rec : ${autresLangues}">
+                            <div th:replace="~{fragments/recommandation :: candidat(${rec}, null, ${choisi})}"></div>
+                        </th:block>
+                    </div>
+                </th:block>
             </fieldset>
 
             <!-- Toujours visible à côté de la liste sur ordinateur -->
@@ -82,6 +114,14 @@
         }
         choix.forEach(c => c.addEventListener('change', rappeler));
         rappeler();
+
+        // Changer les critères garde l'orthophoniste coché, s'il y en a un
+        document.getElementById('criteres').addEventListener('submit', () => {
+            const coche = [...choix].find(c => c.checked);
+            const garder = document.getElementById('garder-choix');
+            garder.disabled = !coche;
+            if (coche) garder.value = coche.value;
+        });
     </script>
 </body>
 </html>

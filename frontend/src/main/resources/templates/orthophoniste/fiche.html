@@ -14,7 +14,10 @@
                     <p><span th:text="|${patient.age} ans|">7 ans</span> · Rendez-vous : <span th:text="${#strings.isEmpty(infos.prochaineSeance)} ? 'à fixer' : ${infos.prochaineSeance}">à fixer</span></p>
                 </div>
             </div>
-            <div th:unless="${attendParent}"><p th:replace="~{fragments/layout :: identifiant(${patient})}"></p></div>
+            <div class="flex flex-wrap items-center gap-4">
+                <div th:unless="${attendParent}"><p th:replace="~{fragments/layout :: identifiant(${patient})}"></p></div>
+                <a th:href="@{/orthophoniste/patients/{id}/bilan(id=${patient.id})}" class="btn petit print:hidden">Faire le bilan</a>
+            </div>
         </div>
 
         <div th:if="${attendParent}" class="avis-msg attention print:hidden flex-wrap items-center">
@@ -26,18 +29,44 @@
         <div class="colonnes inverse">
             <nav aria-label="Sections" class="sommaire print:hidden">
                 <a href="#bilan">Bilan</a>
+                <a href="#fautes">Fautes</a>
+                <a href="#videos">Vidéos<span th:unless="${#lists.isEmpty(videosBouche)}" class="etiq" th:text="${#lists.size(videosBouche)}">2</span></a>
                 <a href="#feedback">Séances<span th:if="${nonLus > 0}" class="etiq nouveau" th:text="${nonLus}">1</span></a>
                 <a href="#mots">Mots</a>
                 <a href="#parents">Parents</a>
             </nav>
 
             <div class="pile">
-                <p class="avis-msg attention text-sm"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
+                <p th:unless="${moteurActif}" class="avis-msg attention text-sm"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
                     <span><strong>Démonstration :</strong> l'analyse de la voix et les propositions de l'IA sont simulées. Ces résultats ne doivent pas servir à évaluer un enfant.</span></p>
+                <p th:if="${moteurActif}" class="avis-msg text-sm"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
+                    <span><strong>Moteur IA branché :</strong> chaque essai de l'enfant est analysé lettre par lettre. L'IA ne pose pas de diagnostic : vérifiez ses avis et gardez le dernier mot.</span></p>
 
                 <section id="bilan" class="bloc">
                     <h2>Bilan</h2>
                     <div th:replace="~{fragments/adulte :: progres(${avancement}, ${progression}, true)}"></div>
+                </section>
+
+                <!-- Statistiques lettre par lettre, mises à jour à chaque essai analysé par le moteur IA -->
+                <section id="fautes" class="bloc">
+                    <div class="tete">
+                        <h2>Statistiques des fautes</h2>
+                        <a th:href="@{/orthophoniste/patients/{id}/bilan(id=${patient.id})}" class="btn second petit print:hidden">Tout voir dans le bilan</a>
+                    </div>
+                    <th:block th:if="${stats != null}"><div th:replace="~{fragments/statistiques :: fautes(${stats}, false)}"></div></th:block>
+                    <p th:if="${stats == null and !moteurActif}" class="discret">Les statistiques lettre par lettre viennent du moteur IA.
+                        Elles s'affichent ici quand le site est lancé avec le moteur (nutq.moteur.actif=true).</p>
+                    <p th:if="${stats == null and moteurActif and statsIndisponibles == null}" class="discret">Elles apparaîtront après les premiers essais de
+                        <bdi th:text="${patient.prenom}">l'enfant</bdi> analysés par le moteur IA.</p>
+                    <p th:if="${statsIndisponibles != null}" role="alert" class="erreur">Le moteur IA ne répond pas : rechargez la page dans un instant.</p>
+                </section>
+
+                <!-- Nutq Plus : la bouche filmée pendant la lecture, avec l'accord du parent -->
+                <section id="videos" class="bloc">
+                    <h2>Vidéos de prononciation</h2>
+                    <div th:replace="~{fragments/statistiques :: videos(${patient}, ${videosBouche}, 4)}"></div>
+                    <p th:if="${#lists.size(videosBouche) > 4}" class="mt-3"><a th:href="@{/orthophoniste/patients/{id}/bilan(id=${patient.id})} + '#videos'" class="lien"
+                        th:text="|Voir les ${#lists.size(videosBouche)} vidéos dans le bilan|">Voir toutes les vidéos</a></p>
                 </section>
 
                 <!-- Un feedback arrive ici à chaque séance terminée -->

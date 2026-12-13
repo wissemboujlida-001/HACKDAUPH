@@ -12,15 +12,19 @@
             <p class="mt-3">L'avis de l'IA est déjà coché. Changez seulement les mots où elle s'est trompée, puis validez.</p>
         </div>
         <p class="avis-msg attention text-sm"><svg th:replace="~{fragments/adulte :: ico('info')}"></svg>
-            <span><strong>Démonstration :</strong> l'avis de l'IA est simulé, et l'écoute de la voix n'est pas encore disponible.</span></p>
+            <span><strong>Démonstration :</strong> sans le moteur IA branché, l'avis de l'IA est simulé. La vidéo de la bouche n'existe qu'avec Nutq Plus et l'accord écrit du parent.</span></p>
 
         <form th:action="@{/orthophoniste/patients/{id}/seances/{seance}(id=${patient.id}, seance=${seance.id})}" method="post" class="space-y-5">
             <section th:each="l, sl : ${seance.lignes}" class="bloc">
                 <div class="tete">
                     <h2><bdi th:lang="${seance.langue}" th:text="${l.exercice}">La roue tourne</bdi></h2>
-                    <!-- L'enregistrement porte sur tout l'exercice. À activer quand le back-end le conservera. -->
-                    <button th:if="${l.analysee}" type="button" disabled class="btn petit"><svg th:replace="~{fragments/adulte :: ico('jouer')}"></svg>Écouter (bientôt)</button>
+                    <span th:if="${l.analysee and !videos.contains(sl.index + 1)}" class="discret">Pas de vidéo de la bouche</span>
                 </div>
+                <!-- La bouche de l'enfant pendant le dernier essai analysé, avec sa voix -->
+                <video th:if="${videos.contains(sl.index + 1)}" controls preload="metadata" playsinline
+                       style="width: 100%; max-width: 360px; border-radius: .75rem; margin-top: .6rem; background: #111"
+                       th:src="@{/orthophoniste/patients/{id}/seances/{seance}/videos/{n}(id=${patient.id}, seance=${seance.id}, n=${sl.index + 1})}"
+                       th:aria-label="|Vidéo de la bouche, exercice ${sl.index + 1}|"></video>
                 <p th:unless="${l.analysee}" class="discret" style="margin-top: .4rem" th:text="${l.essais == 0} ? 'Non lu : rien à vérifier.' : 'Voix pas assez claire : l\'IA n\'a pas donné d\'avis.'">Non lu</p>
 
                 <fieldset th:each="m, sm : ${l.motsAVerifier()}" class="verif" th:with="ia=${l.avisIa.contains(m)}, decision=${l.motsARevoir.contains(m)}">

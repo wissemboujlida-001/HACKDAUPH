@@ -177,6 +177,16 @@ a.candidat:hover { border-color: var(--marque); }
 .citation { padding-left: .9rem; border-left: 3px solid #CFE3E5; font-size: .9375rem; color: var(--texte); overflow-wrap: anywhere; }
 .adulte .rang { width: 2.9rem; height: 2.9rem; font-family: inherit; font-weight: 600; font-size: 1rem; background: #EAF1F1; color: var(--texte); }
 .adulte .rang.premier { background: var(--jaune); color: #2E2410; }
+
+/* ---------- Recommandation des orthophonistes (page de choix de Nutq Plus) ---------- */
+.criteres-champs { display: grid; gap: 1rem; }
+@media (min-width: 48rem) { .criteres-champs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.score { font-size: .8125rem; font-weight: 600; color: var(--discret); }
+.raisons { display: flex; flex-wrap: wrap; gap: .4rem .5rem; }
+.raison { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .7rem; border-radius: 999px; font-size: .8125rem; font-weight: 600; }
+.raison.pour { background: #E2F4EA; color: #14603F; }
+.raison.contre { background: #FDECEF; color: #8E1834; }
+.raison.neutre { background: #EEF2F3; color: var(--texte); }
 details.plus-info > summary { cursor: pointer; font-weight: 600; font-size: .9375rem; color: var(--marque-fonce); padding: .3rem 0; }
 
 /* ---------- Fiche patient ---------- */

@@ -1,5 +1,6 @@
 package tn.nutq.web.model;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +11,8 @@ import java.util.UUID;
  * Compte rendu envoyé à l'orthophoniste quand l'enfant termine sa séance.
  * verifiee : l'orthophoniste a confirmé ou corrigé les résultats de l'IA.
  */
-public record FeedbackSeance(String id, LocalDateTime date, String langue, String son, List<Ligne> lignes, boolean verifiee) {
+public record FeedbackSeance(String id, LocalDateTime date, String langue, String son, List<Ligne> lignes, boolean verifiee)
+    implements Serializable {
 
     /** Nouvelle séance, pas encore vérifiée. */
     public FeedbackSeance(LocalDateTime date, String langue, String son, List<Ligne> lignes) {
@@ -22,7 +24,8 @@ public record FeedbackSeance(String id, LocalDateTime date, String langue, Strin
      * motsARevoir : le résultat à utiliser partout, corrigé par l'orthophoniste s'il a vérifié la séance.
      * avisIa : les mots à revoir selon l'IA au dernier essai analysé. Il ne change jamais.
      */
-    public record Ligne(String exercice, int essais, boolean analysee, List<String> motsARevoir, List<String> avisIa) {
+    public record Ligne(String exercice, int essais, boolean analysee, List<String> motsARevoir, List<String> avisIa)
+        implements Serializable {
 
         public Ligne(String exercice, int essais, boolean analysee, List<String> avisIa) {
             this(exercice, essais, analysee, avisIa, avisIa);

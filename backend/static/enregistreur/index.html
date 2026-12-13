@@ -17,7 +17,8 @@ comme le ferait votre application. Le code est en bas de la page (afficher le co
   <label>Patient (pseudonyme) <input id="patient" value="enfant_demo"></label>
   <label>Langue <select id="langue"><option value="fr">Français</option><option value="ar">العربية</option></select></label>
   <label>Mot(s) <input id="mots" value="chat"></label>
-  <label><input type="checkbox" id="filmer" checked> filmer la bouche</label>
+  <label>Offre <select id="offre"><option value="gratuite">gratuite</option><option value="payante" selected>payante</option></select></label>
+  <label><input type="checkbox" id="filmer" checked> filmer la bouche (offre payante + accord du parent)</label>
   <button id="commencer">Commencer une séance</button>
 </p>
 <div id="zone"></div>
@@ -36,13 +37,14 @@ comme le ferait votre application. Le code est en bas de la page (afficher le co
     afficher({ seance });
     if (rec) rec.fermer();
     rec = NutqEnregistreur.creer($("zone"), {
-      langue: $("langue").value, maxSecondes: 8, filmer: $("filmer").checked,
+      langue: $("langue").value, maxSecondes: 8, filmer: $("filmer").checked && $("offre").value === "payante",
       onEnregistrement: async ({ audio, video }) => {
         const form = new FormData();
         form.append("audio", audio, "voix.wav");
         if (video) form.append("video", video, "bouche.webm");
         form.append("langue", $("langue").value);
         form.append("mots", JSON.stringify($("mots").value.trim().split(/\s+/)));
+        form.append("offre", $("offre").value);
         const rep = await fetch(`${API}patients/${patient}/seances/${seance}/essais`, { method: "POST", body: form });
         afficher(await rep.json());
       },

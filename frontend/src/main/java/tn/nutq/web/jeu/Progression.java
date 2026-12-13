@@ -1,9 +1,10 @@
 package tn.nutq.web.jeu;
 
+import java.io.Serializable;
 import java.util.Set;
 
 /** Total de l'enfant, toutes séances confondues. Le niveau s'en déduit. */
-public record Progression(int etoiles, int coupes, Set<Badge> badges) {
+public record Progression(int etoiles, int coupes, Set<Badge> badges) implements Serializable {
 
     public Niveau getNiveau() {
         return Niveau.pour(etoiles);

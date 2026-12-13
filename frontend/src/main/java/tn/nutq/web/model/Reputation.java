@@ -43,7 +43,8 @@ public record Reputation(Orthophoniste orthophoniste, List<Avis> avis) {
         return avis.stream().filter(a -> a.note() == note).count();
     }
 
-    private double score() {
+    /** Moyenne prudente, de 1 à 5 : 3,5 sans avis. Sert aussi à Recommandation. */
+    double score() {
         return (avis.stream().mapToInt(Avis::note).sum() + AVIS_AJOUTES * NOTE_AJOUTEE) / (avis.size() + AVIS_AJOUTES);
     }
 }
