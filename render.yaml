@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nutq-test
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/preview/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NUTQ_PREVIEW_PASSWORD
+        generateValue: true
+      - key: NUTQ_PREVIEW_ENGINE_URL
+        sync: false
+      - key: NUTQ_CLE_SERVEUR
+        sync: false

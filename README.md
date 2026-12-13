@@ -70,6 +70,14 @@ configuré, le code s'affiche sur la page (démonstration).
 
 **Repartir de zéro** : arrêter le site et supprimer `frontend/data/nutq-base.mv.db`.
 
+## Test temporaire sur Render
+
+Le [déploiement Render gratuit](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2Fwissemboujlida-001%2FHACKDAUPH) lance le site avec des comptes fictifs. Les exercices en français et en arabe utilisent le moteur de prononciation sur le PC de test. Garde le PC allumé et le tunnel en marche pendant la séance.
+
+Dans Render, renseigne `NUTQ_PREVIEW_ENGINE_URL` avec l’adresse HTTPS du tunnel et `NUTQ_CLE_SERVEUR` avec la clé privée de ce moteur de test. Si le tunnel redémarre avec une nouvelle adresse, mets à jour l’URL dans Render et redéploie le service.
+
+À l’ouverture du site, utilise `tester` et le mot de passe `NUTQ_PREVIEW_PASSWORD` généré dans l’environnement Render. Les comptes de démonstration du tableau ci-dessus donnent ensuite accès aux espaces parent, enfant et orthophoniste. La base de test repart de zéro à chaque redémarrage. Utilise uniquement des données fictives et ta propre voix.
+
 ## Aperçu en ligne (GitHub Pages)
 
 https://wissemboujlida-001.github.io/HACKDAUPH/ montre quelques pages de Nutq **telles que le serveur les rend**,

@@ -18,10 +18,16 @@
 
 <body>
 
+<aside th:fragment="apercu" th:if="${@environment.getProperty('nutq.apercu.temporaire', 'false') == 'true'}"
+       class="print:hidden text-center text-sm px-4 py-2 bg-amber-100 text-slate-800">
+    <strong>Test temporaire.</strong> Utilise un compte fictif et ta propre voix. Le moteur analyse réellement ta prononciation.
+</aside>
+
 <!-- En-tête des pages de l'enfant. Les adultes ont leur barre dans adulte.html.
      centre : contenu optionnel (ex. la progression), ~{} si vide. lien : 'accueil' ou 'carte' (pendant un exercice) -->
 <header th:fragment="entete(centre, lien)" id="entete-nutq"
         class="bg-white border-b border-slate-200 print:hidden">
+    <aside th:replace="~{fragments/layout :: apercu}"></aside>
     <div class="max-w-5xl mx-auto px-4 md:px-6 py-3 flex flex-wrap justify-between items-center gap-x-4 gap-y-3">
         <a th:href="@{/}" class="flex items-center gap-2" aria-label="Nutq, retour à l'accueil">
             <img th:src="@{/img/logo-nutq.png}" alt="Nutq نطق" width="562" height="216" class="h-11 md:h-14 w-auto">
@@ -64,7 +70,7 @@
 
 <footer th:fragment="pied" class="text-center px-4 py-5 text-xs text-slate-500">
     Aucun chronomètre • À chaque enfant son propre rythme.<br>
-    Version de démonstration : l'IA, le suivi, les avis, les profils et le paiement sont simulés.
+    <span th:if="${@environment.getProperty('nutq.moteur.actif', 'true') == 'false'}">Version de démonstration avec analyse vocale simulée.</span>
 </footer>
 
 </body>

@@ -1,0 +1,10 @@
+**
+!frontend/
+!frontend/pom.xml
+!frontend/src/
+!frontend/src/main/
+!frontend/src/main/**
+!deploy/
+!deploy/preview/
+!deploy/preview/nginx.conf
+!deploy/preview/start.sh

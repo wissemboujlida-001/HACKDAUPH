@@ -4,6 +4,7 @@
 
 <!-- Barre des espaces adultes. espace : 'parents' ou 'orthophoniste'. actif : l'onglet de la page, '' si aucun -->
 <header th:fragment="barre(espace, actif)" id="entete-nutq" class="barre print:hidden">
+    <aside th:replace="~{fragments/layout :: apercu}"></aside>
     <div class="barre-int">
         <a th:href="@{/}" class="barre-logo" aria-label="Nutq, retour à l'accueil"><img th:src="@{/img/logo-nutq.png}" alt="Nutq نطق" width="562" height="216"></a>
         <nav class="onglets" th:if="${espace == 'parents'}" aria-label="Espace parents">
@@ -26,6 +27,7 @@
 
 <!-- Barre de l'accueil et des pages de connexion -->
 <header th:fragment="publique" id="entete-nutq" class="barre">
+    <aside th:replace="~{fragments/layout :: apercu}"></aside>
     <div class="barre-int">
         <a th:href="@{/}" class="barre-logo" aria-label="Nutq, retour à l'accueil"><img th:src="@{/img/logo-nutq.png}" alt="Nutq نطق" width="562" height="216"></a>
         <nav class="onglets" style="margin-left: auto" aria-label="Entrer dans un espace">
