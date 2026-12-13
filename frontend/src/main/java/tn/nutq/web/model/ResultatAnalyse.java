@@ -40,7 +40,7 @@ public record ResultatAnalyse(
     }
 
     /**
-     * Formule gratuite : seulement juste ou faux, mot par mot (la couleur de chaque mot et un message court).
+     * Formule gratuite : juste ou faux, mot par mot, et l'endroit de l'erreur (souligné), avec un message court.
      * Le détail des fautes, le conseil, « Entendu » et la vidéo font partie de Nutq Plus.
      * Le détail reste gardé par le serveur (details), jamais envoyé à la page.
      */
@@ -66,8 +66,10 @@ public record ResultatAnalyse(
             genre = "presque";
             titre = ar ? "لَيْسَ بَعْدُ. اِسْتَمِعْ إِلَى النَّمُوذَجِ، ثُمَّ أَعِدْ." : "Pas encore. Écoute le modèle, puis réessaie.";
         }
-        return new ResultatAnalyse(confiance, motsStatuts, titre, "", faux, List.of(), null, details,
-            Retour.message(genre, titre), niveauVoix);
+        boolean montrer = faux && retour != null && !"doute".equals(genre) && !"rien".equals(genre);
+        Retour simple = new Retour(genre, titre, montrer ? retour.endroitsDesErreurs() : List.of(), List.of(),
+            "", "", "", "", "");
+        return new ResultatAnalyse(confiance, motsStatuts, titre, "", faux, List.of(), null, details, simple, niveauVoix);
     }
 
     /** Vrai si l'essai compte (étoiles, mots à revoir, statistiques) : jamais quand il y a un doute. */

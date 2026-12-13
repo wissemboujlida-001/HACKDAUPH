@@ -2,6 +2,7 @@ package tn.nutq.web.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -27,6 +28,66 @@ public record Retour(String genre, String titre, List<MotAffiche> mots, List<Str
             morceaux = morceaux == null ? List.of() : List.copyOf(morceaux);
             explication = explication == null ? "" : explication;
         }
+    }
+
+    /**
+     * Formule gratuite : seulement l'endroit de l'erreur, « souligne » ou « neutre ». Ni le type de faute, ni le son
+     * entendu. Un son ajouté n'est pas dans le mot : on souligne la lettre d'avant (ou la première du mot).
+     */
+    public List<MotAffiche> endroitsDesErreurs() {
+        return mots.stream().map(m -> {
+            List<Morceau> endroits = new ArrayList<>();
+            boolean ajoutAuDebut = false;
+            for (Morceau p : m.morceaux()) {
+                if ("ajoute".equals(p.etat())) {
+                    if (endroits.isEmpty()) {
+                        ajoutAuDebut = true;
+                    } else {
+                        Morceau avant = endroits.remove(endroits.size() - 1);
+                        couper(endroits, avant, debutDerniereLettre(avant.texte()), false);
+                    }
+                    continue;
+                }
+                boolean faux = "remplace".equals(p.etat()) || "oublie".equals(p.etat());
+                Morceau endroit = new Morceau(faux ? "souligne" : "neutre", p.texte());
+                if (ajoutAuDebut) {
+                    couper(endroits, endroit, finPremiereLettre(p.texte()), true);
+                } else {
+                    endroits.add(endroit);
+                }
+                ajoutAuDebut = false;
+            }
+            return new MotAffiche(m.mot(), endroits, "");
+        }).toList();
+    }
+
+    /** Coupe un morceau en deux et souligne le début ou la fin ; l'autre partie garde son état. */
+    private static void couper(List<Morceau> sortie, Morceau p, int ou, boolean debut) {
+        String gauche = p.texte().substring(0, ou);
+        String droite = p.texte().substring(ou);
+        if (!gauche.isEmpty()) {
+            sortie.add(new Morceau(debut ? "souligne" : p.etat(), gauche));
+        }
+        if (!droite.isEmpty()) {
+            sortie.add(new Morceau(debut ? p.etat() : "souligne", droite));
+        }
+    }
+
+    /** Une voyelle arabe (signe au-dessus ou au-dessous) reste avec sa lettre. */
+    private static int finPremiereLettre(String texte) {
+        int i = Math.min(1, texte.length());
+        while (i < texte.length() && !Character.isLetter(texte.charAt(i))) {
+            i++;
+        }
+        return i;
+    }
+
+    private static int debutDerniereLettre(String texte) {
+        int i = texte.length() - 1;
+        while (i > 0 && !Character.isLetter(texte.charAt(i))) {
+            i--;
+        }
+        return Math.max(i, 0);
     }
 
     public Retour {

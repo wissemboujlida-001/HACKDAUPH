@@ -158,6 +158,7 @@ public class EnfantController {
         if (p != null && p.suit(joueur(session).id(), seance.getLangue())
                 && p.etat(joueur(session).id(), seance.getLangue()).son().equals(seance.getProgramme().son())) {
             model.addAttribute("niveauParcours", p.etat(joueur(session).id(), seance.getLangue()));
+            model.addAttribute("typeExercices", nomDuType(p.type(joueur(session).id())));
             model.addAttribute("niveauProchain", seance.isTerminee()); // la séance finie montre déjà le niveau suivant
         }
         return "enfant/carte";
@@ -292,7 +293,7 @@ public class EnfantController {
         ResultatAnalyse resultat = analyse.analyser(audio, seance.getLangue(), seance.getProgramme().son(), etape,
             seance.nouvelEssai(etape), mots, plus, niveauHabituel(session));
         if (!plus) {
-            // Formule gratuite : juste ou faux seulement ; le détail des fautes et la vidéo sont dans Nutq Plus
+            // Formule gratuite : juste ou faux, et l'endroit de l'erreur souligné ; le détail des fautes et la vidéo sont dans Nutq Plus
             resultat = resultat.vraiOuFaux(seance.getLangue());
         }
         List<String> reussis = new ArrayList<>();
@@ -390,6 +391,11 @@ public class EnfantController {
             session.setAttribute(cle(session, SEANCE + langue), seance);
         }
         return seance;
+    }
+
+    /** « les mots » quand le parent a demandé un seul type d'exercices, sinon null. */
+    private static String nomDuType(int type) {
+        return type == Parcours.SELON_NIVEAU ? null : Parcours.nomNiveau(type);
     }
 
     private static Aides aides(HttpSession session) {
