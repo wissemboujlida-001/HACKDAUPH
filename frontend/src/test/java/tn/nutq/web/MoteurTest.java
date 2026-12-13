@@ -106,6 +106,10 @@ class MoteurTest {
         moteur = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         moteur.createContext("/sante", e -> repondre(e, 200, "{\"statut\":\"ok\"}"));
         moteur.createContext("/voix", MoteurTest::voix);
+        // « chapeau » : cha|peau, la syllabe « cha » contient le son ; « vache » : une seule syllabe
+        moteur.createContext("/syllabes", e -> repondre(e, 200, """
+            [{"mot":"chapeau","syllabes":["cha","peau"],"aTravailler":["cha"]},
+             {"mot":"vache","syllabes":["vache"],"aTravailler":[]}]"""));
         moteur.createContext("/parcours/sons", e -> repondre(e, 200, """
             [{"langue":"fr","son":"ch"},{"langue":"fr","son":"s"},{"langue":"ar","son":"ش"}]"""));
         moteur.createContext("/parcours", MoteurTest::parcours);
@@ -299,6 +303,36 @@ class MoteurTest {
     }
 
     @Test
+    void lesMotsDeLOrthophonisteSontDecoupesPourAllerALaDifficulte() throws Exception {
+        connecter(ortho, "orthophoniste", motDePasseOrtho);
+        mvc.perform(post("/orthophoniste/patients/p3/programme").param("langue", "ar").param("son", "ch")
+            .param("exercices", "chapeau\nvache\nLe chat dort").session(ortho));
+        // L'orthophoniste voit toujours ses mots
+        mvc.perform(get("/orthophoniste/patients/p3").session(ortho)).andExpect(content().string(containsString("chapeau")));
+
+        MockHttpSession adam = new MockHttpSession();
+        entrer(adam, "adam-9162");
+        mvc.perform(post("/enfant/nouvelle").param("langue", "ar").session(adam));
+        List<String> exercices = new ArrayList<>();
+        for (int etape = 1; etape <= 5; etape++) {
+            String page = mvc.perform(get("/exercice").param("etape", String.valueOf(etape)).session(adam))
+                .andReturn().getResponse().getContentAsString();
+            Matcher m = Pattern.compile("data-mot=\"([^\"]+)\"").matcher(page);
+            List<String> mots = new ArrayList<>();
+            while (m.find()) {
+                mots.add(m.group(1));
+            }
+            exercices.add(String.join(" ", mots));
+        }
+        // « cha » avant « chapeau » ; « vache » d'une syllabe reste seul ; la phrase ne change pas
+        assertEquals(List.of("cha", "chapeau", "vache", "Le chat dort", "Le chat dort"), exercices);
+        analyser(adam, 1, "OK").andExpect(jsonPath("$.motsStatuts[0]").value("ok"));
+        assertEquals("[\"cha\"]", derniersMots.get());
+        // La voix modèle lit aussi la syllabe
+        mvc.perform(get("/exercice/voix").param("texte", "cha").session(adam)).andExpect(status().isOk());
+    }
+
+    @Test
     void laFormuleGratuiteMonteDeNiveauEtDitLesFautesSansVideo() throws Exception {
         // Le parent inscrit un enfant avec la formule gratuite
         connecter(parent, "parent", motDePasseParent);
@@ -328,9 +362,16 @@ class MoteurTest {
             .andExpect(content().string(containsString("data-mot=\"saka\"")))
             .andExpect(content().string(not(containsString("camera-bouche"))));
         analyser(enfant, 1, "FAUTE")
-            .andExpect(jsonPath("$.messagesFautes[0]").value("Dans « chat », tu as dit « s » au lieu de « ch »."))
-            .andExpect(jsonPath("$.videoConseil").value(nullValue()))
-            .andExpect(jsonPath("$.motsStatuts[0]").value("erreur"));
+            // Formule gratuite : juste ou faux seulement, sans le détail des fautes ni la vidéo
+            .andExpect(jsonPath("$.motsStatuts[0]").value("erreur"))
+            .andExpect(jsonPath("$.retour.titre").value("Pas encore. Écoute le modèle, puis réessaie."))
+            .andExpect(jsonPath("$.retour.mots").isEmpty())
+            .andExpect(jsonPath("$.retour.messages").isEmpty())
+            .andExpect(jsonPath("$.retour.conseil").value(""))
+            .andExpect(jsonPath("$.retour.entendu").value(""))
+            .andExpect(jsonPath("$.messagesFautes").isEmpty())
+            .andExpect(jsonPath("$.astuceTactile").value(""))
+            .andExpect(jsonPath("$.videoConseil").value(nullValue()));
         assertEquals("gratuite", derniereOffre.get());
         assertEquals("[\"saka\"]", derniersMots.get());
         assertEquals("s", dernierSon.get()); // le son travaillé part au moteur, comme dans la première version

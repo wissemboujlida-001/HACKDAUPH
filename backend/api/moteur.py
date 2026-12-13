@@ -13,7 +13,8 @@ from nutq.analyse import Erreur, ResultatMot, ResultatPhrase, analyser_mot, anal
 from nutq.audio_io import AudioIllisible, convertir_en_wav
 from nutq.bouche import nom_du_son
 from nutq.lettres import deviner_api
-from nutq.lexique import api_du_mot
+from nutq.lexique import api_du_mot, charger
+from nutq.syllabes import Syllabe, avec_le_son, syllabes
 from nutq.phonetics import normaliser
 from nutq.recognizer import (MODELES, ReconnaisseurPhonemes, lire_audio, mesurer_voix, nettoyer,
                               pour_le_modele, voix_presente)
@@ -38,11 +39,40 @@ def reconnaisseur(langue: str) -> ReconnaisseurPhonemes:
     return _MODELES_CHARGES[nom]
 
 
+# Syllabes déjà découpées (« cha » de « chapeau ») : leur prononciation vient du mot entier, jamais devinée.
+_SYLLABES_CONNUES: dict[tuple[str, str], list[str]] = {}
+_SYLLABES_DU_LEXIQUE: dict[str, dict[str, list[str]]] = {}
+
+
+def _syllabes_du_lexique(langue: str) -> dict[str, list[str]]:
+    """Toutes les syllabes des mots du lexique, avec leur prononciation (calculé une fois)."""
+    if langue not in _SYLLABES_DU_LEXIQUE:
+        index: dict[str, list[str]] = {}
+        for infos in charger(langue)["sons"].values():
+            mots = list(infos["mots"]) + [m for p in infos["phrases"] for m in p["mots"]]
+            for m in mots:
+                for s in syllabes(m["mot"], m["api"], langue):
+                    index.setdefault(s.texte, list(s.api))
+        _SYLLABES_DU_LEXIQUE[langue] = index
+    return _SYLLABES_DU_LEXIQUE[langue]
+
+
 def api_attendu(langue: str, mot: str) -> list[str]:
-    """Prononciation attendue : celle, vérifiée à la main, du lexique si le mot y est connu,
-    sinon une estimation à partir de l'écriture (moins fiable)."""
+    """Prononciation attendue : celle, vérifiée à la main, du lexique si le mot y est connu ; pour une syllabe
+    découpée d'un mot, celle du mot entier ; sinon une estimation à partir de l'écriture (moins fiable)."""
     connue = api_du_mot(langue, mot)
-    return connue if connue is not None else deviner_api(mot, langue)
+    if connue is not None:
+        return connue
+    syllabe = _SYLLABES_CONNUES.get((langue, mot)) or _syllabes_du_lexique(langue).get(mot)
+    return list(syllabe) if syllabe else deviner_api(mot, langue)
+
+
+def syllabes_a_travailler(langue: str, cle: str, mot: str) -> list[Syllabe]:
+    """Les syllabes du mot qui contiennent le son travaillé ; retenues pour juger leur lecture ensuite."""
+    choisies = avec_le_son(mot, api_attendu(langue, mot), cle, langue)
+    for s in choisies:
+        _SYLLABES_CONNUES.setdefault((langue, s.texte), list(s.api))
+    return choisies
 
 
 def liste_mots(mots: str) -> list[str]:

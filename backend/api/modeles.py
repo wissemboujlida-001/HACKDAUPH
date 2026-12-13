@@ -43,6 +43,19 @@ class ProgrammeNiveau(BaseModel):
     lignes: list[str]
 
 
+class DemandeSyllabes(BaseModel):
+    langue: Literal["fr", "ar"]
+    son: str = Field(max_length=20, description="son travaillé : « ch », « ʃ », « ش »")
+    mots: list[str] = Field(max_length=50)
+
+
+class SyllabesDuMot(BaseModel):
+    mot: str
+    syllabes: list[str] = Field(description="toutes les syllabes écrites : « cha », « peau »")
+    aTravailler: list[str] = Field(description="celles qui contiennent le son travaillé ; vide pour un mot "
+                                               "d'une syllabe ou sans ce son")
+
+
 class VideoConseil(BaseModel):
     """Vidéo YouTube qui explique comment corriger LA faute (à intégrer avec un lecteur YouTube)."""
     idYoutube: str

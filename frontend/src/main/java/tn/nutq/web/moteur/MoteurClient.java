@@ -54,6 +54,25 @@ public class MoteurClient {
     public record SonDuParcours(String langue, String son) {
     }
 
+    /** Un mot découpé : toutes ses syllabes, et celles qui contiennent le son travaillé. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SyllabesDuMot(String mot, List<String> syllabes, List<String> aTravailler) {
+        public SyllabesDuMot {
+            syllabes = syllabes == null ? List.of() : syllabes;
+            aTravailler = aTravailler == null ? List.of() : aTravailler;
+        }
+    }
+
+    private record DemandeSyllabes(String langue, String son, List<String> mots) {
+    }
+
+    /** Le moteur ne connaît pas ce son (réponse 404). */
+    public static class SonInconnu extends RuntimeException {
+        public SonInconnu(String son) {
+            super("son inconnu du moteur : " + son);
+        }
+    }
+
     /** Le moteur ne répond pas, ou répond par une erreur. */
     public static class Indisponible extends RuntimeException {
         public Indisponible(String message, Throwable cause) {
@@ -202,6 +221,26 @@ public class MoteurClient {
         try {
             return client.post().uri("/bilan").contentType(MediaType.APPLICATION_JSON).body(new DemandeBilan(essais))
                 .retrieve().body(StatistiquesFautes.class);
+        } catch (RestClientException e) {
+            throw new Indisponible("moteur injoignable", e);
+        }
+    }
+
+    /** POST /syllabes : les mots coupés en syllabes, et celles qui contiennent le son travaillé. */
+    public List<SyllabesDuMot> syllabes(String langue, String son, List<String> mots) {
+        try {
+            return client.post().uri("/syllabes").contentType(MediaType.APPLICATION_JSON)
+                .body(new DemandeSyllabes("ar".equals(langue) ? "ar" : "fr", son, mots))
+                .exchange((requete, reponse) -> {
+                    if (reponse.getStatusCode().value() == 404) {
+                        throw new SonInconnu(son);
+                    }
+                    if (reponse.getStatusCode().isError()) {
+                        throw new Indisponible("découpage refusé par le moteur : HTTP " + reponse.getStatusCode().value(), null);
+                    }
+                    List<SyllabesDuMot> liste = reponse.bodyTo(new ParameterizedTypeReference<List<SyllabesDuMot>>() { });
+                    return liste == null ? List.<SyllabesDuMot>of() : liste;
+                });
         } catch (RestClientException e) {
             throw new Indisponible("moteur injoignable", e);
         }

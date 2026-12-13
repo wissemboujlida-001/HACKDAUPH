@@ -39,6 +39,37 @@ public record ResultatAnalyse(
                 null, details, r, niveauVoix);
     }
 
+    /**
+     * Formule gratuite : seulement juste ou faux, mot par mot (la couleur de chaque mot et un message court).
+     * Le détail des fautes, le conseil, « Entendu » et la vidéo font partie de Nutq Plus.
+     * Le détail reste gardé par le serveur (details), jamais envoyé à la page.
+     */
+    public ResultatAnalyse vraiOuFaux(String langue) {
+        boolean ar = "ar".equals(langue);
+        long justes = motsStatuts.stream().filter("ok"::equals).count();
+        boolean faux = motsStatuts.contains("erreur");
+        String genre;
+        String titre;
+        if (retour != null && "rien".equals(retour.genre())) {
+            genre = "rien";
+            titre = retour.titre(); // personne n'a parlé, trop de bruit : à refaire, ce n'est pas un détail
+        } else if (motsStatuts.contains("doute")) {
+            genre = "doute";
+            titre = ar ? "لَمْ أَسْمَعْ جَيِّدًا، أَعِدْ مِنْ فَضْلِكَ." : "Je n'ai pas bien entendu, tu peux répéter ?";
+        } else if (motsStatuts.size() > 1) {
+            genre = "phrase";
+            titre = ar ? justes + "/" + motsStatuts.size() + " كَلِمَاتٌ صَحِيحَةٌ" : justes + "/" + motsStatuts.size() + " mots bien lus";
+        } else if (!faux) {
+            genre = "bravo";
+            titre = ar ? "أَحْسَنْتَ! قُلْتَ الْكَلِمَةَ كُلَّهَا جَيِّدًا." : "Bravo ! Tout le mot est bien dit.";
+        } else {
+            genre = "presque";
+            titre = ar ? "لَيْسَ بَعْدُ. اِسْتَمِعْ إِلَى النَّمُوذَجِ، ثُمَّ أَعِدْ." : "Pas encore. Écoute le modèle, puis réessaie.";
+        }
+        return new ResultatAnalyse(confiance, motsStatuts, titre, "", faux, List.of(), null, details,
+            Retour.message(genre, titre), niveauVoix);
+    }
+
     /** Vrai si l'essai compte (étoiles, mots à revoir, statistiques) : jamais quand il y a un doute. */
     @JsonIgnore
     public boolean juge(double confianceMinimale) {

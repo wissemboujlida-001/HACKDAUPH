@@ -3,6 +3,8 @@
   1. les syllabes (« cha ché », « شَ شُ ») ;
   2. les mots (« chapeau », « شَمْس ») ;
   3. les phrases, mêlées à quelques mots.
+Aux niveaux 2 et 3, chaque mot de plusieurs syllabes est précédé de la syllabe qui contient le son travaillé
+(« cha », puis « chapeau ») : l'enfant va droit à la difficulté, puis lit le mot entier.
 
 Le contenu vient du lexique, vérifié à la main. Chaque ligne est un exercice, au format lu par le
 frontend (LecteurProgramme) : mots séparés par des espaces, sans « / » ni parenthèses.
@@ -15,10 +17,11 @@ import re
 
 from nutq.bouche import nom_du_son
 from nutq.lexique import charger
+from nutq.syllabes import avec_le_son
 
 NIVEAUX = 3
 LIGNES_SYLLABES = 6       # une syllabe par exercice, comme l'onglet « Mot » de la première version
-LIGNES_MOTS = 6
+LIGNES_MOTS = 4           # chacun précédé de sa syllabe difficile : 8 exercices au plus
 MOTS_AVEC_PHRASES = 3
 _PONCTUATION = re.compile(r"[.,;:!?«»\"()/،؛؟]")
 
@@ -50,20 +53,26 @@ def lignes(langue: str, cle: str, niveau: int, graine: int = 0) -> list[str]:
     """Les exercices d'une séance pour ce son et ce niveau (1 à 3)."""
     infos = charger(langue)["sons"][cle]
     hasard = random.Random(f"{langue}|{cle}|{niveau}|{graine}")
-    mots = [_propre(m["mot"]) for m in infos["mots"]]
+    api = {_propre(m["mot"]): m["api"] for m in infos["mots"]}
+    mots = list(api)
     hasard.shuffle(mots)
     if niveau == 1:
         syllabes = [_propre(s["mot"]) for s in infos.get("syllabes", [])] or mots
         hasard.shuffle(syllabes)
         return syllabes[:LIGNES_SYLLABES]
+    def avec_syllabe(mot: str) -> list[str]:
+        """La syllabe difficile, puis le mot entier."""
+        difficiles = avec_le_son(mot, api[mot], cle, langue)
+        return ([difficiles[0].texte] if difficiles else []) + [mot]
+
     if niveau == 2:
-        return mots[:LIGNES_MOTS]
+        return [ligne for mot in mots[:LIGNES_MOTS] for ligne in avec_syllabe(mot)]
     phrases = [_propre(p["texte"]) for p in infos["phrases"]]
     hasard.shuffle(phrases)
     choisis = mots[:MOTS_AVEC_PHRASES]
     # Les mots en trop d'abord, puis un mot et une phrase en alternance : la séance finit sur une phrase.
     debut = max(0, len(choisis) - len(phrases))
-    sortie = choisis[:debut]
+    sortie = [ligne for mot in choisis[:debut] for ligne in avec_syllabe(mot)]
     for mot, phrase in zip(choisis[debut:], phrases):
-        sortie += [mot, phrase]
+        sortie += avec_syllabe(mot) + [phrase]
     return sortie + phrases[len(choisis) - debut:]

@@ -698,7 +698,7 @@ def test_parcours_trois_niveaux(monkeypatch):
             assert ligne and not set("/()") & set(ligne) and len(ligne.split()) <= 10
         niveaux[niveau] = p["lignes"]
     assert all(len(l.split()) == 1 for l in niveaux[1]) and len(niveaux[1]) == 6  # 1 syllabe par exercice
-    assert all(len(l.split()) == 1 for l in niveaux[2])                     # 1 mot par exercice
+    assert all(len(l.split()) == 1 for l in niveaux[2])                     # 1 mot (ou sa syllabe) par exercice
     assert any(len(l.split()) > 1 for l in niveaux[3])                      # des phrases
     assert niveaux[3][-1] in {"Le chat cherche la vache", "Le chien mange du chocolat"}
     # Même graine, même séance ; autre graine, autre ordre
@@ -763,3 +763,39 @@ def test_api_volume_habituel_de_l_enfant(monkeypatch):
                     data={"langue": "fr", "mots": '["chat"]', "niveauHabituel": "5"})
     assert r.status_code == 422
 
+
+def test_syllabes_pour_aller_droit_a_la_difficulte(monkeypatch):
+    """Mots coupés en syllabes écrites ; la syllabe du son travaillé avant le mot ; sa lecture jugée juste."""
+    from nutq.syllabes import avec_le_son, syllabes
+    coupe = lambda mot, api, langue="fr": "|".join(s.texte for s in syllabes(mot, api, langue))
+    assert coupe("chapeau", ["ʃ", "a", "p", "o"]) == "cha|peau"
+    assert coupe("chocolat", ["ʃ", "o", "k", "o", "l", "a"]) == "cho|co|lat"
+    assert coupe("poisson", ["p", "w", "a", "s", "ɔ̃"]) == "pois|son"
+    assert coupe("tableau", ["t", "a", "b", "l", "o"]) == "ta|bleau"
+    assert coupe("vache", ["v", "a", "ʃ"]) == "vache"
+    assert coupe("فَرَاشَة", ["f", "a", "r", "aː", "ʃ", "a"], "ar") == "فَ|رَا|شَة"
+    assert [s.texte for s in avec_le_son("chapeau", ["ʃ", "a", "p", "o"], "ʃ", "fr")] == ["cha"]
+    assert avec_le_son("vache", ["v", "a", "ʃ"], "ʃ", "fr") == []          # une syllabe : le mot suffit
+
+    client = _api_sans_modele(monkeypatch, ["ʃ", "a"])
+    r = client.post("/syllabes", json={"langue": "fr", "son": "ch", "mots": ["chapeau", "vache", "machine"]})
+    assert r.status_code == 200, r.text
+    assert [(m["mot"], m["syllabes"], m["aTravailler"]) for m in r.json()] == [
+        ("chapeau", ["cha", "peau"], ["cha"]), ("vache", ["vache"], []), ("machine", ["ma", "chine"], ["chine"])]
+    assert client.post("/syllabes", json={"langue": "fr", "son": "θ", "mots": ["x"]}).status_code == 404
+    # « cha » lu « cha » : jugé avec la prononciation tirée de « chapeau », pas devinée
+    j = _analyser(client, '["cha"]', son="ch")
+    assert j["motsStatuts"] == ["ok"] and j["retour"]["entendu"].endswith("attendu : /ʃ a/")
+
+    # Le jeu : niveaux 2 et 3, la syllabe difficile juste avant son mot ; 8 exercices au plus
+    from api.parcours import lignes
+    from nutq.lexique import charger
+    for langue in ("fr", "ar"):
+        for cle, infos in charger(langue)["sons"].items():
+            mots = {m["mot"]: m["api"] for m in infos["mots"]}
+            for niveau in (2, 3):
+                l = lignes(langue, cle, niveau, 0)
+                assert len(l) <= 8, (langue, cle, niveau, l)
+                for i, ligne in enumerate(l):
+                    if ligne in mots and (avant := avec_le_son(ligne, mots[ligne], cle, langue)):
+                        assert l[i - 1] == avant[0].texte, (langue, cle, niveau, l)

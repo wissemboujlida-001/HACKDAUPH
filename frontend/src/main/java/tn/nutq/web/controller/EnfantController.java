@@ -33,6 +33,7 @@ import tn.nutq.web.model.Patient;
 import tn.nutq.web.model.Programme;
 import tn.nutq.web.model.ResultatAnalyse;
 import tn.nutq.web.model.Seance;
+import tn.nutq.web.moteur.Decoupage;
 import tn.nutq.web.moteur.EssaisAnalyses;
 import tn.nutq.web.moteur.EtatMoteur;
 import tn.nutq.web.moteur.Parcours;
@@ -83,12 +84,14 @@ public class EnfantController {
     private final ObjectProvider<Parcours> parcours;
     private final ObjectProvider<EtatMoteur> etatMoteur;
     private final ObjectProvider<VoixModele> voixModele;
+    private final ObjectProvider<Decoupage> decoupage;
 
     public EnfantController(ProgrammeService programmes, AnalyseVocaleService analyse, SuiviService suivi,
                             ProgressionService progressions, PatientService patients,
                             AppareilEnfant appareil, AccordsVideo accords, VideosBouche videos,
                             EssaisAnalyses essais, ObjectProvider<Parcours> parcours,
-                            ObjectProvider<EtatMoteur> etatMoteur, ObjectProvider<VoixModele> voixModele) {
+                            ObjectProvider<EtatMoteur> etatMoteur, ObjectProvider<VoixModele> voixModele,
+                            ObjectProvider<Decoupage> decoupage) {
         this.programmes = programmes;
         this.analyse = analyse;
         this.suivi = suivi;
@@ -101,6 +104,7 @@ public class EnfantController {
         this.parcours = parcours;
         this.etatMoteur = etatMoteur;
         this.voixModele = voixModele;
+        this.decoupage = decoupage;
     }
 
     @ModelAttribute("enfantNom")
@@ -284,7 +288,8 @@ public class EnfantController {
         ResultatAnalyse resultat = analyse.analyser(audio, seance.getLangue(), seance.getProgramme().son(), etape,
             seance.nouvelEssai(etape), mots, plus, niveauHabituel(session));
         if (!plus) {
-            resultat = resultat.sansVideo(); // la vidéo YouTube fait partie de Nutq Plus
+            // Formule gratuite : juste ou faux seulement ; le détail des fautes et la vidéo sont dans Nutq Plus
+            resultat = resultat.vraiOuFaux(seance.getLangue());
         }
         List<String> reussis = new ArrayList<>();
         List<String> aRevoir = new ArrayList<>();
@@ -363,7 +368,14 @@ public class EnfantController {
     /** Séance de la langue active. Tant qu'elle n'est pas commencée, elle suit les mots choisis par l'orthophoniste. */
     private Seance seanceCourante(HttpSession session) {
         String langue = session.getAttribute(cle(session, LANGUE)) instanceof String l ? l : "fr";
-        Programme programme = programmes.programme(joueur(session).id(), langue);
+        String patientId = joueur(session).id();
+        Programme programme = programmes.programme(patientId, langue);
+        // Mots choisis par l'orthophoniste : la syllabe difficile avant chaque mot (le jeu le fait déjà)
+        Parcours p = parcours.getIfAvailable();
+        Decoupage d = decoupage.getIfAvailable();
+        if (p != null && d != null && !p.suit(patientId, langue)) {
+            programme = d.pourLEnfant(programme);
+        }
         Seance seance = (Seance) session.getAttribute(cle(session, SEANCE + langue));
         if (seance == null || (!seance.isCommencee() && !seance.getProgramme().equals(programme))) {
             seance = new Seance(programme);
