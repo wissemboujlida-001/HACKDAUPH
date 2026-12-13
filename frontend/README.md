@@ -1,26 +1,37 @@
-# Nutq (نُطق)
+# Nutq (نُطق) — site Spring Boot
 
-Site d'aide à la prononciation en français et en arabe, pour les enfants de 6 à 12 ans, leurs parents et leur orthophoniste.
-
-**Version de démonstration :** l'analyse de la voix, les propositions de l'IA et les données sont simulées.
+Site d'aide à la prononciation en français et en arabe, pour les enfants de 6 à 12 ans, leurs parents et leur
+orthophoniste. Il garde toutes les données et appelle le moteur IA Python (`../backend`) pour écouter la voix.
 
 ## Les deux formules
 
 | Formule | Contenu |
 |---|---|
-| Nutq (gratuite) | L'IA seule : elle prépare les mots et analyse la lecture. Les parents voient les progrès. |
-| Nutq Plus (payante) | La même aide, plus un orthophoniste choisi par les parents. |
+| Nutq (gratuite) | Exercices par niveaux (syllabes, mots, phrases) et voix modèle. Après chaque lecture : chaque mot **juste ou faux**, l'enfant réessaie. Le parent choisit le son. |
+| Nutq Plus (payante) | En plus : le détail de chaque faute (mot en couleurs, conseil, « Entendu »), la vidéo YouTube de correction, la vidéo de la bouche (accord écrit du parent) et un orthophoniste choisi dans un classement expliqué, qui suit l'enfant et fait le bilan. |
 
+C'est le serveur qui décide de la formule, jamais la page : en formule gratuite, la page ne reçoit pas le détail.
 Le prix affiché se règle dans `application.properties` (`nutq.formule.prix`). Aucun paiement réel n'est branché.
 
 ## Lancer le site
 
-Ouvrir `nutq.code-workspace` dans VS Code, puis appuyer sur F5. Le site s'ouvre sur http://localhost:8080.
+1. Lancer le moteur IA : `backend\lancer_api.bat` (http://localhost:8000).
+2. Ouvrir `nutq.code-workspace` dans VS Code et appuyer sur F5 (« Lancer Nutq avec le moteur IA »).
+   Le site s'ouvre sur http://localhost:8080.
+3. Vérifier : http://localhost:8080/etat-moteur doit dire `"disponible":true`.
 
-Le site utilise le moteur IA par défaut : lancer d'abord `backend\lancer_api.bat`, puis choisir « Lancer Nutq avec
-le moteur IA » dans le menu Exécuter. Vérifier : http://localhost:8080/etat-moteur doit dire `"disponible":true`.
-Sans moteur, le site marche quand même (mots de démonstration, et l'enfant est prévenu que l'écoute ne marche pas). Voir `docs/BACKEND.md`, partie « Moteur IA Python branché ».
-Les comptes de démonstration sont dans `src/main/resources/application.properties`.
+Sans moteur, le site marche quand même (mots de démonstration, et l'enfant est prévenu que l'écoute ne marche
+pas). La configuration « Lancer Nutq (démonstration, sans moteur IA) » invente l'analyse de la voix.
+
+- **Données** : base H2 dans `data/nutq-base.mv.db` (jamais sur GitHub). Comptes, enfants, séances, étoiles,
+  niveaux, accords vidéo, avis et profils y restent après un redémarrage. Supprimer ce fichier repart de zéro.
+- **Comptes de démonstration** : `parent` / `exemple-parent`, `orthophoniste` / `exemple-orthophoniste`
+  (`src/main/resources/application.properties`) ; enfants `youssef-2741`, `lina-5308`, `adam-9162`, `nour-6475`.
+- **Nouveau compte** : un e-mail ou un téléphone, puis un code à 6 chiffres. Sans envoi d'e-mail configuré, le code
+  s'affiche sur la page (`nutq.verification.demo=true`). Envoi réel : voir `docs/BACKEND.md`, partie « Comptes ».
+- **Tests** : `mvn test` (49 tests).
+
+Ce qui se passe entre le site et le moteur : `docs/BACKEND.md` et `../backend/API.md`.
 
 ## Où trouver quoi
 
@@ -35,8 +46,11 @@ Les comptes de démonstration sont dans `src/main/resources/application.properti
 | `fragments/profil.html` | Expérience, spécialités et diplôme d'un orthophoniste | choix, avis, profil |
 | `fragments/formules.html` | Contenu et prix des deux formules | accueil, inscription |
 | `fragments/avis.html` | Étoiles, répartition des notes, un avis | pages des avis |
+| `fragments/recommandation.html` | Un orthophoniste dans le classement, avec « Pourquoi cette place » | choix de l'orthophoniste |
+| `fragments/statistiques.html` | Statistiques des fautes et vidéos de la bouche | fiche et bilan d'un patient |
 | `compte/connexion.html` | Connexion des adultes | `/connexion` |
 | `compte/creation.html` | Création d'un compte parent ou orthophoniste | `/inscription`, `/inscription?espace=orthophoniste` |
+| `compte/verification.html` | Code reçu par e-mail ou téléphone | `/inscription/verification` |
 | `enfant/entree.html` | Entrée avec l'identifiant | `/enfant/entree` |
 | `enfant/carte.html` | Carte de la séance | `/enfant` |
 | `enfant/exercice.html` | Exercice de lecture | `/exercice` |
@@ -55,6 +69,7 @@ Les comptes de démonstration sont dans `src/main/resources/application.properti
 | `orthophoniste/avis.html` | Avis reçus et réponses | `/orthophoniste/avis` |
 | `orthophoniste/fiche.html` | Fiche d'un patient | `/orthophoniste/patients/{id}` |
 | `orthophoniste/verification.html` | Correction de l'avis de l'IA | `/orthophoniste/patients/{id}/seances/{seance}` |
+| `orthophoniste/bilan.html` | Bilan imprimable : progrès, fautes, vidéos, observations pour les parents | `/orthophoniste/patients/{id}/bilan` |
 
 ### Le style, les scripts et les images : `src/main/resources/static`
 
@@ -64,7 +79,8 @@ Les comptes de démonstration sont dans `src/main/resources/application.properti
 | `css/adulte.css` | Style des pages d'adultes : couleurs, boutons (`.btn`), blocs (`.bloc`), champs (`.champ`), accueil |
 | `css/enfant.css` | Carte, exercice, coffre |
 | `css/orthophoniste.css` | Fiche d'un patient, correction |
-| `js/exercice.js` | Écoute, micro et résultat de l'exercice |
+| `js/exercice.js` | Voix modèle, micro (voix brute en WAV), résultat de l'exercice |
+| `nutq/enregistreur`, `nutq/face_mesh` | Vidéo de la seule zone de la bouche (Nutq Plus) |
 | `js/orthophoniste.js` | Choix des mots |
 | `img/` | Logo et icônes |
 
@@ -78,9 +94,13 @@ Les comptes de démonstration sont dans `src/main/resources/application.properti
 | `securite` | Qui a accès à quoi |
 | `model` | Données échangées |
 | `service` | Les 8 interfaces que le back-end doit fournir |
-| `demo` | Fausses données, à remplacer par le back-end |
+| `demo` | Données de démonstration au premier démarrage, gardées ensuite dans la base |
+| `compte` | Comptes, profils des orthophonistes et avis dans la base H2 ; mots de passe hachés, code de vérification |
+| `sauvegarde` | Garde l'état des services (enfants, séances, étoiles…) dans la base, relu au démarrage |
+| `moteur` | Appels au moteur IA : analyse, niveaux, syllabes, voix modèle, état du moteur |
+| `bouche` | Accord du parent et vidéos de la bouche |
 
 ## Documents
 
-- `docs/BACKEND.md` : comment brancher le back-end
+- `docs/BACKEND.md` : le moteur IA, les données gardées, et comment brancher un autre back-end
 - `docs/Nutq-Architecture.pdf` : présentation technique

@@ -30,8 +30,8 @@ Navigateur (pages Thymeleaf, exercice.js)  ──►  Spring Boot (comptes, pati
 Spring Boot garde les données (base H2 : comptes, enfants, séances, étoiles, niveaux, essais analysés, accords
 vidéo, vidéos de la bouche) ; le moteur Python **analyse et oublie** (routes « sans mémoire »).
 
-Routes appelées par le site Spring : `/sante`, `/analyser`, `/parcours/sons`, `/parcours`, `/propositions`,
-`/bilan`, `/voix`. Les routes `/patients/...` du mode autonome (plus bas) ne sont **pas utilisées par le site** :
+Routes appelées par le site Spring : `/sante`, `/analyser`, `/parcours/sons`, `/parcours`, `/syllabes`,
+`/propositions`, `/bilan`, `/voix`. Les routes `/patients/...` du mode autonome (plus bas) ne sont **pas utilisées par le site** :
 elles servent seulement à essayer le moteur seul (page d'exemple), sans Spring Boot.
 
 ## Offres : gratuite et payante
@@ -42,11 +42,14 @@ Spring Boot sait si le parent est abonné ; il l'indique au moteur avec le champ
 | Service | Gratuite | Payante | Où |
 |---|:---:|:---:|---|
 | Exercices, niveaux, étoiles, nouvel essai jusqu'à réussir | ✅ | ✅ | Spring Boot (programme, étapes, `etoiles`) |
-| Savoir ses fautes : statut par mot + chaque faute expliquée (« Dans « chat », tu as dit « s » au lieu de « ch ». ») | ✅ | ✅ | `/analyser` → `motsStatuts`, `messagesFautes`, `details` |
-| Astuce pour placer la bouche (`astuceTactile`) | ✅ | ✅ | `/analyser` |
+| Juste ou faux, mot par mot (`motsStatuts`) | ✅ | ✅ | `/analyser` |
+| Le détail : mot en couleurs, chaque faute expliquée, un conseil, « Entendu : /…/ » (`retour`) | — | ✅ | `/analyser` ; **retiré par Spring Boot en formule gratuite** |
 | **Vidéo YouTube** qui corrige la faute | — | ✅ | `/analyser` → `videoConseil` (null en gratuite) |
 | **Vidéo de la bouche** pendant la prononciation (avec l'accord du parent) | — | ✅ | enregistreur dans la page → Spring Boot la garde |
 | **Suivi par un orthophoniste** : vidéos, statistiques des fautes **par mot** et **par lettre**, progrès | — | ✅ | Spring Boot (comptes) + `POST /bilan` → `motsDifficiles`, `lettresDifficiles` |
+
+Le moteur renvoie toujours `retour` et `details` : Spring Boot garde `details` pour les statistiques, et ne
+montre `retour` qu'en Nutq Plus (en gratuite, la page reçoit seulement juste ou faux et un message court).
 
 Important : c'est **Spring Boot** qui décide de l'offre. Pour qu'un navigateur ne puisse pas demander
 `offre=payante` lui-même, le moteur ne doit être appelé **que par Spring Boot** : lancer l'API sur
@@ -63,7 +66,8 @@ l'en-tête `X-Cle-Serveur` à chaque appel (sinon : 401). `/sante`, `/docs` et `
 | bouton « Écouter » : `GET /exercice/voix?texte=…` (exercice.js) | `GET /voix?texte=…&langue=ar` | voix modèle **tunisienne** (ar) / voix d'enfant (fr), MP3 — utile car la voix arabe manque souvent sur les appareils. Seulement les mots de la séance en cours ; sans réponse en 6 s, la voix de l'appareil |
 | vérification au démarrage, puis au plus toutes les 15 s ; `GET /etat-moteur` | `GET /sante` | le moteur répond-il ? Sinon : mots de démonstration et message à l'enfant, jamais une fausse analyse |
 | encadré `schema-bouche-box` | `videoConseil` dans la réponse d'`/analyser` | vidéo YouTube qui corrige **cette** faute (`<iframe src="urlIntegration">`) |
-| séances de l'enfant, niveau par niveau | `GET /parcours?langue=fr&son=ch&niveau=1&graine=0` | les exercices d'une séance : niveau 1 syllabes, 2 mots, 3 phrases (lignes au format de `LecteurProgramme`) |
+| séances de l'enfant, niveau par niveau | `GET /parcours?langue=fr&son=ch&niveau=1&graine=0` | les exercices d'une séance (lignes au format de `LecteurProgramme`) : niveau 1 une syllabe par exercice ; niveau 2 les mots ; niveau 3 des mots puis les phrases. Aux niveaux 2 et 3, la syllabe qui contient le son précède chaque mot (« cha », « chapeau ») ; 8 exercices au plus |
+| mots choisis par l'orthophoniste | `POST /syllabes` | les mots coupés en syllabes, et celles qui contiennent le son : le site met la syllabe difficile avant chaque mot |
 | choix du son par le parent | `GET /parcours/sons` | les sons du parcours, dans l'ordre, pour les deux langues |
 | — | `GET /sante` | le moteur répond ? |
 | — | `GET /lexique/{langue}` | tous les sons du lexique, avec syllabes, mots et phrases |
@@ -76,8 +80,13 @@ l'en-tête `X-Cle-Serveur` à chaque appel (sinon : 401). `/sante`, `/docs` et `
 | `audio` | fichier webm, ogg, mp4 ou wav (tel que le navigateur l'envoie) |
 | `langue` | `fr` ou `ar` |
 | `mots` | liste JSON des mots attendus, dans l'ordre : `["Le","chat","dort"]` (sans les `/` ni les `( )` du programme) |
-| `etape`, `essai` | entiers à partir de 1 (le message change au 2ᵉ essai) |
+| `etape`, `essai` | entiers à partir de 1 |
 | `offre` | `gratuite` (par défaut) ou `payante` : la vidéo YouTube n'est renvoyée qu'en `payante` |
+| `son` | le son travaillé (`ch`, `ʃ`, `ش`…) : ses fautes comptent d'abord, comme dans la première version |
+| `niveauHabituel` | facultatif : volume habituel de la voix de l'enfant (dB), le `niveauVoix` de ses mots réussis ; une voix bien plus faible n'est pas jugée (422) |
+
+**Un seul mot** (ou une syllabe) : jugé comme l'onglet « Mot » d'`app.py` (`analyser_mot`).
+**Plusieurs mots** : jugés comme l'onglet « Phrase » (`analyser_phrase`).
 
 Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au navigateur, et **garde le champ
 `details`** de chaque essai : c'est ce qu'il renverra à `/bilan`.
@@ -89,9 +98,21 @@ Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au na
   "offre": "payante",
   "confiance": 0.91,
   "motsStatuts": ["erreur"],
-  "feedbackMessage": "Attention, regarde bien le mot « chat ».",
-  "astuceTactile": "Arrondis les lèvres comme pour un bisou et recule un peu la langue : chhhh.",
+  "feedbackMessage": "Presque ! Regarde où est l'erreur, puis redis tout le mot.",
+  "astuceTactile": "💡 Arrondis les lèvres comme pour un bisou et recule un peu la langue : chhhh.",
   "erreurDetectee": true,
+  "retour": {
+    "genre": "presque",
+    "titre": "Presque ! Regarde où est l'erreur, puis redis tout le mot.",
+    "mots": [{"mot": "chat", "morceaux": [{"etat": "remplace", "texte": "ch"}, {"etat": "juste", "texte": "at"}], "explication": ""}],
+    "messages": ["À la place de « ch », j'ai entendu « s »."],
+    "conseil": "💡 Arrondis les lèvres comme pour un bisou et recule un peu la langue : chhhh.",
+    "pourOrthophoniste": "Pour l'orthophoniste : ch → s (langue trop en avant)",
+    "introVideo": "📺 Tu as dit « s » au lieu de « ch » : regarde cette vidéo",
+    "noteGris": "",
+    "entendu": "Entendu : /s a/   —   attendu : /ʃ a/"
+  },
+  "niveauVoix": -21.5,
   "details": [{
     "mot": "chat", "statut": "erreur", "motSaute": false,
     "sonsAttendus": ["ʃ", "a"], "entendu": ["s", "a"],
@@ -99,21 +120,37 @@ Spring Boot ajoute ensuite `etoiles` et `etoilesSeance` avant de répondre au na
                 "operation": "substitution", "typeErreur": "ch → s (langue trop en avant)", "position": 0,
                 "message": "Dans « chat », tu as dit « s » au lieu de « ch »."}]
   }],
-  "messagesFautes": ["Dans « chat », tu as dit « s » au lieu de « ch »."],
+  "messagesFautes": ["À la place de « ch », j'ai entendu « s »."],
   "videoConseil": {
     "idYoutube": "nUu2udV0PKU", "url": "https://www.youtube.com/watch?v=nUu2udV0PKU",
     "urlIntegration": "https://www.youtube-nocookie.com/embed/nUu2udV0PKU",
     "titre": "Apprendre à prononcer le son « ch » à son enfant — conseils d'une orthophoniste",
-    "son": "ʃ", "sonDit": "s", "precise": false, "choisieParOrthophoniste": false
-  },
+    "son": "ʃ", "sonDit": "s", "precise": true, "choisieParOrthophoniste": false
+  }
 }
 ```
 
-- Offre gratuite : `videoConseil` vaut toujours `null` ; tout le reste est là (l'enfant sait ses fautes).
-- Afficher : `feedbackMessage`, `messagesFautes` (une ligne par faute), le mot en couleurs (`details[].fautes[].position` dans `sonsAttendus`),
-  `astuceTactile`, puis la vidéo : `<iframe src="{videoConseil.urlIntegration}">` (null s'il n'y a pas de
-  vidéo vraiment adaptée : ne rien afficher dans ce cas).
+- `motsStatuts` : `ok`, `erreur`, ou `doute` (pas sûr d'avoir bien entendu : l'enfant redit, **rien n'est compté**).
+- `retour` : ce que la page affiche, avec les phrases exactes de la première version.
+  - `genre` : `bravo`, `presque`, `autre_mot`, `doute`, `rien` (mot seul) ou `phrase`.
+  - `mots[].morceaux[].etat` : `juste` (vert), `remplace` (orange), `oublie` (rouge), `ajoute` (violet, en exposant),
+    `incertain` (gris) ou `neutre` ; chaque état a aussi son soulignement.
+  - Phrase : `titre` = « 3/5 mots bien lus », `messages` = « mot : explication » pour chaque mot fautif.
+- `details` : pour les statistiques de l'orthophoniste (`POST /bilan`) ; son `message` cite le mot
+  (« Dans « chat », tu as dit… »).
+- `videoConseil` : seulement en `payante`, et seulement s'il existe une vidéo vraiment adaptée à la faute.
 - `operation` : `substitution` (une autre lettre dite), `oubli` (`sonDit` = null), `ajout` (`son` = null).
+
+### `POST /syllabes` (JSON)
+
+```json
+{ "langue": "fr", "son": "ch", "mots": ["chapeau", "vache", "machine"] }
+```
+
+Réponse : `[{"mot": "chapeau", "syllabes": ["cha", "peau"], "aTravailler": ["cha"]}, {"mot": "vache",
+"syllabes": ["vache"], "aTravailler": []}, {"mot": "machine", "syllabes": ["ma", "chine"], "aTravailler": ["chine"]}]`.
+Un mot d'une syllabe n'a rien à travailler à part : il est déjà l'exercice. La lecture d'une syllabe est ensuite
+jugée avec la prononciation tirée du mot entier (« cha » = /ʃ a/), jamais devinée. `404` : son inconnu.
 
 En mode autonome, la réponse d'un essai (`/patients/.../essais`) contient en plus `seance`, `essai` (numéro), `videoEnregistree` et `raisonVideo`.
 

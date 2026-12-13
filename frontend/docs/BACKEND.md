@@ -110,7 +110,7 @@ Depuis `/inscription?espace=orthophoniste`, la page appelle `CompteService.creer
 - Sans profil, l'orthophoniste n'apparaît pas chez les parents et ne peut pas ajouter de patient.
 - **N'importe qui peut remplir ce formulaire et se dire orthophoniste.** `Orthophoniste.verifie` indique qu'une personne a contrôlé le diplôme. La démonstration affiche aussi les profils non vérifiés, avec la mention « Diplôme pas encore vérifié ». Avec de vraies familles, `orthophonistes()` ne doit renvoyer que les profils vérifiés, et un compte non vérifié ne doit pas pouvoir ajouter de patient.
 - Changer l'année des débuts ou le diplôme retire la vérification.
-- L'expérience est affichée aux parents, mais elle ne compte pas dans le classement, qui dépend seulement des avis.
+- L'expérience est affichée aux parents, mais elle ne compte pas dans le classement (avis, spécialité, langue, ville, diplôme vérifié : voir « Choix de l'orthophoniste dans Nutq Plus »).
 
 ### Qui voit quoi
 
@@ -126,6 +126,7 @@ La formule appartient à l'enfant, pas au compte du parent : un parent peut avoi
 | `Patient.orthophoniste` | Vide, `isSuivi()` renvoie `false` | Nom de l'orthophoniste |
 | Mots de la séance | Le parent choisit un son, l'IA propose, les mots sont enregistrés aussitôt | Choisis par l'orthophoniste, avec l'aide de l'IA |
 | Résultats | Le parent seulement | Le parent et l'orthophoniste |
+| Après chaque lecture | Juste ou faux, mot par mot | Le détail des fautes, le conseil et la vidéo (voir « Ce que voit l'enfant après un essai ») |
 
 - **Formule gratuite :** `PatientService.inscrire` reçoit un `orthophonisteId` vide. Aucun orthophoniste ne doit voir cet enfant. Le bouton « Préparer avec l'IA » appelle `PropositionService.proposer` pour les mots puis pour les phrases, et `ProgrammeService.enregistrer`. À eux deux, ils doivent renvoyer 8 lignes au maximum.
 - **Les propositions ne sont relues par aucun professionnel** dans cette formule. L'IA doit donc renvoyer seulement des mots qui conviennent à un enfant de 6 à 12 ans.
@@ -186,11 +187,12 @@ La page reçoit ce JSON (classe `ResultatAnalyse`) :
 }
 ```
 
-- `motsStatuts` contient exactement un statut par mot attendu, dans l'ordre.
-- Si `confiance` est inférieure à 0,70, la page invite seulement l'enfant à relire. L'essai est compté, mais ni les étoiles ni les mots à revoir ne changent.
+- `motsStatuts` contient exactement un statut par mot attendu, dans l'ordre : `ok`, `erreur` ou `doute`.
+- Avec le moteur IA, la réponse contient aussi `retour` (voir « Ce que voit l'enfant après un essai »).
+  Sans moteur (démonstration), si `confiance` est inférieure à 0,70, la page invite seulement à relire.
 - La page ajoute elle-même `etoiles` et `etoilesSeance` à cette réponse : le back-end n'a pas à les calculer.
-- L'audio arrive en webm, mp4 ou ogg selon le navigateur. Il faut le convertir si le moteur attend du wav.
-- L'adresse prévue pour le moteur Python est dans `application.properties` (`nutq.ai.engine.url`). Elle n'est pas encore utilisée.
+- L'audio arrive en WAV (voix brute, sans traitement du navigateur), avec ou sans la vidéo de la bouche.
+- L'adresse du moteur Python est dans `application.properties` (`nutq.ai.engine.url`).
 
 ## Comptes : base de données et vérification de l'e-mail ou du téléphone
 
@@ -229,7 +231,8 @@ dossier `moteur` remplacent la démonstration (`@Primary`), sans toucher aux aut
 
 | Classe | Route du moteur | Rôle |
 |---|---|---|
-| `AnalyseVocaleMoteur` | `POST /analyser` | vraie analyse de la voix ; fautes dites à l'enfant (`messagesFautes`) ; vidéo YouTube (`videoConseil`) pour Nutq Plus seulement |
+| `AnalyseVocaleMoteur` | `POST /analyser` | vraie analyse de la voix, jugée comme la première version (`app.py`) ; envoie le son travaillé et le volume habituel de la voix ; reçoit `retour`, `details` et la vidéo YouTube |
+| `Decoupage` | `POST /syllabes` | mots choisis par l'orthophoniste : la syllabe difficile avant chaque mot, pour l'enfant |
 | `PropositionMoteur` | `GET /propositions` | mots, syllabes et phrases du lexique vérifié à la main |
 | `ProgrammeMoteur` + `Parcours` | `GET /parcours`, `GET /parcours/sons` | séances par niveaux : 1 syllabes, 2 mots, 3 phrases ; 80 % de mots réussis ouvre le niveau suivant, puis le son suivant |
 | `VoixModele` | `GET /voix` | bouton « Écouter » : MP3 de la voix modèle (tunisienne en arabe, voix d'enfant en français), relayé par `GET /exercice/voix?texte=…` ; seulement les mots et exercices de la séance en cours ; 300 MP3 gardés en mémoire |
@@ -276,6 +279,39 @@ la table `sauvegarde` garde l'état de chaque service après chaque changement, 
   Pour repartir de zéro : arrêter le site et supprimer `data/nutq-base.mv.db`.
 - Un vrai back-end (`@Profile("backend")`) remplacera ces services par des tables à lui.
 - **Tests :** `SauvegardeTest` crée de nouveaux services qui ne lisent que la base, comme après un redémarrage.
+
+### Ce que voit l'enfant après un essai
+
+Le moteur juge exactement comme la première version de Nutq (`app.py`, Streamlit), comparée sur 5 208 essais :
+un mot ou une syllabe comme l'onglet « Mot », une phrase comme l'onglet « Phrase », toujours par rapport au son
+travaillé (`Programme.son()`, envoyé au moteur).
+
+| | Nutq (gratuit) | Nutq Plus |
+|---|---|---|
+| Couleur de chaque mot (juste / faux) | ✅ | ✅ |
+| Message | court : « Bravo ! », « Pas encore. Écoute le modèle, puis réessaie. », « 3/5 mots bien lus » | celui de la première version : « Presque ! Regarde où est l'erreur… » |
+| Mot en couleurs lettre par lettre, une phrase par faute, conseil 💡, « Entendu : /…/ » | — | ✅ |
+| Vidéo YouTube qui corrige la faute | — | ✅ |
+
+- **Formule gratuite** : `ResultatAnalyse.vraiOuFaux()` retire tout le détail **sur le serveur** ; la page ne le
+  reçoit jamais. Le détail (`details`) reste gardé pour les statistiques.
+- **Doute** (`motsStatuts` = `doute`) : « Je ne suis pas sûr d'avoir bien entendu… Redis le mot ». Le mot est gris,
+  et **rien n'est compté** : ni étoiles, ni mots à revoir, ni statistiques.
+- **Voix habituelle** : le volume (`niveauVoix`) des mots réussis est gardé pendant la visite de l'enfant ; sa médiane
+  part au moteur (`niveauHabituel`). Une voix bien plus faible (quelqu'un au loin) n'est pas jugée.
+- **Micro** : voix brute (sans réduction de bruit, annulation d'écho ni volume automatique, qui déforment les
+  « s » et les « ch »), enregistrée en WAV, micro ouvert seulement pendant la lecture (`exercice.js`).
+- **Tests** : `MoteurTest` (retour, doute, volume, formule gratuite).
+
+### Aller droit à la difficulté : la syllabe avant le mot
+
+- **Jeu** : aux niveaux 2 et 3, le moteur place la syllabe qui contient le son avant chaque mot de plusieurs
+  syllabes (« cha », puis « chapeau » ; « شَ », puis « شَجَرَة »). Une seule par mot, 8 exercices au plus.
+- **Mots de l'orthophoniste** : `Decoupage` fait la même chose pour l'enfant (`POST /syllabes`). L'orthophoniste voit
+  toujours ses mots tels qu'il les a écrits. Les phrases et les mots d'une syllabe restent entiers.
+- La lecture d'une syllabe est jugée avec la prononciation du mot entier (« cha » de « chapeau » = /ʃ a/).
+- **Tests** : `MoteurTest.lesMotsDeLOrthophonisteSontDecoupesPourAllerALaDifficulte`, et côté Python
+  `test_syllabes_pour_aller_droit_a_la_difficulte`.
 
 ### Vidéo de la bouche (Nutq Plus, avec l'accord écrit du parent)
 

@@ -1,34 +1,102 @@
 # HACKDAUPH — Nutq (نُطق), Hackathon Dauphine 2026 « AI for Inclusion »
 
-Coach de prononciation pour les enfants qui ont du mal à dire certains sons, en **français** et en
-**arabe**, avec l'**orthophoniste dans la boucle** : l'enfant s'entraîne (voix modèle, analyse de sa
-prononciation lettre par lettre, conseil, vidéo de correction), l'orthophoniste suit ses progrès, les
-lettres difficiles et revoit le mouvement de sa bouche (avec l'accord du parent). Pas de diagnostic.
+Nutq aide les enfants de 6 à 12 ans qui ont du mal à prononcer certains sons, en **français** et en **arabe**.
+L'enfant lit à voix haute, et l'IA écoute chaque son, dit ce qui est juste ou faux et l'aide à corriger.
+L'**orthophoniste reste dans la boucle** : il suit les progrès et les fautes, revoit le mouvement de la bouche
+(avec l'accord écrit du parent) et fait le bilan. **Nutq ne pose jamais de diagnostic.**
+
+## Ce que fait Nutq
+
+| | Nutq (gratuit) | Nutq Plus (payant) |
+|---|:---:|:---:|
+| Exercices par niveaux : syllabes, puis mots, puis phrases ; niveau suivant à 80 % de réussite | ✅ | ✅ |
+| Voix modèle du bouton « Écouter » (voix tunisienne en arabe, voix d'enfant en français) | ✅ | ✅ |
+| Résultat : chaque mot **juste ou faux**, l'enfant réessaie jusqu'à réussir | ✅ | ✅ |
+| Le détail : mot en couleurs lettre par lettre, chaque faute expliquée, un conseil, « Entendu : /…/ » | — | ✅ |
+| Vidéo YouTube choisie pour corriger **cette** faute | — | ✅ |
+| Vidéo de la **seule zone de la bouche** pendant la lecture (accord écrit du parent) | — | ✅ |
+| Un orthophoniste, choisi dans un classement expliqué : avis des parents, spécialité, langue, ville, diplôme vérifié | — | ✅ |
+| Pour l'orthophoniste : statistiques des fautes par lettre et par mot, vidéos, bilan imprimable, exercices à choisir | — | ✅ |
+
+**Aller droit à la difficulté.** Chaque mot de plusieurs syllabes est précédé de la syllabe qui contient le son
+travaillé : « cha », puis « chapeau » ; « شَ », puis « شَجَرَة ». C'est vrai dans le jeu comme pour les mots choisis par
+l'orthophoniste.
+
+**Comment l'IA juge.** Un modèle de reconnaissance des sons (wav2vec2) écoute la voix brute de l'enfant, sans
+réduction de bruit du navigateur, qui déforme les « s » et les « ch ». Le moteur compare ensuite chaque son à la
+prononciation attendue, vérifiée à la main dans le lexique, en jugeant d'abord le son travaillé. Quand il n'est
+pas sûr, il le dit (« Je ne suis pas sûr d'avoir bien entendu… Redis le mot ») et ne compte rien : jamais un faux
+résultat.
+
+## Architecture
+
+```
+Navigateur (enfant, parents, orthophoniste)
+        │
+        ▼
+frontend/ — Spring Boot (Java)            comptes vérifiés par e-mail, enfants, séances, étoiles, niveaux,
+        │   base H2 (data/nutq-base)      accords vidéo, vidéos de la bouche, avis, profils des orthophonistes ;
+        │                                 décide de la formule (gratuite ou Plus)
+        │  HTTP + JSON (backend/API.md)
+        ▼
+backend/ — moteur IA Python (FastAPI)     analyse de la voix, niveaux et syllabes, voix modèle, vidéo de
+                                          correction, statistiques des fautes ; n'enregistre rien
+```
+
+## Lancer Nutq (Windows)
+
+1. **Le moteur IA**, une seule fois : `backend\installer.bat`. Ensuite : `backend\lancer_api.bat`
+   (http://localhost:8000). Les modèles (≈ 1 Go par langue) se téléchargent au premier essai.
+2. **Le site** : ouvrir `frontend/nutq.code-workspace` dans VS Code, puis *Exécuter* → « Lancer Nutq avec le
+   moteur IA ». Le site s'ouvre sur http://localhost:8080. Java 17 ou plus.
+3. **Vérifier** : http://localhost:8080/etat-moteur doit afficher `"disponible":true`.
+
+Sans moteur, le site marche quand même : les séances prennent des mots de démonstration et l'enfant est prévenu
+que l'écoute de sa voix ne marche pas.
+
+**Comptes de démonstration** (créés au premier démarrage) :
+
+| Qui | Identifiant | Mot de passe |
+|---|---|---|
+| Parent | `parent` | `exemple-parent` |
+| Orthophoniste | `orthophoniste` | `exemple-orthophoniste` |
+| Enfant (Nutq Plus) | `youssef-2741` ou `lina-5308`, dans « Espace enfant » | aucun |
+
+Un nouveau compte demande un e-mail ou un téléphone, et un code à 6 chiffres. Tant qu'aucun envoi d'e-mail n'est
+configuré, le code s'affiche sur la page (démonstration).
+
+**Repartir de zéro** : arrêter le site et supprimer `frontend/data/nutq-base.mv.db`.
+
+Ce site GitHub Pages présente le projet ; l'application elle-même tourne sur un serveur (ici, le PC de
+l'équipe), car elle a besoin de Java, de Python et des modèles de reconnaissance.
 
 ## Organisation du dépôt
 
 | Dossier | Contenu |
 |---|---|
-| [`backend/`](backend/) | moteur Python + **API REST** (FastAPI) — voir [backend/README.md](backend/README.md) |
-| [`backend/API.md`](backend/API.md) | **contrat de l'API pour le frontend** (routes, JSON, exemples) |
-| [`frontend/`](frontend/) | pages Thymeleaf et fichiers statiques du serveur **Spring Boot** (enfant, parents, orthophoniste) |
-| [`docs/`](docs/) | notes de l'équipe, description de l'interface Streamlit |
+| [`backend/`](backend/) | moteur IA Python et API REST (FastAPI) — [backend/README.md](backend/README.md) |
+| [`backend/API.md`](backend/API.md) | contrat entre le site et le moteur : routes, champs, exemples |
+| [`frontend/`](frontend/) | site Spring Boot : pages, contrôleurs, base de données — [frontend/README.md](frontend/README.md) |
+| [`frontend/docs/BACKEND.md`](frontend/docs/BACKEND.md) | comment le site utilise le moteur et ce qu'il garde |
+| [`docs/`](docs/) | notes de l'équipe, première version (Streamlit) |
 
-## Démarrage rapide
+## Tests
 
-```powershell
-cd backend
-installer.bat        # une seule fois
-lancer_api.bat       # API sur http://localhost:8000  (docs : /docs, exemple : /static/enregistreur/)
-```
+- Moteur : `cd backend` puis `.venv\Scripts\python.exe -m pytest tests -q` (51 tests, sans télécharger de modèle).
+- Site : `cd frontend` puis `mvn test` (49 tests, dont un faux moteur et un moteur arrêté).
 
-Le serveur Spring Boot appelle le moteur Python (voir `backend/API.md`) :
-`/api/analyser-audio` → `POST /analyser`, `/orthophoniste/propositions` → `GET /propositions`,
-bilan des lettres → `POST /bilan`. Pour filmer la bouche, les pages incluent
-`<script src="http://localhost:8000/static/enregistreur/nutq-enregistreur.js"></script>`.
+## Protection des enfants et cadre
 
-## Protection des enfants
+- Pseudonymes et identifiants sans nom de famille ; aucune donnée d'enfant, vidéo, base ou mot de passe sur GitHub.
+- Vidéo de la **seule zone de la bouche**, seulement avec l'**accord écrit du parent**, vue seulement par son
+  orthophoniste ; retirer l'accord supprime les vidéos.
+- La voix est analysée en mémoire par le moteur, puis oubliée.
+- Les mots de passe sont hachés (PBKDF2), et les comptes sont vérifiés par code.
+- Pas de diagnostic : l'orthophoniste valide et corrige l'avis de l'IA.
+- Accessibilité : chaque couleur a aussi un soulignement différent et un texte ; voix modèle pour les enfants
+  qui lisent difficilement.
+- Cadre suivi : CDPH (art. 5, 9, 22), WCAG, UNDIS 2.0.
 
-Pseudonymes uniquement · vidéo de la **seule zone de la bouche**, et seulement avec l'**accord écrit du
-parent** · données sur le serveur, jamais sur GitHub ni chez un service extérieur · suppression possible ·
-cadre : CDPH (art. 5, 9, 22), WCAG, UNDIS 2.0.
+**Limites connues** : pas d'envoi de SMS (service payant à brancher) ; paiement non branché ; diplômes des
+orthophonistes à faire vérifier par une personne avant de vraies familles ; modèle entraîné sur des voix
+d'adultes, à valider sur des voix d'enfants.
