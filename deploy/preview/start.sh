@@ -15,6 +15,13 @@ if [[ ! $port =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1024 || 10#$port > 65535 || 10
     exit 1
 fi
 
+# Render can supply credentials as environment variables or mounted secret files.
+if [[ -z ${NUTQ_PREVIEW_PASSWORD:-} && -r /etc/secrets/nutq-preview-password ]]; then
+    NUTQ_PREVIEW_PASSWORD=$(< /etc/secrets/nutq-preview-password)
+fi
+if [[ -z ${NUTQ_CLE_SERVEUR:-} && -r /etc/secrets/nutq-engine-key ]]; then
+    NUTQ_CLE_SERVEUR=$(< /etc/secrets/nutq-engine-key)
+fi
 password=${NUTQ_PREVIEW_PASSWORD:?Set NUTQ_PREVIEW_PASSWORD for the private test site}
 unset NUTQ_PREVIEW_PASSWORD
 if [[ $password == *$'\n'* || $password == *$'\r'* || ${#password} -gt 72 ]]; then
