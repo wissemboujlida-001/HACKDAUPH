@@ -21,6 +21,7 @@ import tn.nutq.web.bouche.VideosBouche;
 import tn.nutq.web.model.Avancement;
 import tn.nutq.web.model.BilanParent;
 import tn.nutq.web.model.Compte;
+import tn.nutq.web.model.DetailMot;
 import tn.nutq.web.model.FeedbackSeance;
 import tn.nutq.web.model.InfosParents;
 import tn.nutq.web.model.Orthophoniste;
@@ -49,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Espace orthophoniste : la liste de ses patients, puis la fiche de chacun.
@@ -82,8 +84,8 @@ public class OrthophonisteController {
         return java.util.Collections.unmodifiableMap(s);
     }
 
-    /** Une vidéo de la bouche : la séance, le numéro de l'exercice et son texte. enCours : séance pas encore terminée. */
-    public record VideoExercice(FeedbackSeance seance, int etape, String exercice, boolean enCours) {
+    /** Une vidéo de la bouche et le texte de son exercice. terminee : la séance peut être vérifiée. */
+    public record VideoExercice(String seanceId, int etape, LocalDateTime date, String langue, String exercice, boolean terminee) {
     }
 
     public OrthophonisteController(PatientService patients, SuiviService suivi, ProgrammeService programmes,
@@ -259,18 +261,30 @@ public class OrthophonisteController {
         }
         model.addAttribute("moteurActif", m != null);
         model.addAttribute("stats", stats);
-        List<VideoExercice> liste = new ArrayList<>();
-        enCours.de(patient.id()).forEach(f -> ajouterVideos(patient, f, true, liste));
-        feedbacks.forEach(f -> ajouterVideos(patient, f, false, liste));
-        model.addAttribute("videosBouche", liste);
+        model.addAttribute("videosBouche", videosDe(patient, feedbacks));
     }
 
-    private void ajouterVideos(Patient patient, FeedbackSeance f, boolean pasTerminee, List<VideoExercice> liste) {
-        for (int etape : videos.etapes(patient.id(), f.id())) {
-            if (etape <= f.lignes().size()) {
-                liste.add(new VideoExercice(f, etape, f.lignes().get(etape - 1).exercice(), pasTerminee));
+    /** Toutes les vidéos gardées, la plus récente d'abord, même si l'enfant a abandonné la séance. */
+    private List<VideoExercice> videosDe(Patient patient, List<FeedbackSeance> feedbacks) {
+        List<VideoExercice> liste = new ArrayList<>();
+        for (String seanceId : videos.seances(patient.id())) {
+            Optional<FeedbackSeance> terminee = feedbacks.stream().filter(f -> f.id().equals(seanceId)).findFirst();
+            FeedbackSeance seance = terminee.or(() -> enCours.de(patient.id()).stream()
+                .filter(f -> f.id().equals(seanceId)).findFirst()).orElse(null);
+            for (int etape : videos.etapes(patient.id(), seanceId)) {
+                // Séance abandonnée : le texte de l'exercice vient du dernier essai analysé par le moteur
+                EssaisAnalyses.Essai essai = essais.essais(patient.id()).stream()
+                    .filter(e -> e.seanceId().equals(seanceId) && e.etape() == etape).reduce((a, b) -> b).orElse(null);
+                String texte = seance != null && etape <= seance.lignes().size() ? seance.lignes().get(etape - 1).exercice()
+                    : essai != null ? essai.details().stream().map(DetailMot::mot).collect(Collectors.joining(" "))
+                    : "Exercice " + etape;
+                String langue = seance != null ? seance.langue() : essai != null ? essai.langue() : "fr";
+                liste.add(new VideoExercice(seanceId, etape, videos.date(patient.id(), seanceId, etape), langue, texte,
+                    terminee.isPresent()));
             }
         }
+        liste.sort(Comparator.comparing(VideoExercice::date).reversed());
+        return liste;
     }
 
     @PostMapping("/patients/{id}/suivi")
@@ -328,9 +342,10 @@ public class OrthophonisteController {
                                                 @PathVariable("etape") int etape,
                                                 @SessionAttribute(AccesEspaces.COMPTE) Compte compte) {
         Patient patient = patientDe(compte, id);
-        String seance = enCours.de(patient.id()).stream().map(FeedbackSeance::id).filter(seanceId::equals).findFirst()
-            .orElseGet(() -> seanceDe(patient, seanceId).id());
-        return videos.video(patient.id(), seance, etape)
+        if (!videos.seances(patient.id()).contains(seanceId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return videos.video(patient.id(), seanceId, etape)
             .map(f -> ResponseEntity.ok().contentType(MediaType.parseMediaType("video/webm"))
                 .<Resource>body(new FileSystemResource(f)))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

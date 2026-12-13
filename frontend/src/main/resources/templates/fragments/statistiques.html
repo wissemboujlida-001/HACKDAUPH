@@ -97,13 +97,13 @@
     <div th:unless="${#lists.isEmpty(liste)}" class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr))">
         <figure th:each="v, st : ${liste}" th:if="${limite == 0 or st.index < limite}" style="margin: 0">
             <video controls preload="metadata" playsinline style="width: 100%; border-radius: .75rem; background: #111"
-                   th:src="@{/orthophoniste/patients/{id}/seances/{s}/videos/{n}(id=${patient.id}, s=${v.seance.id}, n=${v.etape})}"
+                   th:src="@{/orthophoniste/patients/{id}/seances/{s}/videos/{n}(id=${patient.id}, s=${v.seanceId}, n=${v.etape})}"
                    th:aria-label="|Vidéo de la bouche : ${v.exercice}|"></video>
             <figcaption class="discret mt-1">
-                <span th:text="${#temporals.format(v.seance.date, 'dd/MM HH:mm')}">12/12 10:00</span> ·
-                <bdi th:lang="${v.seance.langue}" th:text="${v.exercice}">chat</bdi> ·
-                <span th:if="${v.enCours}">séance en cours</span>
-                <a th:unless="${v.enCours}" th:href="@{/orthophoniste/patients/{id}/seances/{s}(id=${patient.id}, s=${v.seance.id})}" class="lien">Vérifier la séance</a>
+                <span th:text="${#temporals.format(v.date, 'dd/MM HH:mm')}">12/12 10:00</span> ·
+                <bdi th:lang="${v.langue}" th:text="${v.exercice}">chat</bdi> ·
+                <span th:unless="${v.terminee}">séance non terminée</span>
+                <a th:if="${v.terminee}" th:href="@{/orthophoniste/patients/{id}/seances/{s}(id=${patient.id}, s=${v.seanceId})}" class="lien">Vérifier la séance</a>
             </figcaption>
         </figure>
     </div>

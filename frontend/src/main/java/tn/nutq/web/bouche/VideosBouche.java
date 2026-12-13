@@ -10,11 +10,14 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -48,6 +51,30 @@ public class VideosBouche {
             Files.write(cible, video);
         } catch (IOException e) {
             JOURNAL.warn("Vidéo de la bouche non enregistrée : {}", e.getMessage());
+        }
+    }
+
+    /** Les séances de ce patient qui ont un dossier de vidéos, terminées ou non. */
+    public Set<String> seances(String patientId) {
+        Path patient = dossierDe(patientId);
+        if (!Files.isDirectory(patient)) {
+            return Set.of();
+        }
+        try (Stream<Path> dossiers = Files.list(patient)) {
+            return dossiers.filter(Files::isDirectory).map(d -> d.getFileName().toString())
+                .filter(id -> ID.matcher(id).matches()).collect(Collectors.toSet());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Quand la vidéo a été enregistrée. */
+    public LocalDateTime date(String patientId, String seanceId, int etape) {
+        try {
+            return LocalDateTime.ofInstant(Files.getLastModifiedTime(fichierDe(patientId, seanceId, etape)).toInstant(),
+                ZoneId.systemDefault());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
