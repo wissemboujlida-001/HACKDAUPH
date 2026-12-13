@@ -130,6 +130,34 @@ class ParcoursTest {
     }
 
     @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD) // aucune séance commencée par un autre test
+    void lOrthophonisteVoitUnExerciceAvantLaFinDeLaSeance() throws Exception {
+        String fiche = "/orthophoniste/patients/" + YOUSSEF;
+        int avant = suivi.feedbacks(YOUSSEF).size();
+        connecter("orthophoniste", motDePasseOrtho);
+        mvc.perform(get(fiche).session(session)).andExpect(content().string(not(containsString("En cours"))));
+
+        entrer("youssef-2741");
+        demarrer("fr");
+        analyser(1);
+        connecter("orthophoniste", motDePasseOrtho);
+        mvc.perform(get("/orthophoniste").session(session)).andExpect(content().string(containsString("1 exercice lu sur 3")));
+        mvc.perform(get(fiche).session(session)).andExpect(content().string(containsString("En cours")))
+            .andExpect(content().string(containsString("1 exercice lu sur 3")));
+        assertEquals(avant, suivi.feedbacks(YOUSSEF).size()); // pas encore dans les progrès
+
+        // À la fin, le feedback remplace la séance en cours
+        entrer("youssef-2741");
+        demarrer("fr");
+        analyser(1);
+        terminer();
+        connecter("orthophoniste", motDePasseOrtho);
+        mvc.perform(get(fiche).session(session)).andExpect(content().string(not(containsString("En cours"))))
+            .andExpect(content().string(containsString("1 nouveau")));
+        assertEquals(avant + 1, suivi.feedbacks(YOUSSEF).size());
+    }
+
+    @Test
     void lOrthophonisteRecoitUnSeulFeedbackParSeance() throws Exception {
         suivi.marquerLus(YOUSSEF);
         int avant = suivi.feedbacks(YOUSSEF).size();

@@ -38,6 +38,7 @@ import tn.nutq.web.moteur.EssaisAnalyses;
 import tn.nutq.web.moteur.EtatMoteur;
 import tn.nutq.web.moteur.Parcours;
 import tn.nutq.web.moteur.VoixModele;
+import tn.nutq.web.sauvegarde.SeancesEnCours;
 import tn.nutq.web.securite.AccesEspaces;
 import tn.nutq.web.securite.AppareilEnfant;
 import tn.nutq.web.service.AnalyseVocaleService;
@@ -80,6 +81,7 @@ public class EnfantController {
     private final AccordsVideo accords;
     private final VideosBouche videos;
     private final EssaisAnalyses essais;
+    private final SeancesEnCours enCours;
     /** Présent quand le moteur IA est branché (nutq.moteur.actif=true). */
     private final ObjectProvider<Parcours> parcours;
     private final ObjectProvider<EtatMoteur> etatMoteur;
@@ -89,7 +91,7 @@ public class EnfantController {
     public EnfantController(ProgrammeService programmes, AnalyseVocaleService analyse, SuiviService suivi,
                             ProgressionService progressions, PatientService patients,
                             AppareilEnfant appareil, AccordsVideo accords, VideosBouche videos,
-                            EssaisAnalyses essais, ObjectProvider<Parcours> parcours,
+                            EssaisAnalyses essais, SeancesEnCours enCours, ObjectProvider<Parcours> parcours,
                             ObjectProvider<EtatMoteur> etatMoteur, ObjectProvider<VoixModele> voixModele,
                             ObjectProvider<Decoupage> decoupage) {
         this.programmes = programmes;
@@ -101,6 +103,7 @@ public class EnfantController {
         this.accords = accords;
         this.videos = videos;
         this.essais = essais;
+        this.enCours = enCours;
         this.parcours = parcours;
         this.etatMoteur = etatMoteur;
         this.voixModele = voixModele;
@@ -245,6 +248,7 @@ public class EnfantController {
             String patientId = joueur(session).id();
             FeedbackSeance feedback = seance.feedback();
             suivi.envoyerFeedback(patientId, feedback);
+            enCours.retirer(patientId, seance.getLangue());
             seance.setRecompense(recompenser(seance, patientId));
             Parcours p = parcours.getIfAvailable();
             if (p != null) {
@@ -319,6 +323,10 @@ public class EnfantController {
                     // la vidéo est un plus pour l'orthophoniste : l'exercice continue sans elle
                 }
             }
+        }
+        // L'orthophoniste voit l'exercice tout de suite, sans attendre la fin de la séance
+        if (!seance.isTerminee()) {
+            enCours.noter(joueur.id(), seance.feedback());
         }
         return new ReponseLecture(resultat, seance.etoiles(etape), seance.getTotalEtoiles());
     }

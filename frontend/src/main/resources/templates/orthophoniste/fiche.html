@@ -79,6 +79,20 @@
                             <button type="submit" class="lien text-sm">Marquer comme lu</button>
                         </form>
                     </div>
+                    <!-- Mise à jour après chaque lecture. Elle passe dans les feedbacks quand l'enfant termine. -->
+                    <details th:each="f : ${enCours}" open class="seance mb-4">
+                        <summary>
+                            <strong th:text="${#temporals.format(f.date, 'dd/MM HH:mm')}">12/12 10:00</strong>
+                            <span>son <bdi class="font-semibold" th:text="${f.son}">ch</bdi></span>
+                            <span class="discret" th:text="|${f.exercicesLus} ${f.exercicesLus > 1 ? 'exercices lus' : 'exercice lu'} sur ${#lists.size(f.lignes)}|">1 exercice lu sur 4</span>
+                            <span class="etiq attente">En cours</span>
+                        </summary>
+                        <div class="seance-corps">
+                            <div th:replace="~{fragments/statistiques :: exercices(${f})}"></div>
+                            <p class="discret mt-3">La séance n'est pas terminée : ces résultats peuvent encore changer. Rechargez la page pour les mettre à jour.
+                                Vous pourrez vérifier l'avis de l'IA à la fin.</p>
+                        </div>
+                    </details>
                     <p th:if="${#lists.isEmpty(feedbacks)}">Aucun feedback pour le moment. Vous en recevrez un ici à chaque séance terminée par l'enfant.</p>
                     <div th:unless="${#lists.isEmpty(feedbacks)}">
                         <details th:each="f, st : ${feedbacks}" th:open="${seanceVerifiee != null ? f.id == seanceVerifiee : st.first}" class="seance">
@@ -91,29 +105,7 @@
                             </summary>
                             <div class="seance-corps">
                                 <p th:if="${f.id == seanceVerifiee}" role="status" class="ok mb-3">C'est enregistré. Le bilan et l'espace parents sont à jour.</p>
-                                <div class="overflow-x-auto">
-                                    <table class="tableau">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Exercice</th>
-                                                <th scope="col">Essais</th>
-                                                <th scope="col">À revoir après le dernier essai</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr th:each="l : ${f.lignes}">
-                                                <td><bdi th:lang="${f.langue}" th:text="${l.exercice}">Exercice</bdi></td>
-                                                <td th:text="${l.essais}">1</td>
-                                                <td>
-                                                    <span th:if="${l.essais == 0}" class="discret">Non lu</span>
-                                                    <span th:if="${l.analysee and #lists.isEmpty(l.motsARevoir)}" class="ok">Rien à revoir</span>
-                                                    <span th:if="${l.essais > 0 and !l.analysee}" class="discret">Voix pas assez claire</span>
-                                                    <span class="etiqs"><span th:each="m : ${l.motsARevoir}" th:lang="${f.langue}" th:text="${m}" class="mot">mot</span></span>
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
+                                <div th:replace="~{fragments/statistiques :: exercices(${f})}"></div>
                                 <div th:if="${f.verifiable}" class="actions mt-4">
                                     <a th:href="@{/orthophoniste/patients/{id}/seances/{seance}(id=${patient.id}, seance=${f.id})}"
                                        th:text="${f.verifiee} ? 'Modifier la vérification' : 'Vérifier l\'avis de l\'IA'" class="btn second petit">Vérifier l'avis de l'IA</a>

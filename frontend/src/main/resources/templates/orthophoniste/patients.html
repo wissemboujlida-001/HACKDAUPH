@@ -51,7 +51,9 @@
                                 <span th:if="${r.attendParent}" class="etiq attente">En attente du parent</span></span>
                         </span>
                         <span class="infos">
-                            <span th:if="${r.derniere == null}" class="discret">Pas encore de séance</span>
+                            <span th:if="${r.enCours != null}"><span class="etiq attente">En cours</span>
+                                <span th:text="|${r.enCours.exercicesLus} ${r.enCours.exercicesLus > 1 ? 'exercices lus' : 'exercice lu'} sur ${#lists.size(r.enCours.lignes)}|">1 exercice lu sur 4</span>, son <bdi class="font-semibold" th:text="${r.enCours.son}">ch</bdi></span>
+                            <span th:if="${r.derniere == null and r.enCours == null}" class="discret">Pas encore de séance</span>
                             <span th:if="${r.derniere != null}">
                                 <span class="flex flex-wrap justify-between gap-x-3">
                                     <span>Séance du <span th:text="${#temporals.format(r.derniere.date, 'dd/MM')}">12/12</span>, son <bdi class="font-semibold" th:text="${r.derniere.son}">ch</bdi></span>

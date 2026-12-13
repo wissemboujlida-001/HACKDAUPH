@@ -32,6 +32,7 @@ import tn.nutq.web.moteur.EtatMoteur;
 import tn.nutq.web.moteur.MoteurClient;
 import tn.nutq.web.saisie.LecteurInscription;
 import tn.nutq.web.saisie.LecteurProgramme;
+import tn.nutq.web.sauvegarde.SeancesEnCours;
 import tn.nutq.web.securite.AccesEspaces;
 import tn.nutq.web.service.AvisService;
 import tn.nutq.web.service.PatientService;
@@ -65,6 +66,7 @@ public class OrthophonisteController {
     private final AvisService avis;
     private final VideosBouche videos;
     private final EssaisAnalyses essais;
+    private final SeancesEnCours enCours;
     /** Présent quand le moteur IA est branché : il calcule les statistiques des fautes. */
     private final ObjectProvider<MoteurClient> moteur;
     private final ObjectProvider<EtatMoteur> etatMoteur;
@@ -80,13 +82,13 @@ public class OrthophonisteController {
         return java.util.Collections.unmodifiableMap(s);
     }
 
-    /** Une vidéo de la bouche : la séance, le numéro de l'exercice et son texte. */
-    public record VideoExercice(FeedbackSeance seance, int etape, String exercice) {
+    /** Une vidéo de la bouche : la séance, le numéro de l'exercice et son texte. enCours : séance pas encore terminée. */
+    public record VideoExercice(FeedbackSeance seance, int etape, String exercice, boolean enCours) {
     }
 
     public OrthophonisteController(PatientService patients, SuiviService suivi, ProgrammeService programmes,
                                    PropositionService propositions, ProgressionService progressions,
-                                   AvisService avis, VideosBouche videos, EssaisAnalyses essais,
+                                   AvisService avis, VideosBouche videos, EssaisAnalyses essais, SeancesEnCours enCours,
                                    ObjectProvider<MoteurClient> moteur, ObjectProvider<EtatMoteur> etatMoteur) {
         this.patients = patients;
         this.suivi = suivi;
@@ -96,12 +98,13 @@ public class OrthophonisteController {
         this.avis = avis;
         this.videos = videos;
         this.essais = essais;
+        this.enCours = enCours;
         this.moteur = moteur;
         this.etatMoteur = etatMoteur;
     }
 
-    /** Une ligne de la liste. derniere vaut null si l'enfant n'a pas encore joué. attendParent : code pas encore utilisé. */
-    public record Resume(Patient patient, int nonLus, FeedbackSeance derniere, String prochaineSeance,
+    /** Une ligne de la liste. derniere : séance terminée, ou null. enCours : séance commencée, ou null. attendParent : code pas encore utilisé. */
+    public record Resume(Patient patient, int nonLus, FeedbackSeance derniere, FeedbackSeance enCours, String prochaineSeance,
                          boolean attendParent) {
     }
 
@@ -110,7 +113,8 @@ public class OrthophonisteController {
         model.addAttribute("compte", compte);
         model.addAttribute("patients", patients.patientsDe(compte).stream()
             .map(this::resumer)
-            .sorted(Comparator.comparing((Resume r) -> r.nonLus() == 0)) // les nouveaux feedbacks d'abord
+            .sorted(Comparator.comparing((Resume r) -> r.nonLus() == 0) // les nouveaux feedbacks d'abord,
+                .thenComparing(r -> r.enCours() == null))            // puis les séances en cours
             .toList());
         patients.orthophonistesDe(compte).stream().findFirst()
             .ifPresent(o -> model.addAttribute("reputation", new Reputation(o, avis.avis(o.id()))));
@@ -120,7 +124,7 @@ public class OrthophonisteController {
     private Resume resumer(Patient patient) {
         List<FeedbackSeance> feedbacks = suivi.feedbacks(patient.id());
         return new Resume(patient, suivi.nonLus(patient.id()), feedbacks.isEmpty() ? null : feedbacks.get(0),
-            suivi.infosParents(patient.id()).prochaineSeance(), patients.codeParent(patient.id()).isPresent());
+            enCours.de(patient.id()).stream().findFirst().orElse(null), suivi.infosParents(patient.id()).prochaineSeance(), patients.codeParent(patient.id()).isPresent());
     }
 
     /** Ajoute au site un enfant suivi au cabinet. */
@@ -172,6 +176,7 @@ public class OrthophonisteController {
         model.addAttribute("patient", patient);
         model.addAttribute("attendParent", patients.codeParent(id).isPresent());
         model.addAttribute("feedbacks", feedbacks);
+        model.addAttribute("enCours", enCours.de(id));
         model.addAttribute("nonLus", suivi.nonLus(id));
         model.addAttribute("avancement", Avancement.de(feedbacks));
         model.addAttribute("progression", progressions.progression(id));
@@ -255,14 +260,17 @@ public class OrthophonisteController {
         model.addAttribute("moteurActif", m != null);
         model.addAttribute("stats", stats);
         List<VideoExercice> liste = new ArrayList<>();
-        for (FeedbackSeance f : feedbacks) {
-            for (int etape : videos.etapes(patient.id(), f.id())) {
-                if (etape <= f.lignes().size()) {
-                    liste.add(new VideoExercice(f, etape, f.lignes().get(etape - 1).exercice()));
-                }
+        enCours.de(patient.id()).forEach(f -> ajouterVideos(patient, f, true, liste));
+        feedbacks.forEach(f -> ajouterVideos(patient, f, false, liste));
+        model.addAttribute("videosBouche", liste);
+    }
+
+    private void ajouterVideos(Patient patient, FeedbackSeance f, boolean pasTerminee, List<VideoExercice> liste) {
+        for (int etape : videos.etapes(patient.id(), f.id())) {
+            if (etape <= f.lignes().size()) {
+                liste.add(new VideoExercice(f, etape, f.lignes().get(etape - 1).exercice(), pasTerminee));
             }
         }
-        model.addAttribute("videosBouche", liste);
     }
 
     @PostMapping("/patients/{id}/suivi")
@@ -320,8 +328,9 @@ public class OrthophonisteController {
                                                 @PathVariable("etape") int etape,
                                                 @SessionAttribute(AccesEspaces.COMPTE) Compte compte) {
         Patient patient = patientDe(compte, id);
-        FeedbackSeance seance = seanceDe(patient, seanceId);
-        return videos.video(patient.id(), seance.id(), etape)
+        String seance = enCours.de(patient.id()).stream().map(FeedbackSeance::id).filter(seanceId::equals).findFirst()
+            .orElseGet(() -> seanceDe(patient, seanceId).id());
+        return videos.video(patient.id(), seance, etape)
             .map(f -> ResponseEntity.ok().contentType(MediaType.parseMediaType("video/webm"))
                 .<Resource>body(new FileSystemResource(f)))
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

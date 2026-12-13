@@ -102,10 +102,36 @@
             <figcaption class="discret mt-1">
                 <span th:text="${#temporals.format(v.seance.date, 'dd/MM HH:mm')}">12/12 10:00</span> ·
                 <bdi th:lang="${v.seance.langue}" th:text="${v.exercice}">chat</bdi> ·
-                <a th:href="@{/orthophoniste/patients/{id}/seances/{s}(id=${patient.id}, s=${v.seance.id})}" class="lien">Vérifier la séance</a>
+                <span th:if="${v.enCours}">séance en cours</span>
+                <a th:unless="${v.enCours}" th:href="@{/orthophoniste/patients/{id}/seances/{s}(id=${patient.id}, s=${v.seance.id})}" class="lien">Vérifier la séance</a>
             </figcaption>
         </figure>
     </div>
+</div>
+
+<!-- Les exercices d'une séance, en cours ou terminée (FeedbackSeance). -->
+<div th:fragment="exercices(f)" class="overflow-x-auto">
+    <table class="tableau">
+        <thead>
+            <tr>
+                <th scope="col">Exercice</th>
+                <th scope="col">Essais</th>
+                <th scope="col">À revoir après le dernier essai</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="l : ${f.lignes}">
+                <td><bdi th:lang="${f.langue}" th:text="${l.exercice}">Exercice</bdi></td>
+                <td th:text="${l.essais}">1</td>
+                <td>
+                    <span th:if="${l.essais == 0}" class="discret">Non lu</span>
+                    <span th:if="${l.analysee and #lists.isEmpty(l.motsARevoir)}" class="ok">Rien à revoir</span>
+                    <span th:if="${l.essais > 0 and !l.analysee}" class="discret">Voix pas assez claire</span>
+                    <span class="etiqs"><span th:each="m : ${l.motsARevoir}" th:lang="${f.langue}" th:text="${m}" class="mot">mot</span></span>
+                </td>
+            </tr>
+        </tbody>
+    </table>
 </div>
 
 </body>

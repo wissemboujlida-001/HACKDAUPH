@@ -79,6 +79,11 @@ public record FeedbackSeance(String id, LocalDateTime date, String langue, Strin
         return getMotsLus() - lignes.stream().filter(Ligne::analysee).mapToInt(l -> l.motsARevoir().size()).sum();
     }
 
+    /** Exercices lus au moins une fois, pour une séance en cours. */
+    public long getExercicesLus() {
+        return lignes.stream().filter(l -> l.essais() > 0).count();
+    }
+
     /** De 0 à 100. */
     public int getPourcentage() {
         return getMotsLus() == 0 ? 0 : 100 * getMotsReussis() / getMotsLus();
