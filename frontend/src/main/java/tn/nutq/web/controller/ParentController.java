@@ -38,6 +38,7 @@ import tn.nutq.web.service.SuiviService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /** Espace parents : chaque parent ne voit que ses enfants. Le rôle est contrôlé par AccesEspaces. */
 @Controller
@@ -94,10 +95,16 @@ public class ParentController {
         // Sa note et le lien pour donner un avis
         patients.orthophonistesDe(compte).stream().filter(o -> o.nom().equals(enfant.orthophoniste())).findFirst()
             .ifPresent(o -> model.addAttribute("reputation", new Reputation(o, avis.avis(o.id()))));
+        Parcours p = parcours.getIfAvailable();
+        if (p != null) {
+            model.addAttribute("typeExercices", p.type(enfant.id()));
+            // Les mots écrits par l'orthophoniste passent avant ce choix
+            model.addAttribute("motsDeLOrthophoniste", List.of("fr", "ar").stream().filter(l -> !p.suit(enfant.id(), l))
+                .map(l -> "ar".equals(l) ? "en arabe" : "en français").collect(Collectors.joining(" et ")));
+        }
         if (!enfant.isSuivi()) {
             model.addAttribute("sons", sons());
             model.addAttribute("programmes", List.of(programmes.programme(enfant.id(), "fr"), programmes.programme(enfant.id(), "ar")));
-            Parcours p = parcours.getIfAvailable();
             if (p != null) {
                 model.addAttribute("niveaux", List.of(p.etat(enfant.id(), "fr"), p.etat(enfant.id(), "ar")));
             }
@@ -286,6 +293,20 @@ public class ParentController {
             model.addAttribute("erreur", e.getMessage());
             return ajouterOrthophoniste(enfantId, orthophonisteId, langue, villes, besoin, compte, model);
         }
+    }
+
+    /** Toutes formules : seulement des syllabes, des mots ou des phrases, ou selon le niveau de l'enfant (0). */
+    @PostMapping("/parents/enfants/{id}/type")
+    public String choisirType(@PathVariable("id") String enfantId, @RequestParam("type") int type,
+                              @SessionAttribute(AccesEspaces.COMPTE) Compte compte, RedirectAttributes messages) {
+        Patient enfant = enfantDe(compte, enfantId);
+        Parcours p = parcours.getIfAvailable();
+        if (p == null || type < Parcours.SELON_NIVEAU || type > Parcours.NIVEAUX) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        p.choisirType(enfant.id(), type);
+        messages.addFlashAttribute("typeChoisi", true);
+        return "redirect:/parents?enfant=" + enfant.id() + "#type";
     }
 
     /** Formule gratuite : le parent choisit le son, l'IA propose les mots et les phrases de la prochaine séance. */

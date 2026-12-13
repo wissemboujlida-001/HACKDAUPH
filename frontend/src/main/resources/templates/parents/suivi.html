@@ -59,6 +59,18 @@
                     <div th:replace="~{fragments/adulte :: progres(${avancement}, ${progression}, false)}"></div>
                 </section>
 
+                <!-- Toutes formules : le type d'exercices -->
+                <section th:if="${typeExercices != null}" id="type" class="bloc print:hidden scroll-mt-4">
+                    <h2>Type d'exercices</h2>
+                    <form th:action="@{/parents/enfants/{id}/type(id=${enfant.id})}" method="post" class="flex flex-wrap gap-2" role="group" aria-label="Type d'exercices">
+                        <button th:each="nom, st : ${ {'Selon son niveau', 'Syllabes', 'Mots', 'Phrases'} }" type="submit" name="type" th:value="${st.index}"
+                                class="btn petit" th:classappend="${st.index != typeExercices} ? 'second'" th:aria-pressed="${st.index == typeExercices}" th:text="${nom}">Mots</button>
+                    </form>
+                    <p class="discret mt-3" th:text="${typeExercices == 0} ? 'Votre enfant commence par les syllabes, puis passe aux mots et aux phrases quand il réussit.' : 'Votre enfant lit seulement ce type d\'exercices. Son niveau ne change pas.'">Explication</p>
+                    <p th:unless="${#strings.isEmpty(motsDeLOrthophoniste)}" class="discret mt-2" th:text="|Son orthophoniste a choisi les mots ${motsDeLOrthophoniste} : ils passent avant ce choix.|">Mots de l'orthophoniste</p>
+                    <p th:if="${typeChoisi}" role="status" class="ok mt-4">C'est enregistré. Une séance déjà commencée se termine d'abord.</p>
+                </section>
+
                 <!-- Formule gratuite : l'IA prépare les séances -->
                 <section th:unless="${enfant.suivi}" id="seance" class="bloc print:hidden scroll-mt-4">
                     <h2>Les mots de sa prochaine séance</h2>
@@ -71,13 +83,13 @@
                         </div>
                         <button type="submit" class="btn" style="min-height: 2.9rem"><svg th:replace="~{fragments/adulte :: ico('ia')}"></svg>Préparer avec l'IA</button>
                     </form>
-                    <p th:if="${niveaux != null}" class="discret mt-3">L'IA prépare chaque séance avec les mots du moteur Nutq : d'abord les syllabes, puis les mots, puis les phrases.
+                    <p th:if="${niveaux != null and typeExercices == 0}" class="discret mt-3">L'IA prépare chaque séance avec les mots du moteur Nutq : d'abord les syllabes, puis les mots, puis les phrases.
                         Votre enfant passe au niveau suivant quand il réussit 8 mots sur 10, et peut réessayer autant qu'il veut.</p>
                     <p th:if="${seancePrete}" role="status" class="ok mt-4">Les nouveaux mots sont prêts. Relisez-les avant de faire jouer votre enfant.</p>
                     <p th:if="${erreurSeance}" role="alert" class="erreur mt-4">L'IA n'a rien proposé pour ce son. Les mots n'ont pas changé.</p>
                     <div th:each="p, sp : ${programmes}" class="mt-5" th:with="niveau=${niveaux != null and niveaux[sp.index].son == p.son} ? ${niveaux[sp.index]} : null">
                         <p class="discret mb-2"><span th:text="${p.langue == 'ar'} ? 'En arabe' : 'En français'">En français</span>, son <strong><bdi th:text="${p.son}">ch</bdi></strong>
-                            <span th:if="${niveau != null}" th:text="|· niveau ${niveau.niveau} sur 3 : ${niveau.nomNiveau}|">· niveau 1 sur 3 : les syllabes</span></p>
+                            <span th:if="${niveau != null}" th:text="${typeExercices > 0} ? '· seulement ' + ${ {'', 'les syllabes', 'les mots', 'les phrases'}[typeExercices] } : |· niveau ${niveau.niveau} sur 3 : ${niveau.nomNiveau}|">· niveau 1 sur 3 : les syllabes</span></p>
                         <ul class="etiqs" th:lang="${p.langue}" th:dir="${p.langue == 'ar'} ? 'rtl' : 'ltr'">
                             <li th:each="exercice : ${p.exercices}" class="mot calme"><th:block th:each="m, st : ${exercice}" th:text="${m.complet + (st.last ? '' : ' ')}">mot</th:block></li>
                         </ul>

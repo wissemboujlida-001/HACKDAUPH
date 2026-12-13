@@ -64,6 +64,8 @@ a.bonbon:active { transform: translateY(4px); }
 [data-etat="analyse"] .icone-analyse { animation: tourne 1s linear infinite; }
 #btn-record[data-etat="analyse"] { opacity: 1; }
 .mot-item.lu { border-color: #16919C; background-color: #D5F1F2; }
+/* Formule gratuite : les lettres où l'enfant s'est trompé */
+.mot-item .souligne { text-decoration: underline solid 4px #C0262D; text-underline-offset: .22em; text-decoration-skip-ink: none; }
 @keyframes tourne { to { transform: rotate(360deg); } }
 
 /* Bilan : le coffre */

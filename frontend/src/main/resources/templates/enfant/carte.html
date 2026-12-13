@@ -34,7 +34,7 @@
             <p th:if="${niveauParcours != null}" class="text-center font-bold mt-2">
                 <span class="bg-white rounded-full px-4 py-1 inline-flex items-center gap-2 shadow-sm">
                     <span aria-hidden="true">🧗</span>
-                    <span th:text="|${niveauProchain ? 'Prochaine séance : niveau' : 'Niveau'} ${niveauParcours.niveau} sur 3 : ${niveauParcours.nomNiveau}|">Niveau 1 sur 3 : les syllabes</span>
+                    <span th:text="${typeExercices != null} ? |Aujourd'hui : ${typeExercices}| : |${niveauProchain ? 'Prochaine séance : niveau' : 'Niveau'} ${niveauParcours.niveau} sur 3 : ${niveauParcours.nomNiveau}|">Niveau 1 sur 3 : les syllabes</span>
                 </span>
             </p>
         </div>

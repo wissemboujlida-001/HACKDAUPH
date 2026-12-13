@@ -48,9 +48,11 @@
                  th:classappend="${passage.reussi} ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-900 border border-amber-200'">
                 <p th:if="${passage.reussi and passage.sonSuivant}" class="text-lg">
                     🎉 Tu as fini le son <bdi th:text="${passage.avant.son}">ch</bdi> ! Prochain son : <bdi th:text="${passage.apres.son}">s</bdi>.</p>
-                <p th:if="${passage.reussi and !passage.sonSuivant}" class="text-lg"
+                <p th:if="${passage.reussi and passage.typeFixe}" class="text-lg">🎉 Séance réussie ! Tu peux rejouer avec d'autres exercices.</p>
+                <p th:if="${!passage.reussi and passage.typeFixe}" th:text="|Tu as réussi ${passage.pourcentage} % des mots. Tu peux réessayer !|">Tu peux réessayer !</p>
+                <p th:if="${passage.reussi and !passage.sonSuivant and !passage.typeFixe}" class="text-lg"
                    th:text="|🎉 Niveau réussi ! La prochaine fois : niveau ${passage.apres.niveau} sur 3, ${passage.apres.nomNiveau}.|">🎉 Niveau réussi !</p>
-                <p th:unless="${passage.reussi}"
+                <p th:unless="${passage.reussi or passage.typeFixe}"
                    th:text="|Tu as réussi ${passage.pourcentage} % des mots. Encore une séance à ce niveau (${passage.avant.nomNiveau}) : il en faut 80 % pour passer au suivant.|">Encore une séance à ce niveau.</p>
             </div>
 

@@ -349,6 +349,40 @@ const STYLES_MOT = {
 function colorerMot(element, statut) {
     Object.values(STYLES_MOT).forEach(classes => element.classList.remove(...classes));
     element.classList.add(...STYLES_MOT[statut]);
+    effacerSoulignement(element);
+}
+
+// Formule gratuite : on souligne l'endroit de l'erreur dans le mot lui-même, sans changer ses lettres
+function effacerSoulignement(element) {
+    element.querySelectorAll('.souligne').forEach(s => s.replaceWith(...s.childNodes));
+    element.normalize();
+}
+
+// morceaux : le mot coupé par le moteur, { etat: 'souligne' ou 'neutre', texte }
+function soulignerErreur(element, morceaux) {
+    const liaison = /[\u0640\u200c\u200d]/; // traits d'attache ajoutés aux morceaux arabes : pas des lettres du mot
+    const lettres = texte => Array.from(texte).filter(c => !liaison.test(c));
+    const marques = morceaux.flatMap(m => lettres(m.texte).map(() => m.etat === 'souligne'));
+    const syllabes = Array.from(element.children).filter(e => !e.classList.contains('absolute'));
+    const mot = lettres(syllabes.map(e => e.textContent).join('')).length;
+    const toutLeMot = marques.length !== mot || !marques.includes(true); // endroit inconnu
+    let i = 0;
+    syllabes.forEach(syllabe => {
+        const parties = [];
+        Array.from(syllabe.textContent).forEach(c => {
+            const rouge = toutLeMot || (liaison.test(c) ? marques[Math.max(i - 1, 0)] : marques[i++]);
+            const derniere = parties[parties.length - 1];
+            if (derniere && derniere.rouge === rouge) derniere.texte += c;
+            else parties.push({ rouge, texte: c });
+        });
+        syllabe.replaceChildren(...parties.map(p => {
+            if (!p.rouge) return document.createTextNode(p.texte);
+            const s = document.createElement('span');
+            s.className = 'souligne';
+            s.textContent = p.texte;
+            return s;
+        }));
+    });
 }
 
 function afficherResultats(data) {
@@ -391,15 +425,18 @@ const STYLES_LETTRES = {
 function afficherRetour(data, motElements) {
     const r = data.retour;
     const statuts = data.motsStatuts || [];
+    // Formule gratuite : l'endroit de l'erreur seulement ; Nutq Plus : le mot en couleurs, sous les mots
+    const gratuit = (r.mots || []).some(m => (m.morceaux || []).some(p => p.etat === 'souligne'));
     statuts.forEach((statut, index) => {
         if (motElements[index]) colorerMot(motElements[index], STYLES_MOT[statut] ? statut : 'erreur');
+        if (gratuit && statut === 'erreur' && motElements[index]) soulignerErreur(motElements[index], r.mots[index]?.morceaux || []);
     });
     const compte = statuts.length > 0 && !statuts.includes('doute'); // dans le doute, on ne compte rien
     afficherMessage(r.titre, r.conseil);
     document.getElementById('feedback-zone').dataset.genre = r.genre;
     if (compte) afficherEtoiles(data.etoiles, data.etoilesSeance);
     afficherFautes(r.messages || []);
-    afficherDetailsRetour(r);
+    afficherDetailsRetour(gratuit ? null : r);
     afficherVideoConseil(data.videoConseil, r.introVideo);
     document.getElementById('schema-bouche-box')?.classList.add('hidden'); // la première version n'en montre pas
     montrerFeedback();

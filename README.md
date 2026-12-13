@@ -9,9 +9,9 @@ L'**orthophoniste reste dans la boucle** : il suit les progrès et les fautes, r
 
 | | Nutq (gratuit) | Nutq Plus (payant) |
 |---|:---:|:---:|
-| Exercices par niveaux : syllabes, puis mots, puis phrases ; niveau suivant à 80 % de réussite | ✅ | ✅ |
+| Exercices par niveaux : syllabes, puis mots, puis phrases ; niveau suivant à 80 % de réussite, ou seulement le type choisi par le parent | ✅ | ✅ |
 | Voix modèle du bouton « Écouter » (voix tunisienne en arabe, voix d'enfant en français) | ✅ | ✅ |
-| Résultat : chaque mot **juste ou faux**, l'enfant réessaie jusqu'à réussir | ✅ | ✅ |
+| Résultat : chaque mot **juste ou faux**, erreur soulignée, l'enfant réessaie jusqu'à réussir | ✅ | ✅ |
 | Le détail : mot en couleurs lettre par lettre, chaque faute expliquée, un conseil, « Entendu : /…/ » | — | ✅ |
 | Vidéo YouTube choisie pour corriger **cette** faute | — | ✅ |
 | Vidéo de la **seule zone de la bouche** pendant la lecture (accord écrit du parent) | — | ✅ |

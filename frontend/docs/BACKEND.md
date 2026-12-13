@@ -126,7 +126,7 @@ La formule appartient à l'enfant, pas au compte du parent : un parent peut avoi
 | `Patient.orthophoniste` | Vide, `isSuivi()` renvoie `false` | Nom de l'orthophoniste |
 | Mots de la séance | Le parent choisit un son, l'IA propose, les mots sont enregistrés aussitôt | Choisis par l'orthophoniste, avec l'aide de l'IA |
 | Résultats | Le parent seulement | Le parent et l'orthophoniste |
-| Après chaque lecture | Juste ou faux, mot par mot | Le détail des fautes, le conseil et la vidéo (voir « Ce que voit l'enfant après un essai ») |
+| Après chaque lecture | Juste ou faux, mot par mot, avec l'endroit de l'erreur souligné | Le détail des fautes, le conseil et la vidéo (voir « Ce que voit l'enfant après un essai ») |
 
 - **Formule gratuite :** `PatientService.inscrire` reçoit un `orthophonisteId` vide. Aucun orthophoniste ne doit voir cet enfant. Le bouton « Préparer avec l'IA » appelle `PropositionService.proposer` pour les mots puis pour les phrases, et `ProgrammeService.enregistrer`. À eux deux, ils doivent renvoyer 8 lignes au maximum.
 - **Les propositions ne sont relues par aucun professionnel** dans cette formule. L'IA doit donc renvoyer seulement des mots qui conviennent à un enfant de 6 à 12 ans.

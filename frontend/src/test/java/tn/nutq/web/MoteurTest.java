@@ -86,6 +86,8 @@ class MoteurTest {
     @Autowired
     private VideosBouche videosBouche;
     @Autowired
+    private Parcours parcours;
+    @Autowired
     private MoteurClient moteurClient;
     @Autowired
     private EtatMoteur etatMoteur;
@@ -362,10 +364,12 @@ class MoteurTest {
             .andExpect(content().string(containsString("data-mot=\"saka\"")))
             .andExpect(content().string(not(containsString("camera-bouche"))));
         analyser(enfant, 1, "FAUTE")
-            // Formule gratuite : juste ou faux seulement, sans le détail des fautes ni la vidéo
+            // Formule gratuite : juste ou faux et l'endroit de l'erreur, sans le détail des fautes ni la vidéo
             .andExpect(jsonPath("$.motsStatuts[0]").value("erreur"))
             .andExpect(jsonPath("$.retour.titre").value("Pas encore. Écoute le modèle, puis réessaie."))
-            .andExpect(jsonPath("$.retour.mots").isEmpty())
+            .andExpect(jsonPath("$.retour.mots[0].morceaux[0].texte").value("ch"))
+            .andExpect(jsonPath("$.retour.mots[0].morceaux[0].etat").value("souligne"))
+            .andExpect(jsonPath("$.retour.mots[0].morceaux[1].etat").value("neutre"))
             .andExpect(jsonPath("$.retour.messages").isEmpty())
             .andExpect(jsonPath("$.retour.conseil").value(""))
             .andExpect(jsonPath("$.retour.entendu").value(""))
@@ -390,6 +394,44 @@ class MoteurTest {
         // Le niveau est gardé dans la base : un parcours relu, comme après un redémarrage, le retrouve
         Parcours relu = new Parcours(moteurClient, etatMoteur, sauvegardes);
         assertEquals(new Parcours.Etat("fr", "s", 2, 1), relu.etat(id, "fr"));
+    }
+
+    @Test
+    void leParentChoisitSyllabesMotsOuPhrasesDansLesDeuxFormules() throws Exception {
+        connecter(parent, "parent", motDePasseParent);
+        mvc.perform(post("/parents/inscription").session(parent).param("prenom", "Nour").param("nom", "Test")
+            .param("naissance", LocalDate.now().minusYears(8).toString()));
+        String page = mvc.perform(post("/parents/inscription/formule").param("accord", "true").session(parent))
+            .andReturn().getResponse().getRedirectedUrl();
+        String gratuit = page.substring(page.indexOf("enfant=") + 7);
+
+        for (String id : java.util.List.of(gratuit, YOUSSEF)) { // gratuite, puis Nutq Plus
+            String suivi = "/parents?enfant=" + id;
+            mvc.perform(get(suivi).session(parent)).andExpect(content().string(containsString("Selon son niveau")));
+            mvc.perform(post("/parents/enfants/" + id + "/type").param("type", "2").session(parent))
+                .andExpect(redirectedUrl(suivi + "#type"));
+            mvc.perform(get(suivi).session(parent)).andExpect(content().string(containsString("Son niveau ne change pas.")));
+            mvc.perform(post("/parents/enfants/" + id + "/type").param("type", "4").session(parent)).andExpect(status().isNotFound());
+        }
+        mvc.perform(post("/parents/enfants/p2/type").param("type", "2").session(parent)).andExpect(status().isNotFound());
+
+        // Seulement des mots, sans les syllabes ; une séance réussie ne change pas le niveau
+        Parcours.Etat avant = parcours.etat(gratuit, "fr");
+        MockHttpSession jeu = parent;
+        mvc.perform(post("/parents/jouer").param("enfant", gratuit).session(jeu));
+        mvc.perform(get("/enfant").session(jeu)).andExpect(content().string(containsString(" : les mots")));
+        mvc.perform(get("/exercice").session(jeu)).andExpect(content().string(org.hamcrest.Matchers.matchesPattern("(?s).*data-mot=\"(chapeau|cheval)\".*")));
+        analyser(jeu, 1, "OK");
+        analyser(jeu, 2, "OK");
+        mvc.perform(post("/bilan").session(jeu));
+        mvc.perform(get("/bilan").session(jeu)).andExpect(content().string(containsString("Séance réussie")))
+            .andExpect(content().string(not(containsString("Niveau réussi"))));
+        assertEquals(avant.niveau(), parcours.etat(gratuit, "fr").niveau());
+
+        // Le choix est gardé dans la base ; « selon son niveau » le retire
+        assertEquals(2, new Parcours(moteurClient, etatMoteur, sauvegardes).type(gratuit));
+        parcours.choisirType(YOUSSEF, Parcours.SELON_NIVEAU);
+        assertEquals(0, new Parcours(moteurClient, etatMoteur, sauvegardes).type(YOUSSEF));
     }
 
     @Test

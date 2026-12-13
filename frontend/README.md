@@ -7,7 +7,7 @@ orthophoniste. Il garde toutes les données et appelle le moteur IA Python (`../
 
 | Formule | Contenu |
 |---|---|
-| Nutq (gratuite) | Exercices par niveaux (syllabes, mots, phrases) et voix modèle. Après chaque lecture : chaque mot **juste ou faux**, l'enfant réessaie. Le parent choisit le son. |
+| Nutq (gratuite) | Exercices par niveaux (syllabes, mots, phrases) et voix modèle. Après chaque lecture : chaque mot **juste ou faux**, l'endroit de l'erreur est souligné, l'enfant réessaie. Le parent choisit le son, et s'il veut seulement des syllabes, des mots ou des phrases. |
 | Nutq Plus (payante) | En plus : le détail de chaque faute (mot en couleurs, conseil, « Entendu »), la vidéo YouTube de correction, la vidéo de la bouche (accord écrit du parent) et un orthophoniste choisi parmi ceux qui correspondent aux critères du parent, qui suit l'enfant et fait le bilan. |
 
 C'est le serveur qui décide de la formule, jamais la page : en formule gratuite, la page ne reçoit pas le détail.
