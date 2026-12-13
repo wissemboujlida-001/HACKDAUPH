@@ -130,6 +130,34 @@ class ParcoursTest {
     }
 
     @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD) // aucune séance commencée par un autre test
+    void lOrthophonisteVoitUnExerciceAvantLaFinDeLaSeance() throws Exception {
+        String fiche = "/orthophoniste/patients/" + YOUSSEF;
+        int avant = suivi.feedbacks(YOUSSEF).size();
+        connecter("orthophoniste", motDePasseOrtho);
+        mvc.perform(get(fiche).session(session)).andExpect(content().string(not(containsString("En cours"))));
+
+        entrer("youssef-2741");
+        demarrer("fr");
+        analyser(1);
+        connecter("orthophoniste", motDePasseOrtho);
+        mvc.perform(get("/orthophoniste").session(session)).andExpect(content().string(containsString("1 exercice lu sur 3")));
+        mvc.perform(get(fiche).session(session)).andExpect(content().string(containsString("En cours")))
+            .andExpect(content().string(containsString("1 exercice lu sur 3")));
+        assertEquals(avant, suivi.feedbacks(YOUSSEF).size()); // pas encore dans les progrès
+
+        // À la fin, le feedback remplace la séance en cours
+        entrer("youssef-2741");
+        demarrer("fr");
+        analyser(1);
+        terminer();
+        connecter("orthophoniste", motDePasseOrtho);
+        mvc.perform(get(fiche).session(session)).andExpect(content().string(not(containsString("En cours"))))
+            .andExpect(content().string(containsString("1 nouveau")));
+        assertEquals(avant + 1, suivi.feedbacks(YOUSSEF).size());
+    }
+
+    @Test
     void lOrthophonisteRecoitUnSeulFeedbackParSeance() throws Exception {
         suivi.marquerLus(YOUSSEF);
         int avant = suivi.feedbacks(YOUSSEF).size();
@@ -652,18 +680,23 @@ class ParcoursTest {
 
         mvc.perform(post("/parents/inscription").param("prenom", "Zoé").param("nom", "Ben Salah").param("naissance", septAns)
             .param("orthophoniste", "o2").session(session)).andExpect(redirectedUrl(choix));
-        String page = mvc.perform(get(choix).session(session)).andExpect(status().isOk())
+        // Il vient de la page de Karim : les critères proposés au départ ne le cachent pas
+        String venuDeKarim = mvc.perform(get(choix).session(session)).andExpect(status().isOk())
+            .andExpect(content().string(containsString("Karim Trabelsi")))
+            .andExpect(content().string(containsString("value=\"Retard de langage\" selected")))
+            .andReturn().getResponse().getContentAsString();
+        assertTrue(venuDeKarim.matches("(?s).*<input[^>]*value=\"o2\"[^>]*checked.*"), "choix gardé");
+        String page = mvc.perform(get(choix).param("besoin", "Articulation").session(session)).andExpect(status().isOk())
             .andExpect(content().string(containsString("Zoé")))
             .andExpect(content().string(containsString("Elle explique tout clairement"))) // un avis
             .andReturn().getResponse().getContentAsString();
-        // Classés par recommandation (articulation proposée par défaut) : Hatem n'a pas encore d'avis,
-        // mais il est spécialisé en articulation, pas Karim (voir RecommandationTest)
+        // Classés par recommandation. Karim n'a pas la spécialité articulation : il n'est pas montré (voir RecommandationTest)
+        assertFalse(page.contains("Karim Trabelsi"));
         int precedent = -1;
-        for (String nom : List.of("Amel Ben Ali", "Sonia Mejri", "Hatem Jlassi", "Karim Trabelsi")) {
+        for (String nom : List.of("Amel Ben Ali", "Sonia Mejri", "Hatem Jlassi")) {
             assertTrue(page.indexOf(nom) > precedent, nom);
             precedent = page.indexOf(nom);
         }
-        assertTrue(page.matches("(?s).*<input[^>]*value=\"o2\"[^>]*checked.*"), "choix gardé"); // venu de la page d'avis
         mvc.perform(get("/parents/inscription").session(session)).andExpect(content().string(containsString("value=\"Zoé\""))); // Modifier
 
         // L'enfant en cours d'inscription ne passe pas au compte suivant
@@ -699,7 +732,7 @@ class ParcoursTest {
             .andExpect(content().string(containsString("value=\"Nabeul\""))); // la saisie est gardée
         assertEquals(4, patients.orthophonistes().size());
         publierProfil(debut, "Autisme", "Je joue <beaucoup>").andExpect(redirectedUrl("/orthophoniste/profil"));
-        publierProfil(debut, "Autisme", "Je joue <toujours>"); // modifier ne crée pas une deuxième fiche
+        publierProfil(debut, "Bégaiement", "Je joue <toujours>"); // modifier ne crée pas une deuxième fiche
         assertEquals(5, patients.orthophonistes().size());
         Orthophoniste fiche = patients.orthophonistesDe(ines).get(0);
         assertFalse(fiche.verifie());
@@ -708,7 +741,7 @@ class ParcoursTest {
         connecter("parent", motDePasseParent);
         mvc.perform(post("/parents/inscription").session(session).param("prenom", "Zoé").param("nom", "Ben Salah")
             .param("naissance", LocalDate.now().minusYears(12).toString()));
-        mvc.perform(get("/parents/inscription/orthophoniste").session(session))
+        mvc.perform(get("/parents/inscription/orthophoniste").param("langue", "Arabe").param("besoin", "Bégaiement").session(session))
             .andExpect(content().string(containsString("Dr. Ines Gharbi")))
             .andExpect(content().string(containsString("9 ans d&#39;expérience")))
             .andExpect(content().string(containsString("Je joue &lt;toujours&gt;")))

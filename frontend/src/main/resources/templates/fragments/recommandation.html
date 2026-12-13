@@ -4,19 +4,17 @@
 
 <!--
     Un orthophoniste dans la page « Choisir un orthophoniste ».
-    place : sa place dans le classement, ou null s'il ne parle pas la langue choisie (il reste possible de le choisir).
+    place : sa place dans le classement.
 -->
 <div th:fragment="candidat(rec, place, choisi)" class="candidat" th:with="r=${rec.reputation}">
     <label class="candidat-tete">
         <span class="rang" th:classappend="${place == 1} ? 'premier'">
-            <th:block th:if="${place != null}"><span class="sr-only">Place dans la recommandation : </span><span th:text="${place == 1 ? '1er' : place + 'e'}">1er</span></th:block>
-            <th:block th:if="${place == null}"><span class="sr-only">Pas classé</span><span aria-hidden="true">–</span></th:block>
+            <span class="sr-only">Place dans la recommandation : </span><span th:text="${place == 1 ? '1er' : place + 'e'}">1er</span>
         </span>
         <span class="flex-1 min-w-0 space-y-1">
             <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <strong class="text-lg" data-nom th:text="${r.orthophoniste.nom}">Dr.</strong>
                 <span th:if="${place == 1}" class="etiq nouveau">Le plus recommandé</span>
-                <span class="score" th:text="|${rec.score}/100|" th:title="|Score de recommandation : ${rec.score} sur 100|">87/100</span>
             </span>
             <span class="block"><span th:replace="~{fragments/avis :: moyenne(${r})}"></span></span>
             <span th:replace="~{fragments/profil :: essentiel(${r.orthophoniste})}"></span>
@@ -25,7 +23,7 @@
     </label>
     <div class="candidat-corps">
         <div>
-            <p class="discret mb-1.5">Pourquoi cette place</p>
+            <p class="discret mb-1.5">En résumé</p>
             <ul class="raisons">
                 <li th:each="x : ${rec.raisons}" class="raison" th:classappend="${x.classe}">
                     <span aria-hidden="true" th:text="${x.symbole}">✓</span><span th:text="${x.texte}">Parle arabe</span>

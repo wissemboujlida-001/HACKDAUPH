@@ -457,6 +457,15 @@ class MoteurTest {
         mvc.perform(get(verification + "/videos/2").session(ortho)).andExpect(status().isNotFound());
         mvc.perform(get(verification + "/videos/1").session(parent)).andExpect(status().is3xxRedirection()); // espace orthophoniste
 
+        // Une séance abandonnée, remplacée par une autre : sa vidéo reste visible, sans lien de vérification
+        videosBouche.enregistrer(YOUSSEF, "abandonnee", 2, bouche);
+        String fiche = "/orthophoniste/patients/" + YOUSSEF;
+        mvc.perform(get(fiche).session(ortho)).andExpect(content().string(containsString("séance non terminée")))
+            .andExpect(content().string(containsString(fiche + "/seances/abandonnee/videos/2")))
+            .andExpect(content().string(not(containsString(fiche + "/seances/abandonnee\""))));
+        mvc.perform(get(fiche + "/seances/abandonnee/videos/2").session(ortho)).andExpect(status().isOk());
+        mvc.perform(get("/orthophoniste/patients/p2/seances/abandonnee/videos/2").session(ortho)).andExpect(status().isNotFound());
+
         // Le parent retire son accord : les vidéos sont supprimées et la caméra ne s'ouvre plus
         mvc.perform(post("/parents/enfants/" + YOUSSEF + "/video-bouche").param("accord", "false").session(parent));
         assertTrue(videosBouche.etapes(YOUSSEF, seance.id()).isEmpty());

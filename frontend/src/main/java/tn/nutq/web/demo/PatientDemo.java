@@ -57,7 +57,7 @@ public class PatientDemo implements PatientService {
     /** Profils inventés. Les deux derniers n'ont pas de compte : une espace est interdite dans un identifiant. */
     private final List<Fiche> fiches = new ArrayList<>(List.of(
         fiche("o1", AMEL, "orthophoniste", new ProfilOrthophoniste("Tunis", 2012, "Licence en orthophonie",
-            List.of("Articulation", "Dyslexie et lecture", "Bilinguisme"), List.of("Arabe", "Français"),
+            List.of("Articulation", "Problèmes de lecture", "Bilinguisme"), List.of("Arabe", "Français"),
             "Je travaille surtout avec des enfants qui parlent arabe et français. J'avance par le jeu, et je donne aux parents un petit exercice à faire à la maison.")),
         fiche("o2", KARIM, "orthophoniste2", new ProfilOrthophoniste("Sousse", 2019, "Licence en orthophonie",
             List.of("Retard de langage", "Bégaiement"), List.of("Arabe", "Français"),

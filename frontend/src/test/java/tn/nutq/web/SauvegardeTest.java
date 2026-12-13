@@ -23,6 +23,7 @@ import tn.nutq.web.model.Programme;
 import tn.nutq.web.moteur.EssaisAnalyses;
 import tn.nutq.web.saisie.LecteurProgramme;
 import tn.nutq.web.sauvegarde.Sauvegardes;
+import tn.nutq.web.sauvegarde.SeancesEnCours;
 
 import java.net.URI;
 import java.time.LocalDate;
@@ -61,6 +62,8 @@ class SauvegardeTest {
     @Autowired
     private EssaisAnalyses essais;
     @Autowired
+    private SeancesEnCours enCours;
+    @Autowired
     private ObjectProvider<Sauvegardes> sauvegardes;
     @Autowired
     private ObjectProvider<OrthophonistesEnBase> fiches;
@@ -91,6 +94,8 @@ class SauvegardeTest {
             List.of(new DetailMot.Faute("ʃ", "ch", "s", "s", "substitution", "ch → s", 0, "message")));
         essais.ajouter(zoe.id(), new EssaisAnalyses.Essai("s-1", seance.date(), "fr", 1, List.of(detail)));
 
+        enCours.noter(zoe.id(), seance);
+
         // « Redémarrage » : de nouveaux services, qui ne lisent que la base
         PatientDemo patients2 = new PatientDemo(fiches, sauvegardes);
         SuiviDemo suivi2 = new SuiviDemo(sauvegardes);
@@ -119,6 +124,10 @@ class SauvegardeTest {
         assertTrue(accords2.donne(zoe.id()));
         assertEquals(accords.date(zoe.id()), accords2.date(zoe.id()));
         assertEquals(essais.essais(zoe.id()), essais2.essais(zoe.id()));
+
+        assertEquals(List.of(seance), new SeancesEnCours(sauvegardes).de(zoe.id()));
+        enCours.retirer(zoe.id(), "fr");
+        assertTrue(new SeancesEnCours(sauvegardes).de(zoe.id()).isEmpty());
 
         // Le parent retire son accord : retiré aussi après un redémarrage
         accords.retirer(zoe.id());

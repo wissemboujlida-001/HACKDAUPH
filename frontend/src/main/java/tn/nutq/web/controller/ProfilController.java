@@ -57,6 +57,7 @@ public class ProfilController {
 
     private static String afficher(Orthophoniste fiche, List<String> specialites, List<String> langues, Model model) {
         model.addAttribute("fiche", fiche);
+        model.addAttribute("gouvernorats", ProfilOrthophoniste.GOUVERNORATS);
         model.addAttribute("specialitesChoisies", specialites);
         model.addAttribute("languesChoisies", langues);
         model.addAttribute("specialites", ProfilOrthophoniste.SPECIALITES);

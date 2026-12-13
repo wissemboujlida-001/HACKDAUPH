@@ -175,38 +175,52 @@ public class ParentController {
     @GetMapping("/parents/inscription/orthophoniste")
     public String choixOrthophoniste(@SessionAttribute(name = AccesEspaces.INSCRIPTION, required = false) Inscription inscription,
                                      @RequestParam(name = "langue", required = false) String langue,
-                                     @RequestParam(name = "ville", required = false) String ville,
+                                     @RequestParam(name = "ville", required = false) List<String> villes,
                                      @RequestParam(name = "besoin", required = false) String besoin,
                                      Model model) {
         if (inscription == null) {
             return "redirect:/parents/inscription";
         }
         return pageChoix(inscription.prenom(), "/parents/inscription/orthophoniste", inscription.orthophonisteId(),
-            langue, ville, besoin, "", model);
+            langue, villes, besoin, "", model);
     }
 
     /**
      * Même page pour une inscription et pour un enfant déjà inscrit avec la formule gratuite.
      * langueEnfant : langue de ses dernières séances, proposée tant que le parent n'en choisit pas une autre.
      */
-    private String pageChoix(String prenom, String adresse, String choisi, String langue, String ville, String besoin,
+    private String pageChoix(String prenom, String adresse, String choisi, String langue, List<String> villes, String besoin,
                              String langueEnfant, Model model) {
         List<Orthophoniste> proposes = patients.orthophonistes();
-        Recommandation.Criteres criteres = Recommandation.Criteres.lire(langue == null ? langueEnfant : langue, ville,
-            besoin == null ? Recommandation.BESOIN_PAR_DEFAUT : besoin, Recommandation.villes(proposes));
+        String langueProposee = langueEnfant.isEmpty() ? Recommandation.LANGUE_PAR_DEFAUT : langueEnfant;
+        String besoinPropose = Recommandation.BESOIN_PAR_DEFAUT;
+        // Le parent vient de la page d'un orthophoniste : les critères proposés au départ ne doivent pas le cacher
+        ProfilOrthophoniste profil = proposes.stream().filter(o -> o.id().equals(choisi)).findFirst()
+            .map(Orthophoniste::profil).orElse(null);
+        if (profil != null) {
+            langueProposee = parmi(langueProposee, ProfilOrthophoniste.LANGUES_PARENTS, profil.langues());
+            besoinPropose = parmi(besoinPropose, ProfilOrthophoniste.BESOINS_PARENTS, profil.specialites());
+        }
+        Recommandation.Criteres criteres = Recommandation.Criteres.lire(
+            langue != null && ProfilOrthophoniste.LANGUES_PARENTS.contains(langue) ? langue : langueProposee, villes,
+            besoin != null && ProfilOrthophoniste.BESOINS_PARENTS.contains(besoin) ? besoin : besoinPropose);
         List<Recommandation> classement = Recommandation.classer(
             proposes.stream().map(o -> new Reputation(o, avis.avis(o.id()))).toList(), criteres);
         model.addAttribute("prenom", prenom);
         model.addAttribute("adresse", adresse);
         model.addAttribute("choisi", choisi);
         model.addAttribute("criteres", criteres);
-        model.addAttribute("bareme", Recommandation.bareme(criteres));
-        model.addAttribute("recommandes", classement.stream().filter(Recommandation::parleLaLangue).toList());
-        model.addAttribute("autresLangues", classement.stream().filter(r -> !r.parleLaLangue()).toList());
-        model.addAttribute("langues", ProfilOrthophoniste.LANGUES);
-        model.addAttribute("besoins", ProfilOrthophoniste.SPECIALITES);
-        model.addAttribute("villes", Recommandation.villes(proposes));
+        model.addAttribute("recommandes", classement);
+        model.addAttribute("langues", ProfilOrthophoniste.LANGUES_PARENTS);
+        model.addAttribute("besoins", ProfilOrthophoniste.BESOINS_PARENTS);
+        model.addAttribute("gouvernorats", ProfilOrthophoniste.GOUVERNORATS);
+        model.addAttribute("sansCabinet", Recommandation.sansCabinet(criteres.villes(), proposes));
         return "parents/choix";
+    }
+
+    /** La valeur proposée si l'orthophoniste l'a dans son profil, sinon la première qu'il a. */
+    private static String parmi(String proposee, List<String> possibles, List<String> profil) {
+        return profil.contains(proposee) ? proposee : possibles.stream().filter(profil::contains).findFirst().orElse(proposee);
     }
 
     /** Langue des dernières séances de l'enfant (Arabe ou Français), ou vide s'il n'a pas encore joué. */
@@ -219,7 +233,7 @@ public class ParentController {
     public String inscrire(@RequestParam(name = "orthophoniste", defaultValue = "") String orthophonisteId,
                            @RequestParam(name = "accord", defaultValue = "false") boolean accord,
                            @RequestParam(name = "langue", required = false) String langue,
-                           @RequestParam(name = "ville", required = false) String ville,
+                           @RequestParam(name = "ville", required = false) List<String> villes,
                            @RequestParam(name = "besoin", required = false) String besoin,
                            @SessionAttribute(name = AccesEspaces.INSCRIPTION, required = false) Inscription inscription,
                            @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
@@ -232,7 +246,7 @@ public class ParentController {
                 LecteurInscription.terminer(inscription, orthophonisteId, accord, patients.orthophonistes())), session, messages);
         } catch (IllegalArgumentException e) {
             model.addAttribute("erreur", e.getMessage());
-            return choixOrthophoniste(inscription, langue, ville, besoin, model);
+            return choixOrthophoniste(inscription, langue, villes, besoin, model);
         }
     }
 
@@ -241,7 +255,7 @@ public class ParentController {
     public String ajouterOrthophoniste(@PathVariable("id") String enfantId,
                                        @RequestParam(name = "choisi", defaultValue = "") String choisi,
                                        @RequestParam(name = "langue", required = false) String langue,
-                                       @RequestParam(name = "ville", required = false) String ville,
+                                       @RequestParam(name = "ville", required = false) List<String> villes,
                                        @RequestParam(name = "besoin", required = false) String besoin,
                                        @SessionAttribute(AccesEspaces.COMPTE) Compte compte, Model model) {
         Patient enfant = enfantDe(compte, enfantId);
@@ -250,7 +264,7 @@ public class ParentController {
         }
         model.addAttribute("dejaInscrit", true);
         return pageChoix(enfant.prenom(), "/parents/enfants/" + enfant.id() + "/orthophoniste", choisi,
-            langue, ville, besoin, langueDesSeances(enfant.id()), model);
+            langue, villes, besoin, langueDesSeances(enfant.id()), model);
     }
 
     @PostMapping("/parents/enfants/{id}/orthophoniste")
@@ -258,7 +272,7 @@ public class ParentController {
                                    @RequestParam(name = "orthophoniste", defaultValue = "") String orthophonisteId,
                                    @RequestParam(name = "accord", defaultValue = "false") boolean accord,
                                    @RequestParam(name = "langue", required = false) String langue,
-                                   @RequestParam(name = "ville", required = false) String ville,
+                                   @RequestParam(name = "ville", required = false) List<String> villes,
                                    @RequestParam(name = "besoin", required = false) String besoin,
                                    @SessionAttribute(AccesEspaces.COMPTE) Compte compte,
                                    Model model, RedirectAttributes messages) {
@@ -270,7 +284,7 @@ public class ParentController {
             return "redirect:/parents?enfant=" + enfant.id();
         } catch (IllegalArgumentException e) {
             model.addAttribute("erreur", e.getMessage());
-            return ajouterOrthophoniste(enfantId, orthophonisteId, langue, ville, besoin, compte, model);
+            return ajouterOrthophoniste(enfantId, orthophonisteId, langue, villes, besoin, compte, model);
         }
     }
 
